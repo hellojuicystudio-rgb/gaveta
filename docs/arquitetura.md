@@ -18,7 +18,7 @@ Esta é a arquitetura planejada do Gaveta. O repositório ainda não contém sca
 | Módulo | Responsabilidade | Limites principais |
 |---|---|---|
 | `:app` | Montar a aplicação, navegação e injeção de dependências. | Não contém regra de negócio; é o único módulo que conhece todas as features. |
-| `:core:model` | Modelos puros do domínio, como itens de arquivo, volumes e releases de atualização. | Sem Android e sem dependência de outros módulos do projeto. |
+| `:core:model` | Modelos puros do domínio, como itens de arquivo, volumes e releases de atualização. Proposta de contratos em [`contratos-core-model.md`](contratos-core-model.md). | Sem Android e sem dependência de outros módulos do projeto. |
 | `:core:common` | Tipos/utilitários compartilhados, como resultado tipado, dispatchers injetáveis e formatação de tamanho. | Sem Android e sem dependência de outros módulos do projeto. |
 | `:core:designsystem` | Tema Material 3, cores, tipografia, componentes visuais e ícones reutilizáveis. PixilUI Icons foi escolhida como base de ícones para navegação e ações; Google Fonts foi escolhida como fonte tipográfica, sem família definida. | Apresentação compartilhada; não contém acesso a arquivos ou regra de negócio. Assets e fontes ainda não foram incorporados; origem, licença e pendências estão em `docs/decisoes.md` e `CREDITS.md`. |
 | `:core:storage` | Acesso a origens de arquivos, incluindo armazenamento acessível ao app, SAF e MediaStore, exposto por interfaces. | Representa capacidades e erros de cada origem; não promete cobertura universal. |
@@ -93,7 +93,7 @@ Estas regras não escolhem uma biblioteca de persistência ou serviço em backgr
 - Operações de arquivo exigem testes com provider fake; mudanças que toquem SAF ou MediaStore também exigem testes instrumentados.
 - Um teste de arquitetura deve falhar quando as regras de dependência forem violadas.
 - Lint e formatação devem passar no CI antes do merge.
-- Os testes ficam privados nesta fase; não os publique nem os inclua em um repositório público sem decisão posterior.
+- Testes unitários de `core:*` e testes instrumentados ficam no repositório público, conforme `docs/decisoes.md` (decisão de 2026-12-29). Qualquer mudança nessa regra exige nova decisão registrada lá.
 - Não há build, teste, emulador, aparelho, benchmark ou CI executados ainda. Esses itens são exigências futuras, não resultados já verificados.
 
 Módulos e contratos podem evoluir quando houver necessidade real, mas uma mudança deve ser pequena, explicada, testada e compatível com o escopo. Registre no mesmo PR qualquer alteração de fronteira ou decisão que afete arquitetura.
