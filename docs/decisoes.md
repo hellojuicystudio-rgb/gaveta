@@ -132,7 +132,7 @@ Não invente estes valores por conveniência. Peça decisão ou registre uma pro
 
 ## Base técnica e escolhas ainda pendentes antes do scaffold
 
-**Status:** em 2026-12-28, o titular confirmou **AGP 9.4.1, Gradle 9.8.1 e Kotlin/KGP 2.5.0** como base técnica. Esta aprovação cobre somente esses três componentes. `applicationId`/package name não é pendência: `com.hellojuicestudio.gaveta` foi confirmado pelo titular em 2026-12-28. Nenhuma configuração de build, workflow ou scaffold foi criada, e nenhum build foi executado.
+**Status:** em 2026-12-28, o titular confirmou **AGP 9.4.1, Gradle 9.8.1 e Kotlin/KGP 2.5.0** como base técnica. Esta aprovação cobre somente esses três componentes. `applicationId`/package name não é pendência: `com.hellojuicystudio.gaveta` foi confirmado pelo titular em 2026-12-28. Nenhuma configuração de build, workflow ou scaffold foi criada, e nenhum build foi executado.
 
 O registro preserva as decisões já fixadas: Kotlin, Jetpack Compose, Material 3, Coroutines/Flow, GPL-3.0-only, ausência de recursos de IA, APK planejado por GitHub Releases e arquitetura modular conforme [`arquitetura.md`](arquitetura.md). `compileSdk 36` e `targetSdk 36` continuam apenas candidatos; a aprovação não define estratégia de acesso a arquivos nem altera outras decisões de produto ainda abertas. JDK 17 permanece como registrado, sem mudança de status nesta aprovação.
 

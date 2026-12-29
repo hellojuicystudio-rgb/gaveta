@@ -1,0 +1,24 @@
+# Gradle e build
+.gradle/
+build/
+**/build/
+.kotlin/
+
+# Configuração local da máquina
+local.properties
+
+# Android Studio
+.idea/
+*.iml
+
+# Segredos e chaves de assinatura (nunca versionar)
+*.jks
+*.keystore
+keystore.properties
+*.p12
+*.pem
+*.key
+.env
+
+# Sistema
+.DS_Store
