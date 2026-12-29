@@ -13,7 +13,7 @@ Este arquivo resume o produto e as decisões atuais para orientar o trabalho no 
 
 - **Produto:** Gaveta, gerenciador de arquivos para Android, open source e em desenvolvimento.
 - **Licença do projeto:** `GPL-3.0-only`; o arquivo `LICENSE` contém o texto oficial. Todo novo arquivo de código começa com o identificador SPDX `GPL-3.0-only`.
-- **Stack escolhida:** Kotlin, Jetpack Compose, Material 3 e Coroutines/Flow. **minSdk 26**.
+- **Stack escolhida:** Kotlin, Jetpack Compose, Material 3 e Coroutines/Flow. **minSdk 26**. Base de build aprovada em 2026-12-28: AGP 9.4.1, Gradle 9.8.1 e Kotlin/KGP 2.5.0. JDK 17 permanece conforme registrado.
 - **Identidade do pacote:** `applicationId`/package name confirmado pelo titular: `com.hellojuicystudio.gaveta` (2026-12-28).
 - **IA:** o aplicativo não terá recursos de IA. Não acrescente funções, telas, textos promocionais ou dependências de IA ao produto.
 - **Distribuição planejada:** APK por GitHub Releases; o APK deverá ser gerado por GitHub Actions quando o build/CI forem aprovados. Os testes permanecem privados nesta fase.
@@ -103,7 +103,7 @@ A distribuição atual planejada por GitHub Releases não depende de lançar na 
 
 ## Decisões técnicas que ainda não devem ser inventadas
 
-Ainda precisam ser escolhidos antes do scaffold executável: `targetSdk`, versões aprovadas de Gradle/AGP/Kotlin/JDK/Compose e dependências, APIs concretas entre módulos, estratégia definitiva de acesso a arquivos (incluindo se algum acesso amplo é necessário), política de assinatura/linhagem/rotação/recuperação da chave, e contratos de colisão/retomada/resultado parcial nas operações. `applicationId`/package name está confirmado como `com.hellojuicystudio.gaveta`. A aplicação também não deve afirmar suporte universal a providers. A proposta documental atual usa AGP 9.4.1 + Gradle 9.8.1 + KGP 2.5.0, dentro das faixas publicadas pelo KGP; ela continua pendente de aprovação e nenhum build do Gaveta foi executado. Consulte `docs/decisoes.md` para fontes, limites e pendências.
+Antes do scaffold executável, ainda precisam ser decididos: `targetSdk` final; `compileSdk` (36 continua candidato); versões de Compose e demais bibliotecas; APIs concretas entre módulos; estratégia definitiva de acesso a arquivos, incluindo se algum acesso amplo é necessário; política de assinatura/linhagem/rotação/recuperação da chave do updater; e contratos de colisão, retomada e resultado parcial nas operações. AGP 9.4.1, Gradle 9.8.1 e Kotlin/KGP 2.5.0 foram aprovados em 2026-12-28 e estão dentro das faixas publicadas pelo KGP. `targetSdk 36` permanece apenas candidato. JDK 17 continua conforme registrado, sem alteração de status nesta aprovação. `applicationId`/package name está confirmado como `com.hellojuicystudio.gaveta`. A aplicação também não deve afirmar suporte universal a providers. Nenhum build do Gaveta foi executado. Consulte `docs/decisoes.md` para fontes, limites e pendências.
 
 ## Limites da evidência disponível
 
