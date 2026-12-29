@@ -65,6 +65,7 @@ O briefing inicial cita uma entrada “Verificar APK” nas configurações, mas
 ### Qualidade, segurança e colaboração
 
 - Toda lógica de decisão em `core:*` exige teste unitário. Operações de arquivo exigem teste com provider fake; mudanças que toquem SAF ou MediaStore também exigem teste instrumentado. Um teste de arquitetura deve bloquear violações das regras de dependência; lint e formatação devem passar no CI.
+- **Decisão do titular (2026-12-29):** `Release.tag` não pode estar vazio ou conter só espaços. Em `ReleaseAsset`, nome vazio/só espaços ou SHA-256 não vazio malformado deve resultar em `InvalidReleaseAssetException`.
 - Não registrar caminhos, nomes de arquivos, URLs de download ou conteúdo em logs.
 - Não commitar chaves de API, tokens, certificados privados ou keystores. A chave de assinatura futura fica em segredo protegido do GitHub Actions, e o titular mantém backup seguro.
 - Não adicionar `QUERY_ALL_PACKAGES` sem justificativa escrita no pull request.
