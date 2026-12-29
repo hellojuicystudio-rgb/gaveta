@@ -22,7 +22,7 @@ Este arquivo separa decisões do titular de evidências técnicas e propostas. U
 | Licença | **GPL-3.0-only**. O texto oficial está em `LICENSE`. Arquivos de código novos começam com SPDX `GPL-3.0-only`. |
 | IA | O produto não terá funções de IA; não criar recursos, telas, textos ou dependências de IA. |
 | Stack e piso | Kotlin, Jetpack Compose, Material 3, Coroutines/Flow e `minSdk 26`. |
-| Base técnica de build | **AGP 9.4.1 + Gradle 9.8.1 + Kotlin/KGP 2.5.0**, aprovados pelo titular em 2026-12-28. Fontes, limites e riscos estão registrados na seção de base técnica abaixo. |
+| Base técnica de build | **AGP 9.4.1 + Gradle 9.8.1 + Kotlin/KGP 2.5.0**, aprovados pelo titular em 2026-12-28, e **Compose BOM 2026.09.00**, confirmada em 2026-12-29. Mapeamentos, fontes, limites e riscos estão registrados na seção de base técnica abaixo. |
 | Identidade do pacote | `applicationId`/package name confirmado pelo titular: `com.hellojuicystudio.gaveta` (2026-12-28). |
 | Modularidade | Arquitetura modular desde o início; trabalho e revisão organizados por módulo/assunto. Ver [`arquitetura.md`](arquitetura.md). |
 | Distribuição | APK via GitHub Releases, com geração futura por GitHub Actions. O repositório público é [hellojuicystudio-rgb/gaveta](https://github.com/hellojuicystudio-rgb/gaveta). Não criar página de download independente nem publicar em loja nesta fase. |
@@ -65,6 +65,7 @@ O briefing inicial cita uma entrada “Verificar APK” nas configurações, mas
 ### Qualidade, segurança e colaboração
 
 - Toda lógica de decisão em `core:*` exige teste unitário. Operações de arquivo exigem teste com provider fake; mudanças que toquem SAF ou MediaStore também exigem teste instrumentado. Um teste de arquitetura deve bloquear violações das regras de dependência; lint e formatação devem passar no CI.
+- **Decisão do titular (2026-12-29):** `Release.tag` não pode estar vazio ou conter só espaços. Em `ReleaseAsset`, nome vazio/só espaços ou SHA-256 não vazio malformado deve resultar em `InvalidReleaseAssetException`.
 - Não registrar caminhos, nomes de arquivos, URLs de download ou conteúdo em logs.
 - Não commitar chaves de API, tokens, certificados privados ou keystores. A chave de assinatura futura fica em segredo protegido do GitHub Actions, e o titular mantém backup seguro.
 - Não adicionar `QUERY_ALL_PACKAGES` sem justificativa escrita no pull request.
@@ -130,18 +131,16 @@ VirusTotal está fora do MVP. A pesquisa encontrou restrições da Public API e 
 
 Não invente estes valores por conveniência. Peça decisão ou registre uma proposta separada quando o trabalho depender deles.
 
-1. `compileSdk` 36 e `targetSdk` 36 foram aprovados pelo titular em 2026-12-29. A versão do BOM do Compose que contém as versões aprovadas e as versões das demais bibliotecas ainda precisam ser verificadas antes do primeiro uso. AGP 9.4.1, Gradle 9.8.1 e Kotlin/KGP 2.5.0 foram aprovados em 2026-12-28. JDK 17 permanece conforme registrado na tabela, sem alteração por esta aprovação.
-2. Acesso a arquivos aprovado em 2026-12-29: SAF para seleção pelo usuário, MediaStore para leitura de mídia e área privada do app, sem acesso amplo ao armazenamento.
-3. Contratos entre módulos, modelo de erros e política de conflitos, cancelamento, resultados parciais e retomada em operações de arquivo.
-4. Fingerprint/signing lineage do updater, política de rotação, recuperação/backup da chave e forma independente de confiar na release. Nenhum APK ou workflow de release foi testado.
-5. Versões concretas, origem e compatibilidade Android das bibliotecas de ícones/animações/fontes citadas.
-6. Comportamento detalhado de `Limpar` e definição/proteção necessária para qualquer recurso chamado `Cofre`.
-7. Estratégia de registro Android Developer Console e data concreta, acompanhando a expansão de verificação.
-8. Matriz de providers/dispositivos e critérios de lançamento. Limites numéricos sugeridos nos relatórios são parâmetros experimentais, não requisitos já aprovados.
+1. Contratos entre módulos, modelo de erros e política de conflitos, cancelamento, resultados parciais e retomada em operações de arquivo.
+2. Fingerprint/signing lineage do updater, política de rotação, recuperação/backup da chave e forma independente de confiar na release. Nenhum APK ou workflow de release foi testado.
+3. Versões concretas, origem e compatibilidade Android das bibliotecas de ícones/animações/fontes citadas.
+4. Comportamento detalhado de `Limpar` e definição/proteção necessária para qualquer recurso chamado `Cofre`.
+5. Estratégia de registro Android Developer Console e data concreta, acompanhando a expansão de verificação.
+6. Matriz de providers/dispositivos e critérios de lançamento. Limites numéricos sugeridos nos relatórios são parâmetros experimentais, não requisitos já aprovados.
 
 ## Base técnica e escolhas ainda pendentes antes do scaffold
 
-**Status:** em 2026-12-28, o titular confirmou **AGP 9.4.1, Gradle 9.8.1 e Kotlin/KGP 2.5.0** como base técnica. Esta aprovação cobre somente esses três componentes. `applicationId`/package name não é pendência: `com.hellojuicestudio.gaveta` foi confirmado pelo titular em 2026-12-28. Nenhuma configuração de build, workflow ou scaffold foi criada, e nenhum build foi executado.
+**Status:** em 2026-12-28, o titular confirmou **AGP 9.4.1, Gradle 9.8.1 e Kotlin/KGP 2.5.0** como base técnica. Esta aprovação cobre somente esses três componentes. `applicationId`/package name não é pendência: `com.hellojuicystudio.gaveta` foi confirmado pelo titular em 2026-12-28. Nenhuma configuração de build, workflow ou scaffold foi criada, e nenhum build foi executado.
 
 O registro preserva as decisões já fixadas: Kotlin, Jetpack Compose, Material 3, Coroutines/Flow, GPL-3.0-only, ausência de recursos de IA, APK planejado por GitHub Releases e arquitetura modular conforme [`arquitetura.md`](arquitetura.md). `compileSdk 36` e `targetSdk 36`, bem como a estratégia de acesso a arquivos descrita abaixo, foram aprovados em 2026-12-29. JDK 17 permanece como registrado; outras decisões de produto continuam em aberto.
 
@@ -156,7 +155,7 @@ As fontes oficiais abaixo foram consultadas em **2026-12-28**. Quando uma fonte 
 | Gradle | **9.8.1 — confirmado em 2026-12-28** | [Notas do Gradle 9.8.1](https://docs.gradle.org/9.8.1/release-notes.html) e [índice oficial de releases](https://gradle.org/releases/) listam 9.8.1 (2026-10-07); a [matriz de compatibilidade 9.8.1](https://docs.gradle.org/9.8.1/userguide/compatibility.html) indica JVM 17–27. Consulta: 2026-12-28. | Aprovado pelo titular; dentro do limite máximo do KGP 2.5.0 e acima do mínimo 9.6.0 do AGP 9.4. A série já tem o patch 9.8.2 (2026-10-19), que corrige um falso aviso de estabilidade do grafo; foi mantido 9.8.1 por ser o teto publicado do KGP. Reavaliar se a matriz do KGP mudar. |
 | Kotlin / Kotlin Gradle Plugin | **2.5.0 — confirmado em 2026-12-28** | O [histórico oficial de releases do Kotlin](https://kotlinlang.org/docs/releases.html) informa lançamento em 2026-12-02 e lista 2.5.0 como versão estável. A [matriz oficial do KGP](https://kotlinlang.org/docs/gradle-configure-project.html), datada de 2026-11-16, informa suporte total a Gradle 8.14–9.8.1 e AGP 8.8.2–9.4.1. Consulta: 2026-12-28. | Aprovado pelo titular. AGP 9.4.1 e Gradle 9.8.1 ficam nos limites superiores publicados para KGP 2.5.0; o AGP exige Gradle mínimo 9.6.0, atendido por 9.8.1. A matriz confirma alinhamento de versões, não um build executado do Gaveta. |
 | JDK usado pelo build | 17 | As [notas do AGP 9.4](https://developer.android.com/build/releases/agp-9-4-0-release-notes) indicam JDK 17 mínimo e padrão; a [matriz do Gradle 9.8.1](https://docs.gradle.org/9.8.1/userguide/compatibility.html) indica execução com JVM 17–27. Consulta: 2026-12-28; notas do AGP atualizadas em 2026-12-24. | Atende aos requisitos publicados do AGP e do Gradle. O JDK do runner ainda não foi configurado nem o build executado. |
-| Jetpack Compose / Compose BOM | `compose.ui`, `compose.runtime`, `compose.foundation` e `compose.material` **1.12.1**; `compose.material3` **1.4.0** — aprovados em 2026-12-29. Versão do BOM pendente. | A [página oficial de mapeamento do BOM do Compose](https://developer.android.com/develop/ui/compose/bom) explica o alinhamento das versões; consulta anterior: 2026-12-28, página atualizada em 2026-12-24. O BOM que contém as versões aprovadas deve ser confirmado nessa página antes do primeiro uso. | As versões dos artefatos foram aprovadas; a versão do BOM ainda precisa ser confirmada antes de adicionar a dependência. A compatibilidade efetiva com Kotlin, AGP e `minSdk 26` deve ser validada no primeiro módulo Android. |
+| Jetpack Compose / Compose BOM | **Compose BOM 2026.09.00 — confirmada pelo titular em 2026-12-29.** O POM oficial mapeia `androidx.compose.ui:ui`, `androidx.compose.runtime:runtime`, `androidx.compose.foundation:foundation` e `androidx.compose.material:material` para **1.12.1**, e `androidx.compose.material3:material3` para **1.4.0**. | O [POM oficial da BOM 2026.09.00](https://dl.google.com/dl/android/maven2/androidx/compose/compose-bom/2026.09.00/compose-bom-2026.09.00.pom) foi lido diretamente; os mapeamentos foram conferidos no POM, não inferidos da tabela de mapeamento. A BOM **2026.12.00 não é usada**: seu POM aponta para Compose **1.13.1** e Material 3 **1.5.0**. | BOM e versões confirmadas. A compatibilidade efetiva com Kotlin, AGP e `minSdk 26` deve ser validada no primeiro módulo Android; nenhum build foi executado. |
 | Coroutines/Flow e demais bibliotecas | Versões não verificadas nesta etapa e não abrangidas pela decisão de 2026-12-29. | Nenhuma versão concreta foi selecionada nem pesquisada nesta proposta; fontes/consultas: não aplicável. | Não presumir compatibilidade, licença ou suporte ao Android 26. Escolher e registrar cada dependência e sua licença antes de incluí-la. |
 
 ### Outras escolhas de produto ainda pendentes
@@ -168,7 +167,7 @@ As fontes oficiais abaixo foram consultadas em **2026-12-28**. Quando uma fonte 
 
 ### Compatibilidade e riscos da base técnica
 
-As versões aprovadas (AGP 9.4.1 + Gradle 9.8.1 + KGP 2.5.0) ficam dentro das faixas publicadas da matriz oficial do KGP 2.5.0; o Gradle escolhido também supera o mínimo 9.6.0 indicado pelo AGP 9.4. Isso confirma o alinhamento documental dos limites de versão, não que o build do Gaveta esteja validado. O Gradle 9.8.2 é patch posterior ao teto 9.8.1 da matriz do KGP e corrige um falso aviso de estabilidade do grafo; permanece como risco para reavaliação quando a matriz do KGP for atualizada. `compileSdk 36` e `targetSdk 36` foram aprovados pelo titular em 2026-12-29; as versões de Compose e Material 3 também foram aprovadas, mas ainda é necessário confirmar o BOM antes do primeiro uso. Nenhum build foi realizado.
+As versões aprovadas (AGP 9.4.1 + Gradle 9.8.1 + KGP 2.5.0) ficam dentro das faixas publicadas da matriz oficial do KGP 2.5.0; o Gradle escolhido também supera o mínimo 9.6.0 indicado pelo AGP 9.4. Isso confirma o alinhamento documental dos limites de versão, não que o build do Gaveta esteja validado. O Gradle 9.8.2 é patch posterior ao teto 9.8.1 da matriz do KGP e corrige um falso aviso de estabilidade do grafo; permanece como risco para reavaliação quando a matriz do KGP for atualizada. `compileSdk 36` e `targetSdk 36` foram aprovados pelo titular em 2026-12-29. A BOM Compose 2026.09.00 e seus mapeamentos foram confirmados pela leitura direta do POM oficial; compatibilidade e build ainda precisam ser validados no projeto. Nenhum build foi realizado.
 
 ## O que ainda não foi verificado
 
@@ -178,7 +177,7 @@ Não há código de app, build, teste automatizado executado, teste em aparelho/
 
 - `compileSdk` 36 e `targetSdk` 36.
 - Acesso a arquivos: SAF para seleção pelo usuário, MediaStore para leitura de mídia e área privada do app; sem acesso amplo ao armazenamento.
-- Compose: `compose.ui`, `compose.runtime`, `compose.foundation` e `compose.material` em 1.12.1; `compose.material3` em 1.4.0. A versão do BOM que contém essas versões deve ser confirmada na página oficial de mapeamento de BOM antes do primeiro uso.
+- Compose: BOM 2026.09.00 confirmada pelo titular em 2026-12-29; o POM oficial mapeia `androidx.compose.ui:ui`, `androidx.compose.runtime:runtime`, `androidx.compose.foundation:foundation` e `androidx.compose.material:material` para 1.12.1, e `androidx.compose.material3:material3` para 1.4.0. A BOM 2026.12.00 não foi escolhida porque mapeia para Compose 1.13.1 e Material 3 1.5.0.
 - Fonte: Inter (SIL OFL 1.1), aprovada pelo titular em 2026-12-29, distribuída a partir do projeto oficial `rsms/inter`, com a licença OFL em `third_party/inter/`.
 - Limpar: pendente de definição pelo titular. Não implementar.
 - Cofre: fora do escopo por enquanto. Não implementar.

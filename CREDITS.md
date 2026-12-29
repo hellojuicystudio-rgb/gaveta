@@ -17,3 +17,15 @@ Este arquivo registra fontes de assets e dependências planejadas ou incorporada
 - **Uso planejado:** tipografia do app.
 - **Família, versão e arquivo:** ainda não escolhidos; nenhum arquivo de fonte foi incluído.
 - **Atribuição/licença:** quando uma família for selecionada e empacotada, manter no repositório o arquivo exato incluído no pacote (`OFL.txt` ou `LICENSE.txt`) e registrar aqui o nome da família, autoria, versão, origem, licença e eventuais modificações.
+
+## Ferramentas de build, lint e teste
+
+Estas ferramentas são usadas somente para build, lint e testes. JUnit e ktlint não são empacotados no app.
+
+- **Gradle Wrapper 9.8.1:** build JVM. Licença Apache-2.0 conforme o [repositório oficial do Gradle](https://github.com/gradle/gradle/blob/master/LICENSE); versão e matriz JVM consultadas em **2026-12-29** na [release 9.8.1](https://docs.gradle.org/9.8.1/release-notes.html) e [matriz de compatibilidade](https://docs.gradle.org/9.8.1/userguide/compatibility.html).
+- **Kotlin Gradle Plugin 2.5.0:** compila `:core:model` como JVM. Licença Apache-2.0 conforme o [repositório oficial Kotlin](https://github.com/JetBrains/kotlin); release e suporte Gradle consultados em **2026-12-29** na [página de releases Kotlin](https://kotlinlang.org/docs/releases.html) e [matriz oficial do KGP](https://kotlinlang.org/docs/gradle-configure-project.html).
+- **JUnit Jupiter 6.1.3:** testes unitários JVM públicos; licença EPL-2.0 conforme o [repositório oficial](https://github.com/junit-team/junit-framework); release notes consultadas em **2026-12-29** em [JUnit 6.1.3](https://docs.junit.org/6.1.3/release-notes/index.html). A documentação oficial requer Java 17 ou superior em runtime e inclui exemplo Gradle/Kotlin no [guia atual](https://docs.junit.org/current/user-guide/).
+- **ktlint-gradle 15.0.1:** plugin de build para tarefas de lint/format; licença MIT conforme o [arquivo upstream](https://github.com/JLLeitschuh/ktlint-gradle/blob/main/LICENSE.txt); versão consultada em **2026-12-29** no [Gradle Plugin Portal](https://plugins.gradle.org/plugin/org.jlleitschuh.gradle.ktlint/15.0.1). A documentação upstream declara suporte mínimo a Gradle 8.5 e Kotlin 1.9.
+- **ktlint 1.8.0:** engine fixado explicitamente pelo plugin para não herdar mudanças de patch; licença MIT conforme o [arquivo upstream](https://github.com/ktlint/ktlint/blob/master/LICENSE); release consultada em **2026-12-29** no [repositório oficial](https://github.com/ktlint/ktlint/releases/tag/1.8.0). O engine foi executado no build do projeto com Kotlin/KGP 2.5.0 e JDK 17.
+
+Nenhum asset de JUnit ou ktlint foi copiado para o app; por isso não foi criado aviso de distribuição para essas ferramentas de desenvolvimento/teste.

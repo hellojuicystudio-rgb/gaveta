@@ -72,7 +72,7 @@ A camada de armazenamento rotula a origem de cada valor de espaço. O modelo nã
 | Campo de `Release` | Tipo exato | Obrigatório? | Validação ou invariante |
 |---|---|---|---|
 | `releaseId` | `ReleaseId` | Sim | Identificador opaco do registro remoto. |
-| `tag` | `String` | Sim | Tag reportada pela origem. Não equivale a `versionCode` nem ordena releases por si só. |
+| `tag` | `String` | Sim | Tag reportada pela origem; não pode ser vazia ou só espaços. Não equivale a `versionCode` nem ordena releases por si só. |
 | `title` | `String?` | Não | Título remoto. Texto vazio ou só espaços vira `null`. |
 | `notes` | `String?` | Não | Texto remoto inerte e puro; não é interpretado como Markdown. Texto vazio ou só espaços vira `null`. |
 | `isPrerelease` | `Boolean` | Sim | Indicador reportado pela origem; não representa uma noção de “latest”. |
@@ -82,9 +82,11 @@ A camada de armazenamento rotula a origem de cada valor de espaço. O modelo nã
 | Campo de `ReleaseAsset` | Tipo exato | Obrigatório? | Validação ou invariante |
 |---|---|---|---|
 | `id` | `ReleaseAssetId` | Sim | Opaco, no escopo da release correspondente. |
-| `name` | `String` | Sim | Nome apresentado do asset; não é URL. Não pode ser vazio ou só espaços; nesse caso o asset é descartado com erro tipado do provider. |
+| `name` | `String` | Sim | Nome apresentado do asset; não é URL. Não pode ser vazio ou só espaços; nesse caso o construtor lança `InvalidReleaseAssetException` e não cria o asset. |
 | `sizeBytes` | `Long?` | Não | Se presente, não negativo. Ausência é `null`, nunca zero. |
-| `sha256` | `String?` | Não | Se presente, exatamente 64 caracteres hexadecimais, normalizado para minúsculas. Valor malformado resulta em erro tipado, não em `ReleaseAsset`. SHA-256 detecta divergência ou corrupção, mas não autentica o publicador. |
+| `sha256` | `String?` | Não | Se presente, exatamente 64 caracteres hexadecimais, normalizado para minúsculas. Valor não vazio malformado lança `InvalidReleaseAssetException`, não cria `ReleaseAsset`; texto vazio ou só espaços vira `null`. SHA-256 detecta divergência ou corrupção, mas não autentica o publicador. |
+
+`InvalidReleaseAssetException` é uma exceção de domínio do módulo `:core:model`, lançada pelo construtor de `ReleaseAsset` para nome vazio ou SHA-256 não vazio malformado.
 
 `Release` não contém `isLatest` nem `versionCode`. O modelo não contém URL de download. Um digest, quando disponível, não substitui uma política de confiança ou verificação de assinatura.
 
@@ -105,7 +107,7 @@ Esta seção marca somente fronteiras; não define contratos para outros módulo
 5. **`ReleaseAssetId`** é uma `value class` distinta do `ReleaseId`.
 6. **Métricas de espaço:** `freeBytes` e `availableBytes` são armazenados como o provider informa, sem assumir que sejam iguais. A camada de armazenamento rotula a origem de cada valor.
 7. **Formato das notas:** texto puro. Markdown restrito exige nova decisão do titular.
-8. **SHA-256:** aceitar somente 64 caracteres hexadecimais, converter para minúsculas e tratar valor malformado como erro tipado.
+8. **SHA-256:** aceitar somente 64 caracteres hexadecimais, converter para minúsculas e tratar valor não vazio malformado como `InvalidReleaseAssetException`.
 9. **Persistência dos identificadores (opção A, escolhida pelo titular em 2026-12-29):** nenhuma garantia além da sessão do app, conforme definida acima. Nenhum identificador pode ser guardado como permanente; o app resolve os identificadores novamente quando precisa. Garantia maior exige decisão própria por origem em `docs/decisoes.md`.
 
 ## Decisões em aberto

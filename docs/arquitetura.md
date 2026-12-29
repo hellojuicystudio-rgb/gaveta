@@ -2,7 +2,7 @@
 
 ## Estado deste documento
 
-Esta é a arquitetura planejada do Gaveta. O repositório ainda não contém scaffold Android, módulos Gradle ou código do app. Este documento define responsabilidades e direção de dependências; não fixa APIs, nomes de classes, contratos de persistência, bibliotecas ou versões de ferramentas. Decisões pendentes estão registradas em [`decisoes.md`](decisoes.md).
+Esta é a arquitetura planejada do Gaveta. O repositório agora contém o scaffold Gradle e o módulo puro de domínio `:core:model`; ainda não contém scaffold Android, `:app` ou código de interface. Este documento define responsabilidades e direção de dependências; não fixa APIs, nomes de classes, contratos de persistência, bibliotecas ou versões de ferramentas. Decisões pendentes estão registradas em [`decisoes.md`](decisoes.md).
 
 ## Princípios
 
