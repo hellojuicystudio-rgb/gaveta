@@ -1,0 +1,91 @@
+name: PR-Agent Review (OpenRouter Free)
+
+# Fontes oficiais consultadas em 2026-12-29:
+# - Groq API: https://console.groq.com/docs/api-reference
+# - Groq limites: https://console.groq.com/docs/rate-limits
+# - OpenRouter key/limits: https://openrouter.ai/docs/api_reference/limits
+# - OpenRouter variante :free: https://openrouter.ai/docs/guides/routing/model-variants/free
+# - OpenRouter Free Router: https://openrouter.ai/docs/guides/routing/routers/free-router
+# Groq não documenta um endpoint de tier por chave; o workflow registra unknown e não chama Groq.
+
+on:
+  pull_request:
+    types: [opened]
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    # pull_request também é emitido para forks; não executar o job nesses casos.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Consultar sinal de tier e cota da chave OpenRouter
+        id: openrouter_tier
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from urllib.error import HTTPError, URLError
+          from urllib.request import Request, urlopen
+
+          account_signal = "unknown"
+          quota_signal = "unknown"
+          api_key = os.environ.get("OPENROUTER_API_KEY", "")
+          # Read the correctly named secret, but never call Groq or print/use its value.
+          _ = os.environ.get("GROQ_API_KEY", "")
+
+          if api_key:
+              try:
+                  request = Request(
+                      "https://openrouter.ai/api/v1/key",
+                      headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+                  )
+                  with urlopen(request, timeout=10) as response:
+                      payload = json.load(response)
+                  data = payload.get("data") if isinstance(payload, dict) else None
+                  if isinstance(data, dict):
+                      value = data.get("is_free_tier")
+                      if isinstance(value, bool):
+                          account_signal = str(value).lower()
+                      quota = data.get("free_model_daily_requests")
+                      if isinstance(quota, dict) and all(
+                          isinstance(quota.get(field), int) and not isinstance(quota.get(field), bool)
+                          for field in ("used", "limit", "remaining")
+                      ):
+                          quota_signal = "reported"
+              except (HTTPError, URLError, TimeoutError, json.JSONDecodeError, OSError, ValueError):
+                  # Do not print response bodies, headers, exception text, or credential values.
+                  pass
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"is_free_tier={account_signal}\n")
+              output.write(f"free_model_daily_requests={quota_signal}\n")
+
+          print(f"OpenRouter account signal data.is_free_tier: {account_signal}.")
+          print(f"OpenRouter free-model daily quota fields: {quota_signal}.")
+          print("Groq account tier: unknown; Groq was skipped because no documented key-tier endpoint is available.")
+          PY
+
+      - name: PR-Agent review
+        uses: the-pr-agent/pr-agent@e34269a5faca6de7c5ef29b0a8eee417ee3019d0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENROUTER__KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          CONFIG__MODEL: openrouter/free
+          CONFIG__FALLBACK_MODELS: "[]"
+          CONFIG__AI_TIMEOUT: "45"
+          CONFIG__RETRY_SAME_MODEL_ON_TIMEOUT: "false"
+          CONFIG__NUM_RETRIES: "0"
+          CONFIG__OUTPUT_RUN_DETAILS: "true"
+          CONFIG__RESPONSE_LANGUAGE: pt-BR
+          CONFIG__CUSTOM_COMMENT_FOOTER: >-
+            Provedor usado: OpenRouter. Sinal da conta OpenRouter `data.is_free_tier=${{ steps.openrouter_tier.outputs.is_free_tier }}` (fonte: [GET /api/v1/key](https://openrouter.ai/docs/api_reference/limits), consultado em 2026-12-29; a API define o campo como indicação de pagamento anterior de créditos, não saldo). Campos de cota diária de modelos gratuitos retornados: `${{ steps.openrouter_tier.outputs.free_model_daily_requests }}`. Rota configurada: `openrouter/free`, documentada como Free Models Router sem custo de inferência ([fonte](https://openrouter.ai/docs/guides/routing/routers/free-router)); o alias não tem sufixo literal `:free`. ID do modelo upstream e seu sufixo: `unknown`, pois o PR-Agent registra o alias configurado, não o modelo upstream selecionado. Groq: tier `unknown` (nenhum endpoint público documentado de tier por chave; fontes [API](https://console.groq.com/docs/api-reference) e [limites](https://console.groq.com/docs/rate-limits)); Groq não foi chamado. Fallback: não ocorreu; somente OpenRouter Free está habilitado. Fontes consultadas em 2026-12-29.
