@@ -10,7 +10,7 @@ name: PR-Agent Review (OpenRouter Free)
 
 on:
   pull_request:
-    types: [opened]
+    types: [opened, reopened, synchronize]
 
 permissions:
   contents: read
