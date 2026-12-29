@@ -17,6 +17,10 @@ class Release(
     val notes: String? = notes.asOptionalText()
     val assets: List<ReleaseAsset> = Collections.unmodifiableList(assets.toList())
 
+    init {
+        require(tag.isNotBlank()) { "Release.tag must not be blank." }
+    }
+
     override fun equals(other: Any?): Boolean =
         this === other ||
             (
@@ -42,6 +46,10 @@ class Release(
     }
 }
 
+class InvalidReleaseAssetException(
+    message: String,
+) : IllegalArgumentException(message)
+
 class ReleaseAsset(
     val id: ReleaseAssetId,
     val name: String,
@@ -53,10 +61,16 @@ class ReleaseAsset(
         sha256
             .asOptionalText()
             ?.lowercase()
-            ?.also { require(SHA256_PATTERN.matches(it)) { "sha256 must be 64 hexadecimal characters." } }
+            ?.also { digest ->
+                if (!SHA256_PATTERN.matches(digest)) {
+                    throw InvalidReleaseAssetException("ReleaseAsset.sha256 must be 64 hexadecimal characters.")
+                }
+            }
 
     init {
-        require(name.isNotBlank()) { "ReleaseAsset.name must not be blank." }
+        if (name.isBlank()) {
+            throw InvalidReleaseAssetException("ReleaseAsset.name must not be blank.")
+        }
         require(sizeBytes == null || sizeBytes >= 0L) { "ReleaseAsset.sizeBytes must not be negative." }
     }
 

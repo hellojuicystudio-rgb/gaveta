@@ -24,6 +24,13 @@ class CoreModelTest {
     }
 
     @Test
+    fun releaseTagMustNotBeBlank() {
+        assertThrows(IllegalArgumentException::class.java) {
+            Release(ReleaseId("release"), " \t", null, null, false, null)
+        }
+    }
+
+    @Test
     fun nullParentRepresentsAnItemAtTheSourceRoot() {
         val item = fileItem(parentId = null)
 
@@ -38,12 +45,19 @@ class CoreModelTest {
     }
 
     @Test
+    fun directoryRejectsNegativeSizeEvenThoughItsSizeIsNotExposed() {
+        assertThrows(IllegalArgumentException::class.java) {
+            fileItem(type = FileItemType.DIRECTORY, sizeBytes = -1L)
+        }
+    }
+
+    @Test
     fun sha256IsLowercaseAndRejectsMalformedValues() {
         val asset = ReleaseAsset(ReleaseAssetId("asset"), "app.apk", 0L, "A".repeat(64))
 
         assertEquals("a".repeat(64), asset.sha256)
         assertNull(ReleaseAsset(ReleaseAssetId("empty"), "app.apk", null, " ").sha256)
-        assertThrows(IllegalArgumentException::class.java) {
+        assertThrows(InvalidReleaseAssetException::class.java) {
             ReleaseAsset(ReleaseAssetId("invalid"), "app.apk", null, "not-a-digest")
         }
     }
@@ -95,7 +109,7 @@ class CoreModelTest {
         assertThrows(IllegalArgumentException::class.java) {
             fileItem(name = " \t")
         }
-        assertThrows(IllegalArgumentException::class.java) {
+        assertThrows(InvalidReleaseAssetException::class.java) {
             ReleaseAsset(ReleaseAssetId("asset"), " ", null, null)
         }
         assertEquals(0L, fileItem(sizeBytes = 0L).sizeBytes)
