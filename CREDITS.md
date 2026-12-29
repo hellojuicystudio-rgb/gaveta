@@ -26,6 +26,12 @@ Este arquivo registra fontes de assets e dependências planejadas ou incorporada
 - **Licença:** parte do próprio projeto, sob GPL-3.0-only.
 - **Estado:** rascunho em SVG; ainda não integrado ao app nem convertido para `ImageVector`.
 
+## Lottie — indicado no briefing, ainda não aprovado com versão fixa
+
+- **Uso planejado:** animações leves pontuais (conforme indicado no briefing).
+- **Licença:** `Apache-2.0`.
+- **Estado:** ainda não aprovado com versão fixa nem adicionado ao código ou ao repositório. Caso seja efetivamente adotado, registrar aqui a dependência/versão aprovada, autoria e eventuais avisos aplicáveis.
+
 ## Ferramentas de build, lint e teste
 
 Estas ferramentas são usadas somente para build, lint e testes. JUnit e ktlint não são empacotados no app.
