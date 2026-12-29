@@ -103,7 +103,7 @@ A distribuição atual planejada por GitHub Releases não depende de lançar na 
 
 ## Decisões técnicas que ainda não devem ser inventadas
 
-Ainda precisam ser escolhidos antes do scaffold executável: `targetSdk`, versões aprovadas de Gradle/AGP/Kotlin/JDK/Compose e dependências, APIs concretas entre módulos, estratégia definitiva de acesso a arquivos (incluindo se algum acesso amplo é necessário), política de assinatura/linhagem/rotação/recuperação da chave, e contratos de colisão/retomada/resultado parcial nas operações. `applicationId`/package name está confirmado como `com.hellojuicystudio.gaveta`. A aplicação também não deve afirmar suporte universal a providers. Consulte a seção de pendências e a proposta ainda não aprovada em `docs/decisoes.md`; não trate a proposta de versões como compatibilidade verificada.
+Ainda precisam ser escolhidos antes do scaffold executável: `targetSdk`, versões aprovadas de Gradle/AGP/Kotlin/JDK/Compose e dependências, APIs concretas entre módulos, estratégia definitiva de acesso a arquivos (incluindo se algum acesso amplo é necessário), política de assinatura/linhagem/rotação/recuperação da chave, e contratos de colisão/retomada/resultado parcial nas operações. `applicationId`/package name está confirmado como `com.hellojuicystudio.gaveta`. A aplicação também não deve afirmar suporte universal a providers. A proposta documental atual usa AGP 9.4.1 + Gradle 9.8.1 + KGP 2.5.0, dentro das faixas publicadas pelo KGP; ela continua pendente de aprovação e nenhum build do Gaveta foi executado. Consulte `docs/decisoes.md` para fontes, limites e pendências.
 
 ## Limites da evidência disponível
 
