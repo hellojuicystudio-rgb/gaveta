@@ -26,7 +26,7 @@ Este arquivo separa decisões do titular de evidências técnicas e propostas. U
 | Identidade do pacote | `applicationId`/package name confirmado pelo titular: `com.hellojuicystudio.gaveta` (2026-12-28). |
 | Modularidade | Arquitetura modular desde o início; trabalho e revisão organizados por módulo/assunto. Ver [`arquitetura.md`](arquitetura.md). |
 | Distribuição | APK via GitHub Releases, com geração futura por GitHub Actions. O repositório público é [hellojuicystudio-rgb/gaveta](https://github.com/hellojuicystudio-rgb/gaveta). Não criar página de download independente nem publicar em loja nesta fase. |
-| Testes | Permanecem privados nesta fase. Não colocar testes no repositório público sem decisão posterior explícita. |
+| Testes | **Regra de testes privados revogada pelo titular em 2026-12-29:** os testes unitários de `core:*` e os testes instrumentados ficam no repositório público. A execução em emulador, proteção de PRs e registro de falhas físicas estão descritos em “Testes públicos, emulador e registro de falhas”. |
 
 ### MVP: arquivos e armazenamento
 
@@ -70,6 +70,15 @@ O briefing inicial cita uma entrada “Verificar APK” nas configurações, mas
 - Não adicionar `QUERY_ALL_PACKAGES` sem justificativa escrita no pull request.
 - Commits usam Conventional Commits. Um PR deve alterar um módulo/assunto, explicar o que mudou, por quê, como foi testado e riscos. Fluxo pretendido: desenvolvimento → avaliação/revisão → correções → merge após aprovação e CI verde.
 - A entrega final de futuras implementações deve separar: (1) implementado e verificado no código, com arquivo/módulo e teste; (2) verificado por revisão, incluindo arquitetura, licenças, segurança e escopo; (3) pendente de teste real em aparelho/emulador/providers.
+
+### Testes públicos, emulador e registro de falhas
+
+- **Decisão do titular (2026-12-29):** os testes unitários de `core:*` e os testes instrumentados ficam no repositório público. Esta decisão revoga explicitamente a regra anterior de manter os testes privados.
+- Os testes instrumentados **deverão** rodar em emulador Android no runner padrão hospedado do GitHub Actions, somente em pull requests. Esta política é futura: não há workflow de CI nem emulador configurados neste momento.
+- **Custo dos runners — pesquisa do Diretor, consultada em 2026-12-29:** a documentação oficial de [seleção de runner para um job](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job) e a documentação oficial de [cobrança do GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions) informam que runners padrão hospedados são gratuitos e ilimitados em repositórios públicos e que runners maiores são cobrados. Esta base não se aplica a runners maiores nem a serviços de terceiros; não há afirmação de gratuidade para outra ferramenta de emulador.
+- Testes instrumentados executados em workflows acionados por `pull_request` não usarão secrets e não exigirão permissão de escrita no repositório. Para PRs de forks, esse evento usa um `GITHUB_TOKEN` somente de leitura e não disponibiliza os demais secrets.
+- Não use `pull_request_target` para executar código ou testes da PR: esse evento pode dar ao workflow acesso aos secrets e a um token com permissões do repositório base. Consulte a documentação oficial do GitHub sobre [uso seguro de pull_request_target](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target).
+- Testes em aparelhos físicos são conduzidos pelo titular. Falhas observadas nesses testes devem ser registradas em [`bugs.md`](bugs.md); resultados aprovados não entram neste registro.
 
 ## Fora do MVP
 

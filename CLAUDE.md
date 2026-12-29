@@ -16,7 +16,7 @@ Este arquivo resume o produto e as decisões atuais para orientar o trabalho no 
 - **Stack escolhida:** Kotlin, Jetpack Compose, Material 3 e Coroutines/Flow. **minSdk 26**. Base de build aprovada em 2026-12-28: AGP 9.4.1, Gradle 9.8.1 e Kotlin/KGP 2.5.0. JDK 17 permanece conforme registrado.
 - **Identidade do pacote:** `applicationId`/package name confirmado pelo titular: `com.hellojuicystudio.gaveta` (2026-12-28).
 - **IA:** o aplicativo não terá recursos de IA. Não acrescente funções, telas, textos promocionais ou dependências de IA ao produto.
-- **Distribuição planejada:** APK por GitHub Releases; o APK deverá ser gerado por GitHub Actions quando o build/CI forem aprovados. Os testes permanecem privados nesta fase.
+- **Distribuição planejada:** APK por GitHub Releases; o APK deverá ser gerado por GitHub Actions quando o build/CI forem aprovados. Testes unitários de `core:*` e testes instrumentados ficam no repositório público; consulte `docs/decisoes.md` para a política.
 - **Arquitetura:** modular desde o início; desenvolver e revisar por módulo para manter mudanças pequenas e fáceis de manter.
 - **Estado atual:** o repositório foi criado com `README.md`, `AGENTS.md` e `LICENSE`. Esta etapa acrescenta apenas documentação. Ainda não há código do app, scaffold Gradle, build, APK, workflow, testes ou release implementados.
 
@@ -43,7 +43,7 @@ Este arquivo resume o produto e as decisões atuais para orientar o trabalho no 
 - Planejar cliente REST com paginação, cache por ETag e backoff/limites de taxa. Não embutir token pessoal do GitHub no APK.
 - Baixar o APK para área temporária, calcular SHA-256 e comparar com o digest da release quando existir. Digest/checksum não prova sozinho a autenticidade do publicador.
 - Antes de oferecer atualização, conferir package name, versão Android e relação de assinatura/linhagem com o app instalado. Bloquear downgrade por padrão. A identidade do pacote, fingerprint/linhagem confiável, rotação e recuperação de chave ainda precisam de decisão e testes.
-- Notas de versão são conteúdo remoto não confiável: exibir como texto ou Markdown restrito, sem HTML executável, JavaScript, bridges ou carregamento automático de conteúdo remoto.
+- Notas de versão são conteúdo remoto não confiável e devem ser exibidas como texto puro, sem HTML executável, JavaScript, bridges ou carregamento automático de conteúdo remoto. Markdown restrito exige nova decisão do titular.
 - O MVP instala **APK monolítico**. A instalação só começa após ação explícita e confirmação do usuário; a confirmação do sistema Android continua obrigatória quando solicitada.
 - Usar `PackageInstaller.Session`, conferir a permissão de instalação desta origem antes de cada uso e tratar os estados pendente de ação do usuário, concluído, cancelado e falha. Só apresentar sucesso após o resultado terminal do sistema.
 
@@ -84,7 +84,7 @@ Features podem depender de `core:*`, nunca de outra feature. `core:*` nunca depe
 - Não adicione `QUERY_ALL_PACKAGES` sem justificativa escrita no pull request.
 - I/O fora da thread principal, com dispatcher injetado; não fixe `Dispatchers.IO` no código de negócio. Use cancelamento cooperativo em laços longos, `StateFlow` imutável para estado de tela e erros tipados.
 - Toda lógica de decisão em `core:*` precisa de teste unitário. Operações de arquivo precisam de testes com provider fake; alterações que toquem SAF ou MediaStore também precisam de teste instrumentado. O teste de arquitetura deve bloquear violações de dependência; lint e formatação precisam passar no CI.
-- Testes privados nesta fase: não crie nem publique testes públicos sem uma decisão posterior explícita.
+- Testes unitários de `core:*` e testes instrumentados ficam no repositório público; política de execução e proteção de PRs está em `docs/decisoes.md`.
 - Commits em Conventional Commits. Um pull request deve tratar um módulo ou assunto, informando o que mudou, por que, como foi testado e riscos. Fluxo esperado: implementação → revisão → correções → merge somente após aprovação e CI verde.
 
 ## Fora do MVP
