@@ -22,6 +22,7 @@ Este arquivo separa decisões do titular de evidências técnicas e propostas. U
 | Licença | **GPL-3.0-only**. O texto oficial está em `LICENSE`. Arquivos de código novos começam com SPDX `GPL-3.0-only`. |
 | IA | O produto não terá funções de IA; não criar recursos, telas, textos ou dependências de IA. |
 | Stack e piso | Kotlin, Jetpack Compose, Material 3, Coroutines/Flow e `minSdk 26`. |
+| Identidade do pacote | `applicationId`/package name confirmado pelo titular: `com.hellojuicystudio.gaveta` (2026-12-28). |
 | Modularidade | Arquitetura modular desde o início; trabalho e revisão organizados por módulo/assunto. Ver [`arquitetura.md`](arquitetura.md). |
 | Distribuição | APK via GitHub Releases, com geração futura por GitHub Actions. O repositório público é [hellojuicystudio-rgb/gaveta](https://github.com/hellojuicystudio-rgb/gaveta). Não criar página de download independente nem publicar em loja nesta fase. |
 | Testes | Permanecem privados nesta fase. Não colocar testes no repositório público sem decisão posterior explícita. |
@@ -119,15 +120,45 @@ VirusTotal está fora do MVP. A pesquisa encontrou restrições da Public API e 
 
 Não invente estes valores por conveniência. Peça decisão ou registre uma proposta separada quando o trabalho depender deles.
 
-1. `applicationId`/package name e identidade final do pacote.
-2. `targetSdk` e versões de Gradle, Android Gradle Plugin, Kotlin, JDK, Compose e dependências.
-3. Estratégia de permissões e cobertura: quais origens entram primeiro, onde SAF/MediaStore bastam e se há justificativa para acesso amplo.
-4. Contratos entre módulos, modelo de erros e política de conflitos, cancelamento, partial results e retomada em operações de arquivo.
-5. Fingerprint/signing lineage do updater, política de rotação, recuperação/backup da chave e forma independente de confiar na release. Nenhum APK ou workflow de release foi testado.
-6. Versões concretas, origem e compatibilidade Android das bibliotecas de ícones/animações/fontes citadas.
-7. Comportamento detalhado de `Limpar` e definição/proteção necessária para qualquer recurso chamado `Cofre`.
-8. Estratégia de registro Android Developer Console e data concreta, acompanhando a expansão de verificação.
-9. Matriz de providers/dispositivos e critérios de lançamento. Limites numéricos sugeridos nos relatórios são parâmetros experimentais, não requisitos já aprovados.
+1. `targetSdk` final e versões aprovadas de Gradle, Android Gradle Plugin, Kotlin, JDK, Compose e dependências; ver proposta não aprovada abaixo.
+2. Estratégia definitiva de permissões e cobertura: quais origens entram primeiro, onde SAF/MediaStore bastam e se há justificativa para acesso amplo. A recomendação inicial SAF + MediaStore + arquivos privados, sem acesso amplo, ainda não foi aprovada.
+3. Contratos entre módulos, modelo de erros e política de conflitos, cancelamento, resultados parciais e retomada em operações de arquivo.
+4. Fingerprint/signing lineage do updater, política de rotação, recuperação/backup da chave e forma independente de confiar na release. Nenhum APK ou workflow de release foi testado.
+5. Versões concretas, origem e compatibilidade Android das bibliotecas de ícones/animações/fontes citadas.
+6. Comportamento detalhado de `Limpar` e definição/proteção necessária para qualquer recurso chamado `Cofre`.
+7. Estratégia de registro Android Developer Console e data concreta, acompanhando a expansão de verificação.
+8. Matriz de providers/dispositivos e critérios de lançamento. Limites numéricos sugeridos nos relatórios são parâmetros experimentais, não requisitos já aprovados.
+
+## Proposta de base técnica para scaffold (pendente de aprovação)
+
+**Status:** proposta registrada em 2026-12-28; nenhuma configuração de build, workflow ou scaffold foi criada, e nenhum item desta proposta está aprovado. `applicationId`/package name não é pendência: `com.hellojuicystudio.gaveta` foi confirmado pelo titular em 2026-12-28.
+
+A proposta preserva as decisões já fixadas: Kotlin, Jetpack Compose, Material 3, Coroutines/Flow, GPL-3.0-only, ausência de recursos de IA, APK planejado por GitHub Releases e arquitetura modular conforme [`arquitetura.md`](arquitetura.md). Ela não define a estratégia de acesso a arquivos nem altera outras decisões de produto ainda abertas.
+
+As fontes oficiais abaixo foram consultadas em **2026-12-28**. Quando uma fonte exibe uma data própria de atualização ou lançamento, ela também é indicada. Esta tabela registra a proposta submetida para avaliação, não comprova compatibilidade executada no projeto.
+
+| Item | Valor candidato | Fonte oficial e consulta | Risco / estado |
+|---|---|---|---|
+| `minSdk` | 26 | Valor já fixado no escopo do projeto; a [documentação oficial das plataformas Android](https://developer.android.com/tools/releases/platforms) identifica Android 8.0 como API 26. Consulta: 2026-12-28. | Confirmado como requisito. Exige manter compatibilidade e testes para APIs antigas; nenhum teste em Android 8/API 26 foi executado. |
+| `compileSdk` | 36 | [Android 16: notas de versão](https://developer.android.com/about/versions/16/release-notes) e [mudanças para apps que usam API 36](https://developer.android.com/about/versions/16/behavior-changes-16) identificam API 36; [AGP 9.5](https://developer.android.com/build/releases/agp-9-5-0-release-notes) declara suporte máximo à API 37. Consulta: 2026-12-28; a página do AGP indica atualização em 2026-12-24. | Apenas candidato. `compileSdk` 36 permite compilar contra Android 16, mas não decide `targetSdk` nem garante compatibilidade real; a SDK não foi instalada nem testada neste repositório. |
+| `targetSdk` | 36, somente como proposta | [Android 16: notas de versão](https://developer.android.com/about/versions/16/release-notes) e [mudanças para apps que usam API 36](https://developer.android.com/about/versions/16/behavior-changes-16). Consulta: 2026-12-28. | **A decisão final continua pendente.** Pode ativar mudanças de comportamento, incluindo edge-to-edge, predictive back e requisitos adaptativos em telas grandes; precisa de avaliação e testes antes da aprovação. |
+| Android Gradle Plugin (AGP) | 9.5.3 | [Notas oficiais do AGP 9.5](https://developer.android.com/build/releases/agp-9-5-0-release-notes), que registram 9.5.3 e a matriz de compatibilidade. Consulta: 2026-12-28; atualização indicada pela página: 2026-12-24. | A versão aparece na fonte oficial, mas a combinação proposta **não está dentro das faixas totalmente suportadas publicadas pelo Kotlin Gradle Plugin 2.5.0**: a [matriz oficial de compatibilidade do Kotlin](https://kotlinlang.org/docs/gradle-configure-project.html) lista AGP até 9.4.1. Não tratar o conjunto como compatibilidade confirmada. |
+| Gradle | 9.9.4 | [Notas oficiais do Gradle 9.9.4](https://docs.gradle.org/current/release-notes.html), que recomendam essa versão e a identificam como patch de Gradle 9.9.0, lançado em 2026-12-10. Consulta: 2026-12-28. | A combinação com KGP 2.5.0 também excede a faixa totalmente suportada publicada pelo Kotlin (até Gradle 9.8.1). O AGP 9.5, isoladamente, exige Gradle mínimo 9.6; isso não elimina a incompatibilidade de faixa documentada pelo KGP. |
+| Kotlin / Kotlin Gradle Plugin | 2.5.0 | [Histórico oficial de releases do Kotlin](https://kotlinlang.org/docs/releases.html) informa lançamento em 2026-12-02 e lista 2.5.0 como a versão 2.5 estável disponível. A [matriz oficial do KGP](https://kotlinlang.org/docs/gradle-configure-project.html) informa faixas totalmente suportadas. Consulta: 2026-12-28. | A versão é estável, mas a combinação proposta com AGP 9.5.3 e Gradle 9.9.4 fica além das faixas totalmente suportadas publicadas: KGP 2.5.0 lista AGP até 9.4.1 e Gradle até 9.8.1. O conjunto precisa ser ajustado ou validado antes de aprovação; nenhuma validação foi executada. |
+| JDK usado pelo build | 17 | As [notas oficiais do AGP 9.5](https://developer.android.com/build/releases/agp-9-5-0-release-notes) indicam JDK 17 mínimo e padrão; a [compatibilidade do Gradle 9.9.4](https://docs.gradle.org/current/userguide/compatibility.html) indica execução com JVM 17 a 27. Consulta: 2026-12-28. | Compatível com os requisitos publicados do AGP e do Gradle considerados isoladamente. O JDK do runner ainda não foi configurado nem o build executado. |
+| Jetpack Compose / Compose BOM | Nenhum número foi proposto anteriormente; versão **não verificada** para o Gaveta | A [documentação oficial do BOM do Compose](https://developer.android.com/develop/ui/compose/bom) explica o alinhamento de versões e o uso com catálogo Gradle; consulta: 2026-12-28, página atualizada em 2026-12-24. Ela não foi usada nesta proposta para escolher uma versão específica do BOM. | Não há número aprovado ou anteriormente proposto. A compatibilidade da versão escolhida com Kotlin, AGP, Material 3 e `minSdk 26` precisa ser verificada e registrada antes do scaffold. |
+| Material 3, Coroutines/Flow e demais bibliotecas | Nenhum número foi proposto; versões **não verificadas** | Nenhuma versão concreta foi selecionada nem pesquisada nesta proposta; fontes/consultas: não aplicável. | Não presumir compatibilidade, licença ou suporte ao Android 26. Escolher e registrar cada dependência e sua licença antes de incluí-la. |
+
+### Outras escolhas de produto ainda pendentes
+
+- **Acesso a arquivos:** SAF, MediaStore e arquivos privados do app, sem acesso amplo, é apenas uma recomendação não aprovada; a estratégia final permanece em aberto.
+- **Fonte:** a família Google Fonts ainda não foi escolhida; verificar e preservar a licença do pacote antes de incluir assets.
+- **Ações rápidas:** semântica de `Limpar` e qualquer proteção que justificaria o nome `Cofre` continuam em aberto.
+- **Atualizador:** política de assinatura/linhagem, rotação/recuperação de chave e confiança independente da release continuam em aberto.
+
+### Compatibilidade e riscos gerais da proposta
+
+As versões de AGP, Gradle e Kotlin foram consultadas individualmente, mas suas faixas de suporte publicadas não se sobrepõem para a combinação inicialmente sugerida (AGP 9.5.3 + Gradle 9.9.4 + KGP 2.5.0). A matriz oficial do KGP 2.5.0 registra suporte total até AGP 9.4.1 e Gradle 9.8.1. Portanto, essa combinação não deve ser tratada como base verificada; é necessário ajustar versões ou receber aprovação explícita para testar uma combinação fora da faixa plenamente suportada. Nenhum build foi realizado.
 
 ## O que ainda não foi verificado
 

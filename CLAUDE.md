@@ -14,6 +14,7 @@ Este arquivo resume o produto e as decisões atuais para orientar o trabalho no 
 - **Produto:** Gaveta, gerenciador de arquivos para Android, open source e em desenvolvimento.
 - **Licença do projeto:** `GPL-3.0-only`; o arquivo `LICENSE` contém o texto oficial. Todo novo arquivo de código começa com o identificador SPDX `GPL-3.0-only`.
 - **Stack escolhida:** Kotlin, Jetpack Compose, Material 3 e Coroutines/Flow. **minSdk 26**.
+- **Identidade do pacote:** `applicationId`/package name confirmado pelo titular: `com.hellojuicystudio.gaveta` (2026-12-28).
 - **IA:** o aplicativo não terá recursos de IA. Não acrescente funções, telas, textos promocionais ou dependências de IA ao produto.
 - **Distribuição planejada:** APK por GitHub Releases; o APK deverá ser gerado por GitHub Actions quando o build/CI forem aprovados. Os testes permanecem privados nesta fase.
 - **Arquitetura:** modular desde o início; desenvolver e revisar por módulo para manter mudanças pequenas e fáceis de manter.
@@ -102,7 +103,7 @@ A distribuição atual planejada por GitHub Releases não depende de lançar na 
 
 ## Decisões técnicas que ainda não devem ser inventadas
 
-Ainda precisam ser escolhidos antes do scaffold executável: `applicationId`/package name, `targetSdk`, versões de Gradle/AGP/Kotlin/JDK/Compose e dependências, APIs concretas entre módulos, estratégia definitiva de acesso a arquivos (incluindo se algum acesso amplo é necessário), política de assinatura/linhagem/rotação/recuperação da chave, e contratos de colisão/retomada/resultado parcial nas operações. A aplicação também não deve afirmar suporte universal a providers. Consulte a seção de pendências em `docs/decisoes.md` e peça decisão quando uma mudança depender disso.
+Ainda precisam ser escolhidos antes do scaffold executável: `targetSdk`, versões aprovadas de Gradle/AGP/Kotlin/JDK/Compose e dependências, APIs concretas entre módulos, estratégia definitiva de acesso a arquivos (incluindo se algum acesso amplo é necessário), política de assinatura/linhagem/rotação/recuperação da chave, e contratos de colisão/retomada/resultado parcial nas operações. `applicationId`/package name está confirmado como `com.hellojuicystudio.gaveta`. A aplicação também não deve afirmar suporte universal a providers. Consulte a seção de pendências e a proposta ainda não aprovada em `docs/decisoes.md`; não trate a proposta de versões como compatibilidade verificada.
 
 ## Limites da evidência disponível
 
