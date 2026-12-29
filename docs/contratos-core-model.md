@@ -26,7 +26,7 @@ Capacidade de volume e bytes de itens enumerados são conceitos separados. Nenhu
 | `ReleaseId` | `value` | `String` | Sim | Não vazio e opaco. Estável somente durante a sessão do app; sem garantia após o processo terminar, após reinstalação ou após troca/revogação de grant SAF. Grants SAF não se aplicam a este identificador remoto. |
 | `ReleaseAssetId` | `value` | `String` | Sim | Não vazio e opaco; identifica um asset apenas junto com a release correspondente. Estável somente durante a sessão do app; sem garantia após o processo terminar, após reinstalação ou após troca/revogação de grant SAF. Grants SAF não se aplicam. |
 
-`ReleaseAssetId` é um tipo adicional proposto, para que o identificador de asset não reutilize o tipo de release. A aceitação desse tipo continua em aberto para o titular (ver decisão 1).
+`ReleaseAssetId` é um tipo distinto do `ReleaseId`, para que o identificador de asset não reutilize o tipo de release. Decidido pelo titular em 2026-12-29 (decisão 5 em “Decisões do titular”).
 
 ## `FileItem`
 

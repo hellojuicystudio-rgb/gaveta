@@ -76,8 +76,9 @@ O briefing inicial cita uma entrada “Verificar APK” nas configurações, mas
 - **Decisão do titular (2026-12-29):** os testes unitários de `core:*` e os testes instrumentados ficam no repositório público. Esta decisão revoga explicitamente a regra anterior de manter os testes privados.
 - Os testes instrumentados **deverão** rodar em emulador Android no runner padrão hospedado do GitHub Actions, somente em pull requests. Esta política é futura: não há workflow de CI nem emulador configurados neste momento.
 - **Custo dos runners — pesquisa do Diretor, consultada em 2026-12-29:** a documentação oficial de [seleção de runner para um job](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job) e a documentação oficial de [cobrança do GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions) informam que runners padrão hospedados são gratuitos e ilimitados em repositórios públicos e que runners maiores são cobrados. Esta base não se aplica a runners maiores nem a serviços de terceiros; não há afirmação de gratuidade para outra ferramenta de emulador.
-- Testes instrumentados não usarão secrets e não exigirão permissão de escrita no repositório. PRs de forks não recebem secrets.
-- Testes em aparelhos físicos são conduzidos pelo titular. Falhas observadas nesses testes devem ser registradas em [`bugs.md`](bugs.md); resultados aprovados não entram nesse registro.
+- Testes instrumentados executados em workflows acionados por `pull_request` não usarão secrets e não exigirão permissão de escrita no repositório. Para PRs de forks, esse evento usa um `GITHUB_TOKEN` somente de leitura e não disponibiliza os demais secrets.
+- Não use `pull_request_target` para executar código ou testes da PR: esse evento pode dar ao workflow acesso aos secrets e a um token com permissões do repositório base. Consulte a documentação oficial do GitHub sobre [uso seguro de pull_request_target](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target).
+- Testes em aparelhos físicos são conduzidos pelo titular. Falhas observadas nesses testes devem ser registradas em [`bugs.md`](bugs.md); resultados aprovados não entram neste registro.
 
 ## Fora do MVP
 
