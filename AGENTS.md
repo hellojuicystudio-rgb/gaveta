@@ -38,6 +38,7 @@ Estas regras valem para qualquer pessoa ou agente que alterar este repositório.
 
 - Toda lógica de decisão em `core:*` tem teste unitário.
 - Alterações em operações de arquivo exigem teste com provedor fake e teste instrumentado quando tocam SAF ou MediaStore.
+- Testes instrumentados deverão rodar em emulador Android no runner padrão hospedado do GitHub Actions, somente em pull requests, sem secrets e sem permissão de escrita; a política, ainda não configurada, está em `docs/decisoes.md`.
 - O teste de arquitetura deve passar antes do merge.
 - Lint e formatação devem passar no CI.
 
