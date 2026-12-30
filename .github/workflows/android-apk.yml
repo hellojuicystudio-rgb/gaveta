@@ -64,6 +64,7 @@ jobs:
   build-internal-apk:
     name: Build signed internal APK
     needs: verify-release-source
+    environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
