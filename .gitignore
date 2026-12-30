@@ -1,17 +1,15 @@
-# Gradle e build
-.gradle/
-build/
-**/build/
-.kotlin/
+# SPDX-License-Identifier: GPL-3.0-only
 
-# Configuração local da máquina
+.gradle/
+.kotlin/
+**/build/
 local.properties
 
-# Android Studio
+# Android Studio local configuration
 .idea/
 *.iml
 
-# Segredos e chaves de assinatura (nunca versionar)
+# Local signing secrets and keys — never commit
 *.jks
 *.keystore
 keystore.properties
@@ -20,5 +18,5 @@ keystore.properties
 *.key
 .env
 
-# Sistema
+# Operating system noise
 .DS_Store
