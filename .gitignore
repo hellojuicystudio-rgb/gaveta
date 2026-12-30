@@ -4,3 +4,19 @@
 .kotlin/
 **/build/
 local.properties
+
+# Android Studio local configuration
+.idea/
+*.iml
+
+# Local signing secrets and keys — never commit
+*.jks
+*.keystore
+keystore.properties
+*.p12
+*.pem
+*.key
+.env
+
+# Operating system noise
+.DS_Store

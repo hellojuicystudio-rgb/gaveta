@@ -2,21 +2,29 @@
 
 Este arquivo registra fontes de assets e dependências planejadas ou incorporadas ao Gaveta. Uma fonte escolhida não significa que seus arquivos já foram copiados para o repositório ou integrados ao app.
 
-## PixilUI Icons — fonte escolhida, assets ainda não incorporados
+## PixilUI Icons — base oficial de iconografia do Gaveta
 
-- **Uso planejado:** base de ícones do app, incluindo barra de navegação e ações.
+- **Uso:** origem oficial dos ícones do app completo, adaptados para uso em Kotlin e Jetpack Compose, incluindo navegação, categorias e ações.
 - **Autor/copyright:** PixilUI — `Copyright (c) 2026 PixilUI`.
 - **Licença:** MIT, conforme o arquivo [`LICENSE`](https://github.com/pixilui/pixilui-icons/blob/main/LICENSE) upstream, consultado em **2026-12-28**.
 - **Origem:** [github.com/pixilui/pixilui-icons](https://github.com/pixilui/pixilui-icons).
-- **Arquivo de licença no Gaveta:** quando os assets forem incorporados, preservar o texto MIT upstream sem alterações em `third_party/pixilui/LICENSE`.
-- **Estado:** a fonte está escolhida, mas nenhum ícone foi baixado, copiado, adicionado ao repositório ou modificado. **Modificações de ícones: nenhuma até agora.** Quando houver alteração, listar aqui os ícones afetados e descrever o que mudou.
+- **Atribuição e texto da licença:** preservar a atribuição de copyright acima e o texto integral da licença MIT upstream, sem alterações, em `third_party/pixilui/LICENSE` quando os assets forem incorporados.
+- **Estado:** PixilUI é a fonte oficial escolhida para a iconografia do app. Quando os assets forem incorporados ou modificados, listar aqui os ícones afetados e descrever as adaptações para Kotlin/Compose.
 - **Limite de licença:** o repositório upstream informa que os logos em `logos/` pertencem às respectivas empresas e não são cobertos pela licença MIT do projeto. Não usar esses logos como assets do Gaveta.
 
-## Google Fonts — fonte escolhida, família ainda não selecionada
+## Inter — fonte tipográfica aprovada, arquivos ainda não incorporados
 
-- **Uso planejado:** tipografia do app.
-- **Família, versão e arquivo:** ainda não escolhidos; nenhum arquivo de fonte foi incluído.
-- **Atribuição/licença:** quando uma família for selecionada e empacotada, manter no repositório o arquivo exato incluído no pacote (`OFL.txt` ou `LICENSE.txt`) e registrar aqui o nome da família, autoria, versão, origem, licença e eventuais modificações.
+- **Autor/copyright:** conforme o arquivo de licença upstream do projeto Inter.
+- **Origem:** [github.com/rsms/inter](https://github.com/rsms/inter).
+- **Licença:** SIL Open Font License 1.1 (SIL OFL 1.1).
+- **Arquivo de licença no Gaveta:** quando os arquivos da fonte forem incorporados, manter o arquivo upstream `LICENSE.txt` com esse nome exato em `third_party/inter/LICENSE.txt`, sem renomear.
+- **Estado:** fonte aprovada pelo titular em 2026-12-29. Nenhum arquivo de fonte foi incluído ao repositório. Ao incorporar, registrar aqui a versão, o arquivo exato usado e eventuais modificações.
+
+## Logo do Gaveta — asset próprio
+
+- **Origem:** asset próprio do Gaveta, desenvolvido separadamente e não derivado da PixilUI Icons nem de outro projeto.
+- **Licença:** parte do próprio projeto, sob GPL-3.0-only.
+- **Estado:** rascunho em SVG; ainda não integrado ao app nem convertido para `ImageVector`.
 
 ## Ferramentas de build, lint e teste
 
