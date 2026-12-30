@@ -8,4 +8,4 @@ Avisos de terceiros
 
 Até o momento, nenhuma dependência de código ou asset de terceiros que exija aviso adicional foi incorporada ao repositório.
 
-Novos avisos e textos de licença aplicáveis serão adicionados a este arquivo (e/ou em `third_party/`, conforme registrado em `CREDITS.md`) somente quando dependências ou assets de terceiros forem efetivamente adotados.
+Avisos obrigatórios de copyright, autoria e atribuição devem constar neste arquivo, mesmo quando os textos integrais das licenças forem mantidos em `third_party/`, conforme registrado em `CREDITS.md`. Novos avisos serão adicionados somente quando dependências ou assets de terceiros forem efetivamente adotados.
