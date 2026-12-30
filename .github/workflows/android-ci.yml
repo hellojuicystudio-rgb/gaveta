@@ -45,7 +45,7 @@ jobs:
             echo "::error::sdkmanager was not found on the runner."
             exit 1
           fi
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" --list >/dev/null
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Build JVM module and existing checks
