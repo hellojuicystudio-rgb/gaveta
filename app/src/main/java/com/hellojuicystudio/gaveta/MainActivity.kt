@@ -2,21 +2,19 @@
 
 package com.hellojuicystudio.gaveta
 
-import android.app.Activity
 import android.os.Bundle
-import androidx.compose.ui.platform.ComposeView
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(
-            ComposeView(this).apply {
-                setContent {
-                    GavetaTheme {
-                        GavetaHomeScreen()
-                    }
-                }
-            },
-        )
+        enableEdgeToEdge()
+        setContent {
+            GavetaTheme {
+                GavetaHomeScreen()
+            }
+        }
     }
 }

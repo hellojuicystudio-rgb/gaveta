@@ -35,6 +35,15 @@ Este arquivo registra fontes de assets e dependências planejadas ou incorporada
 - **Licença:** AndroidX sob Apache License 2.0, conforme o [arquivo de licença upstream](https://github.com/androidx/androidx/blob/androidx-main/LICENSE.txt), consultado em 2026-12-30.
 - **Estado:** os artefatos Compose são dependências da casca em revisão. Não há assets visuais de terceiros incorporados; `app/src/main/assets/third-party-licenses.txt` inclui o texto integral Apache-2.0 para AndroidX Compose e componentes Kotlin.
 
+## AndroidX Activity Compose — integração de Activity e Compose
+
+- **Artefato:** `androidx.activity:activity-compose:1.13.0`, usado por `ComponentActivity.setContent` e `enableEdgeToEdge()`.
+- **Autor/copyright:** The Android Open Source Project.
+- **Licença:** Apache License 2.0, declarada no [POM oficial do Google Maven](https://dl.google.com/dl/android/maven2/androidx/activity/activity-compose/1.13.0/activity-compose-1.13.0.pom), consultado em **2026-12-30**.
+- **Compatibilidade:** o Manifest do AAR declara `minSdkVersion 23`; seus metadados declaram `minCompileSdk=36`. Compatível com `minSdk 26` e `compileSdk 36` deste módulo.
+- **Origem:** [release notes oficiais do AndroidX Activity 1.13.0](https://developer.android.com/jetpack/androidx/releases/activity#1.13.0).
+- **Estado:** dependência declarada na casca nesta branch; o app ainda não foi compilado.
+
 ## Coroutines/Flow — uso planejado, dependência ainda pendente
 
 - **Uso planejado:** concorrência e fluxos de estado do app.
