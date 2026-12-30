@@ -2,7 +2,7 @@
 
 ## Estado deste documento
 
-Esta é a arquitetura planejada do Gaveta. O repositório agora contém o scaffold Gradle e o módulo puro de domínio `:core:model`; ainda não contém scaffold Android, `:app` ou código de interface. Este documento define responsabilidades e direção de dependências; não fixa APIs, nomes de classes, contratos de persistência, bibliotecas ou versões de ferramentas. Decisões pendentes estão registradas em [`decisoes.md`](decisoes.md).
+Esta é a arquitetura planejada do Gaveta. O repositório contém o scaffold Gradle e o módulo puro de domínio `:core:model`; esta PR acrescenta o módulo Android `:app` como casca Compose estática. A casca não implementa acesso/operações de arquivos, rede ou `ContentResolver`. Este documento define responsabilidades e direção de dependências; não fixa APIs, nomes de classes ou contratos além dos já registrados. Decisões pendentes estão em [`decisoes.md`](decisoes.md).
 
 ## Princípios
 
@@ -17,7 +17,7 @@ Esta é a arquitetura planejada do Gaveta. O repositório agora contém o scaffo
 
 | Módulo | Responsabilidade | Limites principais |
 |---|---|---|
-| `:app` | Montar a aplicação, navegação e injeção de dependências. | Não contém regra de negócio; é o único módulo que conhece todas as features. |
+| `:app` | Raiz de composição Android; nesta etapa contém Activity launcher, tema e preview estático da tela inicial. | Não contém regra de negócio; sem acesso a arquivos ou rede. A tela é somente apresentação; ícones e categorias continuam placeholders. |
 | `:core:model` | Modelos puros do domínio, como itens de arquivo, volumes e releases de atualização. Proposta de contratos em [`contratos-core-model.md`](contratos-core-model.md). | Sem Android e sem dependência de outros módulos do projeto. |
 | `:core:common` | Tipos/utilitários compartilhados, como resultado tipado, dispatchers injetáveis e formatação de tamanho. | Sem Android e sem dependência de outros módulos do projeto. |
 | `:core:designsystem` | Tema Material 3, cores, tipografia, componentes visuais e ícones reutilizáveis. PixilUI Icons foi escolhida como base de ícones para navegação e ações; **Inter** (`SIL OFL 1.1`, aprovada em 2026-12-29, ainda sem arquivos adicionados) foi escolhida como fonte tipográfica. | Apresentação compartilhada; não contém acesso a arquivos ou regra de negócio. Assets e fontes ainda não foram incorporados; origem, licença e pendências estão em `docs/decisoes.md` e `CREDITS.md`. |
@@ -32,7 +32,7 @@ Esta é a arquitetura planejada do Gaveta. O repositório agora contém o scaffo
 | `:feature:settings` | Configurações e busca manual de atualizações. O briefing cita “Verificar APK”, mas seu escopo ainda está em aberto. | Não implementar scanner sem decisão; não introduzir comportamentos ainda indefinidos, como “Cofre” sem proteção real. |
 | `:testing` | Fakes e utilitários compartilhados pelos testes. | Código de suporte a testes; não é dependência de produção do app. |
 
-A lista expressa intenção aprovada, não confirma que os módulos já existam. Não crie módulo novo sem atualizar este documento no mesmo commit e registrar a decisão de escopo quando necessária.
+A lista mistura módulos existentes e planejados. Nesta branch, `:app` e `:core:model` são os módulos incluídos em `settings.gradle.kts`; os demais continuam planejados. Não crie módulo novo sem atualizar este documento no mesmo commit e registrar a decisão de escopo quando necessária.
 
 ## Regras de dependência
 
@@ -94,6 +94,6 @@ Estas regras não escolhem uma biblioteca de persistência ou serviço em backgr
 - Um teste de arquitetura deve falhar quando as regras de dependência forem violadas.
 - Lint e formatação devem passar no CI antes do merge.
 - Testes unitários de `core:*` e testes instrumentados ficam no repositório público, conforme `docs/decisoes.md` (decisão de 2026-12-29). Qualquer mudança nessa regra exige nova decisão registrada lá.
-- Não há build, teste, emulador, aparelho, benchmark ou CI executados ainda. Esses itens são exigências futuras, não resultados já verificados.
+- A PR da casca ainda não teve CI/build Android executado. Duas tentativas locais anteriores: a primeira falhou por import incorreto de `ComposeView`, corrigido depois; a segunda compilou o Kotlin, mas o AAPT2 x86-64 falhou no host ARM64. Nenhum APK foi gerado. Os workflows da casca pulam PRs em rascunho; o primeiro CI Android aguarda revisão do titular.
 
 Módulos e contratos podem evoluir quando houver necessidade real, mas uma mudança deve ser pequena, explicada, testada e compatível com o escopo. Registre no mesmo PR qualquer alteração de fronteira ou decisão que afete arquitetura.

@@ -26,10 +26,14 @@ Este arquivo registra fontes de assets e dependências planejadas ou incorporada
 - **Licença:** parte do próprio projeto, sob GPL-3.0-only.
 - **Estado:** rascunho em SVG; ainda não integrado ao app nem convertido para `ImageVector`.
 
-## Compose BOM — aprovação histórica superada, versão vigente pendente
+## Jetpack Compose — BOM aprovada para a casca Android
 
-- **Histórico:** a Compose BOM `2026.09.00` foi aprovada em **2026-12-29**, mas depois foi superada pela decisão B de `compileSdk`/`targetSdk` 36.
-- **Estado atual:** não há aprovação vigente/específica para uma BOM. A seleção de uma versão compatível ainda depende de aprovação; `2026.09.00` não é a versão vigente.
+- **BOM:** `2026.06.01`, aprovada pelo titular em **2026-12-30**, para `compileSdk 36` e `targetSdk 36`.
+- **Mapeamento oficial consultado em 2026-12-30:** [Compose BOM mapping](https://developer.android.com/develop/ui/compose/bom/bom-mapping) e [POM oficial no Google Maven](https://dl.google.com/dl/android/maven2/androidx/compose/compose-bom/2026.06.01/compose-bom-2026.06.01.pom) — Compose UI 1.11.4, Foundation 1.11.4 e Material3 1.4.0.
+- **Compatibilidade declarada dos AARs Android diretos usados pela casca:** UI 1.11.4, Foundation 1.11.4 e Material3 1.4.0 declaram `minCompileSdk=35` em seus metadados oficiais do Google Maven, abaixo do `compileSdk 36` aprovado. Isso não substitui o build do grafo completo, ainda pendente.
+- **Plugin Compose:** `org.jetbrains.kotlin.plugin.compose` 2.5.0 usa a mesma versão de Kotlin/KGP 2.5.0. A [documentação oficial da migração do Compose Compiler](https://kotlinlang.org/docs/compose-compiler-migration-guide.html), consultada em 2026-12-30, confirma que o compiler acompanha Kotlin e é compatível com a mesma versão. AGP 9 incorpora suporte a Kotlin; o app não aplica plugin Android Kotlin separado.
+- **Licença:** AndroidX sob Apache License 2.0, conforme o [arquivo de licença upstream](https://github.com/androidx/androidx/blob/androidx-main/LICENSE.txt), consultado em 2026-12-30.
+- **Estado:** os artefatos Compose são dependências da casca em revisão. Não há assets visuais de terceiros incorporados; `app/src/main/assets/third-party-licenses.txt` inclui o texto integral Apache-2.0 para AndroidX Compose e componentes Kotlin.
 
 ## Coroutines/Flow — uso planejado, dependência ainda pendente
 
