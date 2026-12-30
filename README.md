@@ -2,7 +2,7 @@
 
 Gerenciador de arquivos Android open source, em desenvolvimento.
 
-Stack: Kotlin, Jetpack Compose e Material 3; `minSdk 26`. Para a casca Android, a base aprovada é AGP 9.4.1, Gradle 9.8.1, Kotlin/KGP 2.5.0, JDK 17, `compileSdk 36`, `targetSdk 36` e Compose BOM `2026.06.01`. A dependência/versão concreta de Coroutines/Flow continua pendente.
+Stack planejada: Kotlin, Jetpack Compose, Material 3 e Coroutines/Flow; a integração e as versões das bibliotecas ainda estão pendentes. `minSdk 26`.
 
 O MVP cobre navegação e operações de arquivos, com exclusões sempre confirmadas, além de consulta a atualizações via GitHub Releases e instalação de APK com ação explícita do usuário.
 
@@ -10,7 +10,7 @@ Distribuição: GitHub Releases. Licença: GPL-3.0-only (ver `LICENSE`).
 
 ## Desenvolvimento e build
 
-### Base técnica aprovada
+### Pré-requisitos do scaffold JVM atual
 
 - JDK 17
 - Gradle 9.8.1 (via wrapper do repositório)
@@ -20,9 +20,9 @@ Distribuição: GitHub Releases. Licença: GPL-3.0-only (ver `LICENSE`).
 
 - Android Gradle Plugin (AGP) 9.4.1
 - `compileSdk` 36, `targetSdk` 36 e `minSdk` 26
-- Compose BOM `2026.06.01`, aprovada em 2026-12-30; compatibilidade declarada dos artefatos Compose usados está registrada em `docs/decisoes.md` e `CREDITS.md`.
+- Histórico da Compose BOM: `2026.09.00` foi aprovada em 2026-12-29 e depois superada pela decisão B de `compileSdk`/`targetSdk` 36. Hoje não há aprovação vigente/específica de BOM; a escolha compatível segue pendente de aprovação.
 
-A PR #7 integrou o wrapper Gradle e o scaffold JVM; sua validação cobriu `:core:model`, 10 testes unitários e checks. Esta branch acrescenta `:app` como casca Compose estática, sem acesso/operações de arquivos, rede ou `ContentResolver`; a PR da casca também prepara CI Android com execução bloqueada enquanto estiver em rascunho. Ainda não há build Android bem-sucedido nem APK.
+A PR #7 integrou à `main` o wrapper Gradle e o scaffold JVM. A validação da PR #7 cobriu `:core:model` como módulo JVM, 10 testes unitários e os checks do scaffold. O build abaixo se limita ao scaffold JVM; não constrói nem valida um app Android ou APK, pois o módulo `:app` ainda não existe. A configuração Android acima se aplica quando esse módulo for incorporado.
 
 ### Como obter o código
 
@@ -33,23 +33,23 @@ cd gaveta
 
 ### Build
 
-Após a revisão do titular da configuração e dos arquivos da casca, execute o build completo com:
+Execute o build do scaffold JVM atual (`:core:model`, testes JVM e checks de arquitetura/lint) com:
 
 ```bash
 ./gradlew build
 ```
 
-O comando inclui o módulo Android `:app` e exige Android SDK Platform 36. Em ambientes de CI ou para diagnóstico mais detalhado, use:
+Em ambientes de CI ou para diagnóstico mais detalhado, use:
 
 ```bash
 ./gradlew --no-daemon --stacktrace build
 ```
 
-Esses comandos não foram executados novamente nesta etapa. Duas tentativas locais anteriores foram interrompidas: a primeira encontrou um import incorreto de `ComposeView`, corrigido depois; a segunda compilou o Kotlin, mas parou quando o AAPT2 x86-64 do AGP foi executado em um host ARM64. Nenhum APK foi gerado.
+Esses comandos validam somente o scaffold JVM. Não compilam um app Android nem geram ou validam APK.
 
 ### Escopo real atual
 
-Na branch desta PR, `:app` é apenas uma tela Compose de apresentação. As categorias e glifos são placeholders; não existe implementação de navegação ou operação de arquivos, rede, SAF, MediaStore ou `ContentResolver`. A PR #7 continua sendo a validação do scaffold JVM; a casca ainda aguarda o primeiro build Android bem-sucedido.
+Na base atual de `main`, o build está limitado ao módulo JVM `:core:model` e aos checks automatizados; o módulo Android `:app` e a geração/validação de APK ainda não existem.
 
 ### Como interpretar o resultado
 
@@ -60,6 +60,6 @@ Na branch desta PR, `:app` é apenas uma tela Compose de apresentação. As cate
 
 ### Status atual do CI
 
-O workflow `.github/workflows/ci.yml` valida apenas o scaffold JVM nesta PR. `.github/workflows/android-ci.yml` prepara `:app:check` e `:app:assembleDebug` em PRs não draft, com `contents: read`, sem secrets, sem upload de APK e usando API 36. Os jobs são pulados enquanto a PR estiver em rascunho; o titular deve revisar primeiro os arquivos-chave e só então marcar a PR pronta. Nenhum desses workflows foi executado nesta branch.
+O workflow `.github/workflows/ci.yml` está presente em `main` desde a PR #7 (gatilho `pull_request` para `main`, permissão `contents: read` e sem uso de secrets). A validação da PR #7 cobriu o scaffold JVM: `:core:model`, 10 testes unitários e checks. Ela não valida app Android nem APK.
 
-O workflow `.github/workflows/pr-agent-review.yml` é separado do build e revisa PRs do próprio repositório ao abrir/reabrir e a cada novo commit (`opened`, `reopened`, `synchronize`), publicando comentários com permissões restritas a issues e pull requests. Usa `openrouter/free`; Groq fica registrado como `unknown` e não é configurado nem chamado enquanto seu tier gratuito não puder ser confirmado. Secrets são referenciadas apenas no workflow.
+O workflow `.github/workflows/pr-agent-review.yml` é separado do build e executa revisão automatizada de PRs; usa secrets e tem permissões de escrita em issues e pull requests para publicar comentários.

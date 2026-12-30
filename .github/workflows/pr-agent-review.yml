@@ -6,7 +6,7 @@ name: PR-Agent Review (OpenRouter Free)
 # - OpenRouter key/limits: https://openrouter.ai/docs/api_reference/limits
 # - OpenRouter variante :free: https://openrouter.ai/docs/guides/routing/model-variants/free
 # - OpenRouter Free Router: https://openrouter.ai/docs/guides/routing/routers/free-router
-# Groq não documenta um endpoint de tier por chave; o tier fica unknown e Groq não é chamado/configurado.
+# Groq não documenta um endpoint de tier por chave; o check de tier registra unknown, e a Groq está habilitada como fallback secundário no PR-Agent.
 
 on:
   pull_request:
@@ -40,7 +40,7 @@ jobs:
           account_signal = "unknown"
           quota_signal = "unknown"
           api_key = os.environ.get("OPENROUTER_API_KEY", "")
-          # Read the exact secret name requested, but never print it or send it to Groq.
+          # Read the correctly named secret, but never print its value or call Groq during the tier check.
           _ = os.environ.get("GROQ_API_KEY", "")
 
           if api_key:
@@ -72,7 +72,7 @@ jobs:
 
           print(f"OpenRouter account signal data.is_free_tier: {account_signal}.")
           print(f"OpenRouter free-model daily quota fields: {quota_signal}.")
-          print("Groq account tier: unknown; no documented key-tier endpoint is available. Groq is not configured or called because its free tier is unconfirmed.")
+          print("Groq account tier: unknown; no documented key-tier endpoint is available. Groq is configured as secondary fallback for PR-Agent review.")
           PY
 
       - name: PR-Agent review
@@ -80,11 +80,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPENROUTER__KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ__KEY: ${{ secrets.GROQ_API_KEY }}
           CONFIG__MODEL: openrouter/free
+          CONFIG__FALLBACK_MODELS: '["groq/openai/gpt-oss-120b"]'
           CONFIG__AI_TIMEOUT: "45"
           CONFIG__RETRY_SAME_MODEL_ON_TIMEOUT: "false"
           CONFIG__NUM_RETRIES: "0"
           CONFIG__OUTPUT_RUN_DETAILS: "true"
           CONFIG__RESPONSE_LANGUAGE: pt-BR
           CONFIG__CUSTOM_COMMENT_FOOTER: >-
-            Provedor configurado: OpenRouter Free (`openrouter/free`), documentado como Free Models Router sem custo de inferência ([fonte](https://openrouter.ai/docs/guides/routing/routers/free-router), consultada em 2026-12-29). O alias não tem sufixo literal `:free`; o ID/sufixo upstream fica `unknown`, pois o PR-Agent registra o alias configurado. Sinal de conta `data.is_free_tier=${{ steps.openrouter_tier.outputs.is_free_tier }}` ([GET /api/v1/key](https://openrouter.ai/docs/api_reference/limits), consultado em 2026-12-29; indica pagamento anterior de créditos, não saldo). Campos de cota diária de modelos gratuitos: `${{ steps.openrouter_tier.outputs.free_model_daily_requests }}`. Groq: tier `unknown` (sem endpoint público documentado de tier por chave; fontes [API](https://console.groq.com/docs/api-reference) e [limites](https://console.groq.com/docs/rate-limits)); não configurado nem chamado até que o tier gratuito possa ser confirmado. Gatilhos: PRs do próprio repositório em `opened`, `reopened` e `synchronize`; forks são ignorados. Timeout por tentativa: 45 s. Fontes consultadas em 2026-12-29.
+            Provedor principal: OpenRouter Free. Fallback secundário: Groq (groq/openai/gpt-oss-120b), acionado caso o OpenRouter atinja rate limit, falta de crédito ou erro. Sinal da conta OpenRouter `data.is_free_tier=${{ steps.openrouter_tier.outputs.is_free_tier }}` (fonte: [GET /api/v1/key](https://openrouter.ai/docs/api_reference/limits), consultado em 2026-12-29; a API define o campo como indicação de pagamento anterior de créditos, não saldo). Campos de cota diária de modelos gratuitos retornados: `${{ steps.openrouter_tier.outputs.free_model_daily_requests }}`. Rota principal configurada: `openrouter/free`, documentada como Free Models Router sem custo de inferência ([fonte](https://openrouter.ai/docs/guides/routing/routers/free-router)); o alias não tem sufixo literal `:free`. ID do modelo upstream e seu sufixo: `unknown`, pois o PR-Agent registra o alias configurado, não o modelo upstream selecionado. Groq: tier `unknown` (nenhum endpoint público documentado de tier por chave; fontes [API](https://console.groq.com/docs/api-reference) e [limites](https://console.groq.com/docs/rate-limits)), configurada como fallback secundário. Fontes consultadas em 2026-12-29.

@@ -3,7 +3,6 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
 
@@ -12,8 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: JVM module checks (architecture, lint, and unit tests)
-    if: github.event.pull_request.draft == false
+    name: Build, architecture, lint, and unit tests
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -29,5 +27,5 @@ jobs:
           java-version: "17"
           cache: gradle
 
-      - name: Run :core:model build, architecture check, and root script lint
-        run: ./gradlew --no-daemon --stacktrace :core:model:build verifyArchitecture ktlintKotlinScriptCheck
+      - name: Run build, architecture check, lint, and unit tests
+        run: ./gradlew --no-daemon --stacktrace build
