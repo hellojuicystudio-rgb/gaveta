@@ -14,8 +14,54 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify-release-source:
+    name: Verify trusted release source and Android module
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository history
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+
+      - name: Verify trusted ref and Android app module
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Manual APK builds are allowed only from main."
+            exit 1
+          fi
+
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::This ref is not contained in main; refusing to expose signing secrets."
+            exit 1
+          fi
+
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          settings = Path("settings.gradle.kts").read_text(encoding="utf-8")
+          included_modules = set()
+          for block in re.findall(r"include\s*\(([^)]*)\)", settings, flags=re.DOTALL):
+              included_modules.update(re.findall(r"[\"']([^\"']+)[\"']", block))
+
+          if ":app" not in included_modules:
+              print("::error::The :app module is not included in settings.gradle.kts; APK build is unavailable.")
+              raise SystemExit(1)
+          if not (Path("app/build.gradle.kts").is_file() or Path("app/build.gradle").is_file()):
+              print("::error::The :app module has no Gradle build file; APK build is unavailable.")
+              raise SystemExit(1)
+          PY
+
   build-internal-apk:
     name: Build signed internal APK
+    needs: verify-release-source
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -86,12 +132,14 @@ jobs:
             echo "::error::Nenhum APK release encontrado em app/build/outputs/apk/release."
             exit 1
           fi
-          sha256sum "$APK_PATH" > "${APK_PATH}.sha256"
+          APK_DIR="$(dirname "$APK_PATH")"
+          APK_NAME="$(basename "$APK_PATH")"
+          (cd "$APK_DIR" && sha256sum "$APK_NAME" > "${APK_NAME}.sha256")
 
       - name: Upload APK and SHA-256 artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: gaveta-internal-apk-${{ github.ref_name }}
+          name: gaveta-internal-apk-${{ github.run_id }}
           path: |
             app/build/outputs/apk/release/**/*.apk
             app/build/outputs/apk/release/**/*.apk.sha256
@@ -102,4 +150,4 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          rm -f "${RUNNER_TEMP}/gaveta-release.jks"name: Android Internal APK
+          rm -f "${RUNNER_TEMP}/gaveta-release.jks"
