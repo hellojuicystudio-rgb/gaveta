@@ -273,7 +273,7 @@ private fun HomeBottomBar() {
                                 .size(48.dp)
                                 .clip(CircleShape)
                                 .background(selectedBackground)
-                                .clickable { selectedTabIndex = index }
+                                .clickable { selectedTabIndex = index },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
