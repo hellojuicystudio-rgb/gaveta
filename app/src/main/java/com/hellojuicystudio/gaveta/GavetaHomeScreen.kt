@@ -2,7 +2,7 @@
 
 package com.hellojuicystudio.gaveta
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -37,9 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,10 +47,7 @@ private data class CategoryPreview(
     val glyph: String,
 )
 
-private data class HomeTab(
-    val name: String,
-    val glyph: String,
-)
+private data class HomeTab(val glyph: String)
 
 private val categoryPreviews =
     listOf(
@@ -68,7 +63,9 @@ private val categoryPreviews =
 
 private val homeTabs =
     listOf(
-        HomeTab("Início", "⌂"),
+        HomeTab("◷"),
+        HomeTab("▤"),
+        HomeTab("⚙"),
     )
 
 @Composable
@@ -249,55 +246,42 @@ private fun HomeBottomBar() {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 homeTabs.forEachIndexed { index, tab ->
+                    if (index == 2) {
+                        Surface(
+                            modifier = Modifier.size(48.dp),
+                            shape = CircleShape,
+                            color = colors.secondaryContainer,
+                        ) {
+                            BoxedGlyph(
+                                glyph = "+",
+                                color = colors.onSecondaryContainer,
+                            )
+                        }
+                    }
+
                     val isSelected = selectedTabIndex == index
-                    val selectionProgress by
-                        animateFloatAsState(
-                            targetValue = if (isSelected) 1f else 0f,
+                    val selectedBackground by
+                        animateColorAsState(
+                            targetValue = if (isSelected) colors.primary else Color.Transparent,
                             animationSpec = tween(durationMillis = 220),
                             label = "homeTabSelection",
                         )
 
-                    Row(
+                    Box(
                         modifier =
                             Modifier
-                                .width(52.dp + 88.dp * selectionProgress)
-                                .height(48.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
-                                .background(if (isSelected) colors.primary else Color.Transparent)
+                                .background(selectedBackground)
                                 .clickable { selectedTabIndex = index }
-                                .padding(horizontal = 12.dp)
-                                .clipToBounds(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = tab.glyph,
                             color = if (isSelected) colors.onPrimary else colors.primary,
                             style = MaterialTheme.typography.titleMedium,
                         )
-                        Text(
-                            text = tab.name,
-                            modifier =
-                                Modifier
-                                    .width(88.dp * selectionProgress)
-                                    .alpha(selectionProgress),
-                            color = if (isSelected) colors.onPrimary else colors.onSurface,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                        )
                     }
-                }
-
-                Surface(
-                    modifier = Modifier.size(48.dp),
-                    shape = CircleShape,
-                    color = colors.secondaryContainer,
-                ) {
-                    BoxedGlyph(
-                        glyph = "+",
-                        color = colors.onSecondaryContainer,
-                    )
                 }
             }
         }
