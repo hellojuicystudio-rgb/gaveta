@@ -263,9 +263,7 @@ private fun HomeBottomBar() {
                                 .width(52.dp + 88.dp * selectionProgress)
                                 .height(48.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    if (isSelected) colors.primary else Color.Transparent,
-                                )
+                                .background(if (isSelected) colors.primary else Color.Transparent)
                                 .clickable { selectedTabIndex = index }
                                 .padding(horizontal = 12.dp)
                                 .clipToBounds(),
