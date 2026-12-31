@@ -69,7 +69,6 @@ private val categoryPreviews =
 private val homeTabs =
     listOf(
         HomeTab("Início", "⌂"),
-        HomeTab("Categorias", "▤"),
     )
 
 @Composable
