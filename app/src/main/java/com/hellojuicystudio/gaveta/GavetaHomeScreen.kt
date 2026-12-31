@@ -47,7 +47,9 @@ private data class CategoryPreview(
     val glyph: String,
 )
 
-private data class HomeTab(val glyph: String)
+private data class HomeTab(
+    val glyph: String,
+)
 
 private val categoryPreviews =
     listOf(
