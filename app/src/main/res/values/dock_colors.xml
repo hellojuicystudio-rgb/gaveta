@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+    <color name="dock_background">#1A2230</color>
+    <color name="dock_icon_selected">#FFFFFFFF</color>
+</resources>
