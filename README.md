@@ -2,7 +2,7 @@
 
 Gerenciador de arquivos Android open source, em desenvolvimento.
 
-Stack planejada: Kotlin, Jetpack Compose, Material 3 e Coroutines/Flow; a integração e as versões das bibliotecas ainda estão pendentes. `minSdk 26`.
+Stack: Kotlin, Jetpack Compose e Material 3 na casca Android; integração e versão de Coroutines/Flow ainda estão pendentes. `minSdk 26`.
 
 O MVP cobre navegação e operações de arquivos, com exclusões sempre confirmadas, além de consulta a atualizações via GitHub Releases e instalação de APK com ação explícita do usuário.
 
@@ -16,13 +16,13 @@ Distribuição: GitHub Releases. Licença: GPL-3.0-only (ver `LICENSE`).
 - Gradle 9.8.1 (via wrapper do repositório)
 - Kotlin / KGP 2.5.0
 
-### Configuração aprovada para o futuro app Android
+### Configuração aprovada para a casca Android
 
 - Android Gradle Plugin (AGP) 9.4.1
 - `compileSdk` 36, `targetSdk` 36 e `minSdk` 26
-- Histórico da Compose BOM: `2026.09.00` foi aprovada em 2026-12-29 e depois superada pela decisão B de `compileSdk`/`targetSdk` 36. Hoje não há aprovação vigente/específica de BOM; a escolha compatível segue pendente de aprovação.
+- Compose BOM `2026.06.01`, aprovada pelo titular para esta casca.
 
-A PR #7 integrou à `main` o wrapper Gradle e o scaffold JVM. A validação da PR #7 cobriu `:core:model` como módulo JVM, 10 testes unitários e os checks do scaffold. O build abaixo se limita ao scaffold JVM; não constrói nem valida um app Android ou APK, pois o módulo `:app` ainda não existe. A configuração Android acima se aplica quando esse módulo for incorporado.
+A PR #7 integrou à `main` o wrapper Gradle e o scaffold JVM. Esta branch também contém o módulo `:app`, uma casca estática em Compose: acesso a arquivos e operações ainda não estão habilitados. A validação anterior da PR #7 cobriu somente o módulo JVM, não esta casca Android.
 
 ### Como obter o código
 
@@ -33,7 +33,7 @@ cd gaveta
 
 ### Build
 
-Execute o build do scaffold JVM atual (`:core:model`, testes JVM e checks de arquitetura/lint) com:
+Execute o build de todos os módulos configurados, incluindo `:app`, com o Android SDK 36 instalado:
 
 ```bash
 ./gradlew build
@@ -45,18 +45,18 @@ Em ambientes de CI ou para diagnóstico mais detalhado, use:
 ./gradlew --no-daemon --stacktrace build
 ```
 
-Esses comandos validam somente o scaffold JVM. Não compilam um app Android nem geram ou validam APK.
+A execução bem-sucedida desses comandos é necessária para validar a casca Android; a existência do módulo não significa que o build ou um APK já tenham sido validados.
 
 ### Escopo real atual
 
-Na base atual de `main`, o build está limitado ao módulo JVM `:core:model` e aos checks automatizados; o módulo Android `:app` e a geração/validação de APK ainda não existem.
+Nesta branch, `:app` apresenta uma tela inicial estática, um header com avatar circular “G” e sino Solar apenas visual, e uma dock escura inspirada na referência aprovada. Não há rotas novas nem fluxo de notificações. O `+` é um marcador indisponível. A iconografia usa Solar Icons: Linear nas abas não selecionadas e Bold mais dot na aba selecionada; as categorias usam Linear. Consulte `CREDITS.md` para a atribuição CC BY 4.0.
 
 ### Como interpretar o resultado
 
 - **Testes unitários:** os testes atuais cobrem regras e modelos de domínio em `:core:model`, sem emulador ou dispositivo Android. A validação da PR #7 executou 10 testes JVM.
 - **`verifyArchitecture`:** limita-se a `:core:model`: verifica dependências proibidas de Android ou de outros módulos Gaveta nas configurações de teste e bloqueia imports `android.*`, `androidx.*`, `java.io.File` e `java.io.*` no código-fonte principal. Não verifica todas as fronteiras planejadas em `docs/arquitetura.md`.
 - **`ktlint`:** valida a formatação e o estilo do código Kotlin do scaffold.
-- **Testes instrumentados:** não fazem parte da validação atual; dependem de módulos/testes Android e de emulador ou dispositivo, ainda inexistentes no repositório.
+- **Testes instrumentados:** ainda não configurados; exigem testes Android e emulador ou dispositivo.
 
 ### Status atual do CI
 

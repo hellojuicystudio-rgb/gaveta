@@ -52,15 +52,16 @@ O briefing inicial cita uma entrada “Verificar APK” nas configurações, mas
 ### UI, acessibilidade visual e recursos de apresentação
 
 - Tela inicial com saudação breve e convite para organizar arquivos; conteúdo claro com cantos superiores arredondados e barra inferior escura.
+- **Header da casca:** avatar circular com a letra `G` e um sino Solar Linear apenas visual. Não criar controles, rotas nem fluxo de notificações.
 - Categorias previstas: Recentes, Documentos, Imagens, Vídeos, Músicas, Compactados, APKs e Mais.
 - Lista de pastas do armazenamento com pastas do sistema em estilo neutro; botão central `+` para criar pastas e importar.
 - Todo estado inclui texto e ícone, não apenas cor. Modo escuro é obrigatório; dynamic color somente a partir do Android 12, com paleta fixa abaixo disso e contraste revisado nos dois temas.
 - O logo será criado depois e não bloqueia o desenvolvimento.
 - `Limpar` deve sempre permitir revisar o que será removido e pedir confirmação. A semântica exata da ação ainda precisa ser delimitada; não implica lixeira própria.
 - O nome `Cofre` só pode ser usado se existir proteção real. Sem decisão e implementação de proteção verificável, escolher outro nome.
-- **PixilUI Icons é a fonte escolhida** para a base de ícones, incluindo barra de navegação e ações. O repositório oficial [`pixilui/pixilui-icons`](https://github.com/pixilui/pixilui-icons) e seu arquivo [`LICENSE`](https://github.com/pixilui/pixilui-icons/blob/main/LICENSE) foram consultados em **2026-12-28**; o projeto declara MIT com `Copyright (c) 2026 PixilUI`. A atribuição planejada consta em `CREDITS.md`. Nenhum asset foi baixado, copiado, commitado ou modificado até agora; modificações de ícones: nenhuma. Quando os arquivos forem adicionados, preservar o texto MIT upstream sem alterações em `third_party/pixilui/LICENSE` e registrar ícones modificados. O upstream esclarece que logos em `logos/` pertencem às respectivas empresas e não são cobertos por essa licença; não usar esses logos no Gaveta.
+- **Solar Icons substitui a decisão anterior de Iconly** como fonte da iconografia. Usar ícones Linear nas abas não selecionadas e Bold com indicador dot na aba selecionada. A arte original de Damir Tuarshe / 480 Design é CC BY 4.0; código do pacote e novos ícones originais do pacote são MIT. Os créditos, a lista dos vetores incorporados e a conversão para Android VectorDrawable estão em `CREDITS.md` e `app/src/main/assets/third-party-licenses.txt`.
 - **Inter foi aprovada como fonte tipográfica em 2026-12-29**, sob SIL Open Font License 1.1. Usar o projeto oficial `rsms/inter` como origem dos arquivos e manter o arquivo upstream `LICENSE.txt`, sem renomeá-lo, em `third_party/inter/LICENSE.txt` quando a fonte for incorporada. Nenhum arquivo de fonte foi adicionado ao repositório.
-- O formato concreto de integração de PixilUI em Kotlin/Compose, os ícones individuais e eventuais versões de biblioteca/dependência ainda precisam de validação antes de copiar assets ou adicionar dependência. Coroutines/Flow seguem sem dependência ou versão concreta selecionada; confirmar licença e compatibilidade com Android 26 antes da adoção. Lottie (Apache-2.0) foi indicado no briefing, mas não adotado; confirmar versão, licença/aviso do pacote e compatibilidade com Android 26 antes de qualquer inclusão. Não incluir sons; respeitar redução de movimento com transições simples. Avisos exigidos devem ir para `NOTICE`.
+- A seleção e o mapeamento futuro de ícones Solar para novas telas devem continuar usando apenas assets compatíveis com a licença registrada em `CREDITS.md`. Coroutines/Flow seguem sem dependência ou versão concreta selecionada; confirmar licença e compatibilidade com Android 26 antes da adoção. Lottie (Apache-2.0) foi indicado no briefing, mas não adotado; confirmar versão, licença/aviso do pacote e compatibilidade com Android 26 antes de qualquer inclusão. Não incluir sons; respeitar redução de movimento com transições simples. Avisos exigidos devem ir para `NOTICE`.
 
 ### Qualidade, segurança e colaboração
 
@@ -133,7 +134,7 @@ Não invente estes valores por conveniência. Peça decisão ou registre uma pro
 
 1. Contratos entre módulos, modelo de erros e política de conflitos, cancelamento, resultados parciais e retomada em operações de arquivo.
 2. Fingerprint/signing lineage do updater, política de rotação, recuperação/backup da chave e forma independente de confiar na release. Nenhum APK ou workflow de release foi testado.
-3. Integração, versões e compatibilidade Android de PixilUI e Lottie; dependência/versão, licença e compatibilidade de Coroutines/Flow; incorporação dos arquivos aprovados de Inter.
+3. Expansão da iconografia Solar para outras telas e compatibilidade Android de Lottie; dependência/versão, licença e compatibilidade de Coroutines/Flow; incorporação dos arquivos aprovados de Inter.
 4. Comportamento detalhado de `Limpar` e definição/proteção necessária para qualquer recurso chamado `Cofre`.
 5. Estratégia de registro Android Developer Console e data concreta, acompanhando a expansão de verificação.
 6. Matriz de providers/dispositivos e critérios de lançamento. Limites numéricos sugeridos nos relatórios são parâmetros experimentais, não requisitos já aprovados.

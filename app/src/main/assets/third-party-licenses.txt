@@ -12,6 +12,14 @@ Kotlin compiler/runtime components are licensed under the Apache License, Versio
 
 
 
+Solar Icon Set artwork used by Gaveta
+
+Attribution: “Solar Icon Set by Damir Tuarshe / 480 Design”. The original artwork is licensed under Creative Commons Attribution 4.0 International (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/.
+
+Source SVGs: https://github.com/480-Design/Solar-Icon-Set/tree/main/icons/SVG/Linear. The SVG artwork was converted to Android VectorDrawable; path geometry is retained. The Solar package code is not included.
+
+
+
 Full license text:
 
 

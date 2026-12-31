@@ -1,16 +1,16 @@
 # Créditos e origem de assets
 
-Este arquivo registra fontes de assets e dependências planejadas ou incorporadas ao Gaveta. Uma fonte escolhida não significa que seus arquivos já foram copiados para o repositório ou integrados ao app.
+Este arquivo registra fontes de assets e dependências planejadas ou incorporadas ao Gaveta; cada seção informa o estado de integração. A atribuição e adaptação dos vetores Solar incorporados estão descritas abaixo.
 
-## PixilUI Icons — base oficial de iconografia do Gaveta
-
-- **Uso:** origem oficial dos ícones do app completo, adaptados para uso em Kotlin e Jetpack Compose, incluindo navegação, categorias e ações.
-- **Autor/copyright:** PixilUI — `Copyright (c) 2026 PixilUI`.
-- **Licença:** MIT, conforme o arquivo [`LICENSE`](https://github.com/pixilui/pixilui-icons/blob/main/LICENSE) upstream, consultado em **2026-12-28**.
-- **Origem:** [github.com/pixilui/pixilui-icons](https://github.com/pixilui/pixilui-icons).
-- **Atribuição e texto da licença:** preservar a atribuição de copyright acima e o texto integral da licença MIT upstream, sem alterações, em `third_party/pixilui/LICENSE` quando os assets forem incorporados.
-- **Estado:** PixilUI é a fonte oficial escolhida para a iconografia do app. Nenhum ícone foi baixado, copiado, adicionado ao repositório ou modificado. A seleção dos ícones individuais e a integração em Kotlin/Compose ainda precisam de validação. **Modificações de ícones: nenhuma até agora.** Quando houver alteração, listar aqui os ícones afetados e descrever as adaptações.
-- **Limite de licença:** o repositório upstream informa que os logos em `logos/` pertencem às respectivas empresas e não são cobertos pela licença MIT do projeto. Não usar esses logos como assets do Gaveta.
+## Solar Icons — iconografia incorporada
+- **Arte original:** Solar Icon Set de Damir Tuarshe / [480 Design](https://github.com/480-Design/Solar-Icon-Set).
+- **Origem dos vetores:** [repositório oficial de SVGs](https://github.com/480-Design/Solar-Icon-Set/tree/main/icons/SVG) e [catálogo Solar](https://solar-icons.dev/pt-br/icons?style=outline).
+- **Licenças distintas, conforme os termos oficiais:** a arte original do Solar e as correções seguem [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), com atribuição; o código do pacote e ícones novos originais do pacote seguem MIT. Esta casca usa os SVGs da arte original, não o código do pacote. Fonte dos termos: [Solar Icons — licença](https://solar-icons.dev/docs/v2/community/license).
+- **Atribuição:** “Solar Icon Set by Damir Tuarshe / 480 Design, CC BY 4.0”, com links para a origem e a licença. O aviso também está em `app/src/main/assets/third-party-licenses.txt`.
+- **Ícones incorporados:** Clock Circle (Linear e Bold), Folder Open (Linear e Bold), Settings (Linear e Bold), Bell (Linear), Document Text (Linear), Gallery (Linear), Video Frame Play Horizontal (Linear), Music Note (Linear), Archive (Linear), Smartphone (Linear), Menu Dots (Linear) e Info Circle (Linear).
+- **Adaptação:** SVGs convertidos para Android VectorDrawable; as formas originais foram mantidas. Nas abas, usa-se Linear sem seleção e Bold com a cor de estado mais indicador dot quando selecionada. Os itens restantes usam Linear.
+- **Header da casca:** avatar circular com “G” e sino Bell Linear estático, sem interação nem fluxo de notificações.
+- **Decisão vigente:** Solar Icons substitui a escolha anterior de Iconly. Não há assets Iconly no app.
 
 ## Inter — fonte tipográfica aprovada, arquivos ainda não incorporados
 
@@ -22,7 +22,7 @@ Este arquivo registra fontes de assets e dependências planejadas ou incorporada
 
 ## Logo do Gaveta — asset próprio
 
-- **Origem:** asset próprio do Gaveta, desenvolvido separadamente e não derivado da PixilUI Icons nem de outro projeto.
+- **Origem:** asset próprio do Gaveta, desenvolvido separadamente e não derivado de Solar Icons nem de outro projeto.
 - **Licença:** parte do próprio projeto, sob GPL-3.0-only.
 - **Estado:** rascunho em SVG; ainda não integrado ao app nem convertido para `ImageVector`.
 
@@ -33,7 +33,7 @@ Este arquivo registra fontes de assets e dependências planejadas ou incorporada
 - **Compatibilidade declarada dos AARs Android diretos usados pela casca:** UI 1.11.4, Foundation 1.11.4 e Material3 1.4.0 declaram `minCompileSdk=35` em seus metadados oficiais do Google Maven, abaixo do `compileSdk 36` aprovado. Isso não substitui o build do grafo completo, ainda pendente.
 - **Plugin Compose:** `org.jetbrains.kotlin.plugin.compose` 2.5.0 usa a mesma versão de Kotlin/KGP 2.5.0. A [documentação oficial da migração do Compose Compiler](https://kotlinlang.org/docs/compose-compiler-migration-guide.html), consultada em 2026-12-30, confirma que o compiler acompanha Kotlin e é compatível com a mesma versão. AGP 9 incorpora suporte a Kotlin; o app não aplica plugin Android Kotlin separado.
 - **Licença:** AndroidX sob Apache License 2.0, conforme o [arquivo de licença upstream](https://github.com/androidx/androidx/blob/androidx-main/LICENSE.txt), consultado em 2026-12-30.
-- **Estado:** os artefatos Compose são dependências da casca em revisão. Não há assets visuais de terceiros incorporados; `app/src/main/assets/third-party-licenses.txt` inclui o texto integral Apache-2.0 para AndroidX Compose e componentes Kotlin.
+- **Estado:** os artefatos Compose são dependências da casca em revisão. Os vetores Solar incorporados têm atribuição em `app/src/main/assets/third-party-licenses.txt`; o pacote Solar não é dependência. O mesmo aviso inclui o texto integral Apache-2.0 para AndroidX Compose e componentes Kotlin.
 
 ## AndroidX Activity Compose — integração de Activity e Compose
 
