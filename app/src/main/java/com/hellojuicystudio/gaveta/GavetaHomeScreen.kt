@@ -2,8 +2,12 @@
 
 package com.hellojuicystudio.gaveta
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,19 +24,32 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 private data class CategoryPreview(
+    val name: String,
+    val glyph: String,
+)
+
+private data class HomeTab(
     val name: String,
     val glyph: String,
 )
@@ -47,6 +64,12 @@ private val categoryPreviews =
         CategoryPreview("Compactados", "▣"),
         CategoryPreview("APKs", "APK"),
         CategoryPreview("Mais", "•••"),
+    )
+
+private val homeTabs =
+    listOf(
+        HomeTab("Início", "⌂"),
+        HomeTab("Categorias", "▤"),
     )
 
 @Composable
@@ -73,46 +96,60 @@ fun GavetaHomeScreen() {
                         .padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(26.dp),
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, colors.outlineVariant),
                 ) {
-                    Surface(
-                        modifier = Modifier.size(40.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.primary,
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
-                        BoxedGlyph(
-                            glyph = "G",
-                            color = colors.onPrimary,
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = "Gaveta",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = "BUILD INTERNO",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.primary,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(40.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                color = colors.primary,
+                            ) {
+                                BoxedGlyph(
+                                    glyph = "G",
+                                    color = colors.onPrimary,
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "Gaveta",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = colors.onSurface,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = "BUILD INTERNO",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.primary,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Olá!",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "Vamos deixar tudo em ordem?",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.onSurfaceVariant,
-                    )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "Olá!",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = colors.onSurface,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "Vamos deixar tudo em ordem?",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.onSurface,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -150,6 +187,7 @@ fun GavetaHomeScreen() {
                             Text(
                                 text = "Primeira versão interna",
                                 style = MaterialTheme.typography.titleSmall,
+                                color = colors.onSurface,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
@@ -157,7 +195,7 @@ fun GavetaHomeScreen() {
                                     "Esta tela é o começo do Gaveta. O acesso e as operações " +
                                         "com arquivos ainda não estão habilitados.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant,
+                                color = colors.onSurface,
                             )
                         }
                     }
@@ -168,12 +206,13 @@ fun GavetaHomeScreen() {
                         Text(
                             text = "Categorias",
                             style = MaterialTheme.typography.titleMedium,
+                            color = colors.onSurface,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
                             text = "Atalhos visuais previstos para a navegação de arquivos.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
+                            color = colors.onSurface,
                         )
                     }
                     CategoryPreviewGrid()
@@ -181,38 +220,89 @@ fun GavetaHomeScreen() {
             }
         }
 
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF1A2230))
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .height(54.dp)
-                    .padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+        HomeBottomBar()
+    }
+}
+
+@Composable
+private fun HomeBottomBar() {
+    val colors = MaterialTheme.colorScheme
+    val barColor = if (isSystemInDarkTheme()) Color(0xFF1A2230) else colors.primaryContainer
+    var selectedTabIndex by remember { mutableIntStateOf(0) }
+
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(bottom = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = barColor,
+            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.55f)),
+            shadowElevation = 8.dp,
         ) {
             Row(
+                modifier = Modifier.padding(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(
-                    text = "⌂",
-                    color = Color(0xFFD9E4F4),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = "Início",
-                    color = Color(0xFFF4F6FA),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                homeTabs.forEachIndexed { index, tab ->
+                    val isSelected = selectedTabIndex == index
+                    val selectionProgress by
+                        animateFloatAsState(
+                            targetValue = if (isSelected) 1f else 0f,
+                            animationSpec = tween(durationMillis = 220),
+                            label = "homeTabSelection",
+                        )
+
+                    Row(
+                        modifier =
+                            Modifier
+                                .width(52.dp + 88.dp * selectionProgress)
+                                .height(48.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isSelected) colors.primary else Color.Transparent,
+                                )
+                                .clickable { selectedTabIndex = index }
+                                .padding(horizontal = 12.dp)
+                                .clipToBounds(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = tab.glyph,
+                            color = if (isSelected) colors.onPrimary else colors.primary,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = tab.name,
+                            modifier =
+                                Modifier
+                                    .width(88.dp * selectionProgress)
+                                    .alpha(selectionProgress),
+                            color = if (isSelected) colors.onPrimary else colors.onSurface,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.size(48.dp),
+                    shape = CircleShape,
+                    color = colors.secondaryContainer,
+                ) {
+                    BoxedGlyph(
+                        glyph = "+",
+                        color = colors.onSecondaryContainer,
+                    )
+                }
             }
-            Text(
-                text = "GAVETA · INTERNO",
-                color = Color(0xFFB7C1CF),
-                style = MaterialTheme.typography.labelSmall,
-            )
         }
     }
 }
@@ -228,6 +318,7 @@ private fun CategoryPreviewGrid() {
                 row.forEach { category ->
                     CategoryCard(
                         category = category,
+                        accentIndex = categoryPreviews.indexOf(category),
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -242,9 +333,21 @@ private fun CategoryPreviewGrid() {
 @Composable
 private fun CategoryCard(
     category: CategoryPreview,
+    accentIndex: Int,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val categoryAccents =
+        listOf(
+            colors.primary,
+            colors.secondary,
+            colors.primary.copy(alpha = 0.9f),
+            colors.secondary.copy(alpha = 0.9f),
+            colors.onPrimaryContainer,
+            colors.onSecondaryContainer,
+            colors.primary.copy(alpha = 0.72f),
+            colors.secondary.copy(alpha = 0.72f),
+        )
 
     Surface(
         modifier = modifier.height(72.dp),
@@ -263,13 +366,14 @@ private fun CategoryCard(
             ) {
                 BoxedGlyph(
                     glyph = category.glyph,
-                    color = colors.onSecondaryContainer,
+                    color = categoryAccents[accentIndex],
                 )
             }
             Spacer(modifier = Modifier.width(9.dp))
             Text(
                 text = category.name,
                 style = MaterialTheme.typography.labelLarge,
+                color = colors.onSurface,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
             )
