@@ -9,6 +9,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
+internal val dockDarkBackground = Color(0xFF1A2230)
+
 private val lightPalette =
     lightColorScheme(
         primary = Color(0xFF314D70),

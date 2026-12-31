@@ -6,7 +6,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +23,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +39,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -49,6 +52,7 @@ private data class CategoryPreview(
 
 private data class HomeTab(
     val glyph: String,
+    val contentDescription: String,
 )
 
 private val categoryPreviews =
@@ -65,9 +69,9 @@ private val categoryPreviews =
 
 private val homeTabs =
     listOf(
-        HomeTab("◷"),
-        HomeTab("▤"),
-        HomeTab("⚙"),
+        HomeTab("◷", "Recentes"),
+        HomeTab("▤", "Armazenamento"),
+        HomeTab("⚙", "Configurações"),
     )
 
 @Composable
@@ -225,7 +229,7 @@ fun GavetaHomeScreen() {
 @Composable
 private fun HomeBottomBar() {
     val colors = MaterialTheme.colorScheme
-    val barColor = if (isSystemInDarkTheme()) Color(0xFF1A2230) else colors.primaryContainer
+    val barColor = if (isSystemInDarkTheme()) dockDarkBackground else colors.primaryContainer
     var selectedTabIndex by remember { mutableIntStateOf(0) }
 
     Box(
@@ -249,6 +253,7 @@ private fun HomeBottomBar() {
             ) {
                 homeTabs.forEachIndexed { index, tab ->
                     if (index == 2) {
+                        // TODO: The plus button is a placeholder and currently has no action.
                         Surface(
                             modifier = Modifier.size(48.dp),
                             shape = CircleShape,
@@ -275,11 +280,19 @@ private fun HomeBottomBar() {
                                 .size(48.dp)
                                 .clip(CircleShape)
                                 .background(selectedBackground)
-                                .clickable { selectedTabIndex = index },
+                                .selectable(
+                                    selected = isSelected,
+                                    role = Role.Tab,
+                                    onClick = { selectedTabIndex = index },
+                                ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = tab.glyph,
+                            modifier =
+                                Modifier.semantics {
+                                    contentDescription = tab.contentDescription
+                                },
                             color = if (isSelected) colors.onPrimary else colors.primary,
                             style = MaterialTheme.typography.titleMedium,
                         )
