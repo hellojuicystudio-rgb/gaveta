@@ -2,7 +2,15 @@
 
 Este arquivo registra fontes de assets e dependências planejadas ou incorporadas ao Gaveta. Uma fonte escolhida não significa que seus arquivos já foram copiados para o repositório ou integrados ao app.
 
-## PixilUI Icons — base oficial de iconografia do Gaveta
+## Solar Icons — iconografia incorporada ao app
+
+- **Uso:** ícones do app em estilo Outline e transição Outline → Bold para a aba selecionada na dock (`res/drawable/solar_<nome>_outline.xml` e `res/drawable/solar_<nome>_bold.xml`).
+- **Autor/copyright:** 480 Design (`Solar Icon Set`).
+- **Licença:** CC BY 4.0 (Creative Commons Attribution 4.0 International), compatível com atribuição.
+- **Origem:** pacote `@iconify-json/solar` via jsDelivr CDN.
+- **Modificações:** convertidos de SVG para Android Vector Drawable (`<vector>`) mantendo geometria original e cor tintável (`#FFFFFFFF`).
+
+## PixilUI Icons — referência histórica
 
 - **Uso:** origem oficial dos ícones do app completo, adaptados para uso em Kotlin e Jetpack Compose, incluindo navegação, categorias e ações.
 - **Autor/copyright:** PixilUI — `Copyright (c) 2026 PixilUI`.

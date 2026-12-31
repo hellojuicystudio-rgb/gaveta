@@ -1,0 +1,5 @@
+{
+  "name": "Gaveta",
+  "description": "Gerenciador de arquivos Android open source com navegação por pastas, operações seguras com confirmação e painel de armazenamento.",
+  "requestFramePermissions": []
+}
