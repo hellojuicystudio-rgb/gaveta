@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -255,13 +256,19 @@ private fun HomeBottomBar() {
                     if (index == 2) {
                         // TODO: The plus button is a placeholder and currently has no action.
                         Surface(
-                            modifier = Modifier.size(48.dp),
+                            modifier =
+                                Modifier
+                                    .size(48.dp)
+                                    .semantics(mergeDescendants = true) {
+                                        role = Role.Button
+                                        contentDescription = "Adicionar"
+                                    },
                             shape = CircleShape,
-                            color = colors.secondaryContainer,
+                            color = colors.primary,
                         ) {
                             BoxedGlyph(
                                 glyph = "+",
-                                color = colors.onSecondaryContainer,
+                                color = colors.onPrimary,
                             )
                         }
                     }
@@ -284,15 +291,14 @@ private fun HomeBottomBar() {
                                     selected = isSelected,
                                     role = Role.Tab,
                                     onClick = { selectedTabIndex = index },
-                                ),
+                                )
+                                .semantics(mergeDescendants = true) {
+                                    contentDescription = tab.contentDescription
+                                },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = tab.glyph,
-                            modifier =
-                                Modifier.semantics {
-                                    contentDescription = tab.contentDescription
-                                },
                             color = if (isSelected) colors.onPrimary else colors.primary,
                             style = MaterialTheme.typography.titleMedium,
                         )
