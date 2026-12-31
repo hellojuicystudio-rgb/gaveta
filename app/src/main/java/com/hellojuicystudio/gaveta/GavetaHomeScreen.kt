@@ -291,8 +291,7 @@ private fun HomeBottomBar() {
                                     selected = isSelected,
                                     role = Role.Tab,
                                     onClick = { selectedTabIndex = index },
-                                )
-                                .semantics(mergeDescendants = true) {
+                                ).semantics(mergeDescendants = true) {
                                     contentDescription = tab.contentDescription
                                 },
                         contentAlignment = Alignment.Center,
