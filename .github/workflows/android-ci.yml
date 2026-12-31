@@ -50,3 +50,11 @@ jobs:
 
       - name: Check and assemble the Android app
         run: ./gradlew --no-daemon --stacktrace :app:check :app:assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: gaveta-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
