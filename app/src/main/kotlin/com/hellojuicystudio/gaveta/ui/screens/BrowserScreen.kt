@@ -94,9 +94,9 @@ import com.hellojuicystudio.gaveta.ui.components.ExpressiveScanLoadingOverlay
 import com.hellojuicystudio.gaveta.ui.components.FilePreviewThumbnail
 import com.hellojuicystudio.gaveta.ui.components.Flower6Shape
 import com.hellojuicystudio.gaveta.ui.components.FolderReferenceCard
-import com.hellojuicystudio.gaveta.ui.components.ObserveScrollDirection
 import com.hellojuicystudio.gaveta.ui.components.OrganicIconBadge
 import com.hellojuicystudio.gaveta.ui.components.PillToCookieChipShape
+import com.hellojuicystudio.gaveta.ui.components.TopScrollFadeEdge
 import com.hellojuicystudio.gaveta.ui.components.expressivePressScale
 import com.hellojuicystudio.gaveta.ui.components.expressiveSpring
 import com.hellojuicystudio.gaveta.ui.components.folderTabShape
@@ -136,6 +136,7 @@ private enum class BrowserViewMode(
 fun BrowserScreen(
     sources: List<StorageSource>,
     categoryCounts: List<CategoryCount>,
+    notesCount: Int,
     overview: StorageOverview?,
     activeSource: StorageSource?,
     activeCategory: FileCategory?,
@@ -150,6 +151,7 @@ fun BrowserScreen(
     onSelectSource: (StorageSource) -> Unit,
     onOpenOriginDetails: (StorageSource) -> Unit,
     onOpenCategory: (FileCategory) -> Unit,
+    onOpenNotes: () -> Unit,
     onBackToFilesRoot: () -> Unit,
     onConnectSafFolder: () -> Unit,
     onNewFolder: () -> Unit,
@@ -167,14 +169,12 @@ fun BrowserScreen(
     onDelete: (List<FileItem>) -> Unit,
     selectedItemsProvider: () -> List<FileItem>,
     previewLoader: FilePreviewLoader,
-    onSearchShrinkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val extended = LocalGavetaColors.current
     val animationsEnabled = rememberAnimationsEnabled()
     val listState = rememberLazyListState()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
-    ObserveScrollDirection(listState = listState, onShrinkChange = onSearchShrinkChange)
 
     var sortOption by remember { mutableStateOf(BrowserSortOption.NAME_ASC) }
     var viewMode by remember { mutableStateOf(BrowserViewMode.LIST) }
@@ -189,8 +189,8 @@ fun BrowserScreen(
     val summaryBySource = remember(overview) { overview?.summaries?.associateBy { it.sourceId }.orEmpty() }
     val hasSafSource = remember(sources) { sources.any { it.kind == SourceKind.SAF_TREE } }
 
-    val usedSpaceSubtitle =
-        remember(overview) {
+    val usedSpaceSubtitle by remember(overview) {
+        androidx.compose.runtime.derivedStateOf {
             val primaryCap = overview?.volumes?.firstOrNull()?.capacity
             val total = primaryCap?.totalBytes?.takeIf { it > 0L }
             val free = primaryCap?.availableBytes ?: primaryCap?.freeBytes
@@ -206,9 +206,14 @@ fun BrowserScreen(
                 else -> null
             }
         }
+    }
 
-    val sortedItems = remember(items, sortOption) { sortFileItems(items, sortOption) }
-    val sortedCategoryItems = remember(categoryItems, sortOption) { sortIndexedItems(categoryItems, sortOption) }
+    val sortedItems by remember(items, sortOption) {
+        androidx.compose.runtime.derivedStateOf { sortFileItems(items, sortOption) }
+    }
+    val sortedCategoryItems by remember(categoryItems, sortOption) {
+        androidx.compose.runtime.derivedStateOf { sortIndexedItems(categoryItems, sortOption) }
+    }
 
     val headerTitle =
         when {
@@ -443,8 +448,10 @@ fun BrowserScreen(
                                 item(key = "category_grid") {
                                     FilesCategoryGrid(
                                         countMap = countMap,
+                                        notesCount = notesCount,
                                         activeCategory = activeCategory,
                                         onOpenCategory = onOpenCategory,
+                                        onOpenNotes = onOpenNotes,
                                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                                     )
                                 }
@@ -785,6 +792,10 @@ fun BrowserScreen(
                             label = "Lendo arquivos...",
                             animationsEnabled = animationsEnabled,
                             modifier = Modifier.align(Alignment.Center),
+                        )
+                        TopScrollFadeEdge(
+                            canvasColor = extended.headerCanvas,
+                            modifier = Modifier.align(Alignment.TopCenter),
                         )
                     }
                 }

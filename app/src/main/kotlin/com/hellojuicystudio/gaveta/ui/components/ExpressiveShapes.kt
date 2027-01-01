@@ -2,6 +2,7 @@
 package com.hellojuicystudio.gaveta.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -30,6 +31,12 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sign
 import kotlin.math.sin
+
+const val EMPHASIZED_DURATION_MS = 300
+const val SCREEN_TRANSITION_MS = 250
+const val TAB_SWITCH_FADE_MS = 150
+const val REDUCED_MOTION_FADE_MS = 100
+val EmphasizedEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
 
 /**
  * Shared Material 3 Expressive spring spec (medium damping, medium stiffness).

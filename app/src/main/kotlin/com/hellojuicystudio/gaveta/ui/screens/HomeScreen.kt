@@ -101,10 +101,10 @@ import com.hellojuicystudio.gaveta.ui.components.Flower6Shape
 import com.hellojuicystudio.gaveta.ui.components.GreetingToken
 import com.hellojuicystudio.gaveta.ui.components.LargestFilesChartCard
 import com.hellojuicystudio.gaveta.ui.components.MorphingCategoryBadge
-import com.hellojuicystudio.gaveta.ui.components.ObserveScrollDirection
 import com.hellojuicystudio.gaveta.ui.components.OrganicIconBadge
 import com.hellojuicystudio.gaveta.ui.components.OrganicPillShape
 import com.hellojuicystudio.gaveta.ui.components.SquircleShape
+import com.hellojuicystudio.gaveta.ui.components.TopScrollFadeEdge
 import com.hellojuicystudio.gaveta.ui.components.WeeklyActivityChartCard
 import com.hellojuicystudio.gaveta.ui.components.expressiveDepthGradient
 import com.hellojuicystudio.gaveta.ui.components.expressivePressScale
@@ -161,14 +161,12 @@ fun HomeScreen(
     isRefreshing: Boolean,
     refreshSucceededEvent: Int,
     onRefresh: () -> Unit,
-    onSearchShrinkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val extended = LocalGavetaColors.current
     val animationsEnabled = rememberAnimationsEnabled()
     val listState = rememberLazyListState()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
-    ObserveScrollDirection(listState = listState, onShrinkChange = onSearchShrinkChange)
 
     val countMap = categoryCounts.associate { it.category to it.count }
 
@@ -589,7 +587,7 @@ fun HomeScreen(
                         ) {
 
                     // 2. Continuar de onde parou — Primary (Blue) tonal role
-                    item {
+                    item(key = "home_continue") {
                         Column(
                             modifier = Modifier.padding(horizontal = 20.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -610,7 +608,7 @@ fun HomeScreen(
                     }
 
                     // 3. Sugestões de limpeza — Tertiary (Violet/Lilac) tonal role
-                    item {
+                    item(key = "home_cleanup") {
                         Column(
                             modifier = Modifier.padding(horizontal = 20.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -643,7 +641,7 @@ fun HomeScreen(
                     }
 
                     // 4. Visão dos arquivos (Gráficos) — Secondary (Teal) + Tertiary (Violet)
-                    item {
+                    item(key = "home_charts") {
                         Column(
                             modifier = Modifier.padding(horizontal = 20.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -670,7 +668,7 @@ fun HomeScreen(
                     }
 
                     // 5. Arquivos recentes
-                    item {
+                    item(key = "home_recent") {
                         Column(
                             modifier = Modifier.padding(horizontal = 20.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -703,7 +701,7 @@ fun HomeScreen(
                     }
 
                     // 6. Categorias — Connected M3 Expressive ButtonGroup cluster with organic icons and bold counts
-                    item {
+                    item(key = "home_categories") {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                                 SectionHeader(
@@ -718,6 +716,10 @@ fun HomeScreen(
                         }
                     }
                     }
+                        TopScrollFadeEdge(
+                            canvasColor = extended.headerCanvas,
+                            modifier = Modifier.align(Alignment.TopCenter),
+                        )
                     }
                 }
             }

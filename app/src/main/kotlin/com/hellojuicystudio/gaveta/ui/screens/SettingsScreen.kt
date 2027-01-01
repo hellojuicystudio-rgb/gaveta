@@ -51,13 +51,14 @@ import androidx.compose.ui.unit.dp
 import com.hellojuicystudio.gaveta.BuildConfig
 import com.hellojuicystudio.gaveta.R
 import com.hellojuicystudio.gaveta.core.model.Release
+import com.hellojuicystudio.gaveta.data.BlurSettingsState
 import com.hellojuicystudio.gaveta.data.Formatters
 import com.hellojuicystudio.gaveta.ui.ReleaseUiState
 import com.hellojuicystudio.gaveta.ui.components.Clover4Shape
 import com.hellojuicystudio.gaveta.ui.components.Cookie8Shape
 import com.hellojuicystudio.gaveta.ui.components.Flower6Shape
-import com.hellojuicystudio.gaveta.ui.components.ObserveScrollDirection
 import com.hellojuicystudio.gaveta.ui.components.OrganicIconBadge
+import com.hellojuicystudio.gaveta.ui.components.TopScrollFadeEdge
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDoc
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDocContainerDark
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDocContainerLight
@@ -82,18 +83,18 @@ private val SettingsInnerCardShape = RoundedCornerShape(18.dp)
 @Composable
 fun SettingsScreen(
     themeMode: ThemeMode,
+    blurState: BlurSettingsState,
     includePrereleases: Boolean,
     releaseState: ReleaseUiState,
     onSelectTheme: (ThemeMode) -> Unit,
+    onToggleBlur: (Boolean) -> Unit,
     onTogglePrereleases: (Boolean) -> Unit,
     onCheckUpdates: () -> Unit,
-    onSearchShrinkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val extended = LocalGavetaColors.current
     val isDark = extended.isDark
     val listState = rememberLazyListState()
-    ObserveScrollDirection(listState = listState, onShrinkChange = onSearchShrinkChange)
 
     // Distinct M3 tonal family per section (Blue primary, Teal, Violet)
     val appearancePrimary = MaterialTheme.colorScheme.primary
@@ -156,12 +157,18 @@ fun SettingsScreen(
                         )
                     }
 
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
                     ) {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
                         // 1. Aparência — Primary Blue tonal family
                         item(key = "settings_appearance") {
                             SettingsSectionCard(
@@ -230,6 +237,78 @@ fun SettingsScreen(
                                                 )
                                             },
                                         )
+                                    }
+                                }
+
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                )
+
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        Text(
+                                            text = "Desfoque (vidro)",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color =
+                                                if (blurState.isSupported) {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Switch(
+                                            checked = blurState.isSupported && blurState.isEnabled,
+                                            onCheckedChange = onToggleBlur,
+                                            enabled = blurState.isSupported,
+                                            colors =
+                                                SwitchDefaults.colors(
+                                                    checkedThumbColor = appearanceOnPrimary,
+                                                    checkedTrackColor = appearancePrimary,
+                                                    checkedBorderColor = appearancePrimary,
+                                                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                                    uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                                    disabledUncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                                    disabledUncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                                                ),
+                                            modifier = Modifier.testTag("toggle_blur"),
+                                        )
+                                    }
+
+                                    if (!blurState.isSupported) {
+                                        Text(
+                                            text = "Disponível no Android 12 ou superior, neste dispositivo o efeito não é suportado.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.testTag("blur_unsupported_notice"),
+                                        )
+                                    } else if (blurState.autoDisabledNotice != null) {
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("blur_auto_disabled_notice"),
+                                        ) {
+                                            Text(
+                                                text = blurState.autoDisabledNotice,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -408,6 +487,11 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                        }
+                        TopScrollFadeEdge(
+                            canvasColor = extended.headerCanvas,
+                            modifier = Modifier.align(Alignment.TopCenter),
+                        )
                     }
                 }
             }

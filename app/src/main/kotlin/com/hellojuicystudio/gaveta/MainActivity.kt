@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hellojuicystudio.gaveta
 
+import android.content.ComponentCallbacks2
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import com.hellojuicystudio.gaveta.data.BlurCompatibilityManager
 import com.hellojuicystudio.gaveta.data.DefaultFilePreviewLoader
 import com.hellojuicystudio.gaveta.data.DefaultStorageRepository
 import com.hellojuicystudio.gaveta.data.GitHubReleaseRepository
+import com.hellojuicystudio.gaveta.data.NoteDraftStore
+import com.hellojuicystudio.gaveta.data.ThemePreferenceStore
 import com.hellojuicystudio.gaveta.ui.GavetaApp
 import com.hellojuicystudio.gaveta.ui.GavetaViewModel
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +24,9 @@ class MainActivity : ComponentActivity() {
             storageRepository = DefaultStorageRepository(applicationContext, Dispatchers.IO),
             releaseRepository = GitHubReleaseRepository(Dispatchers.IO),
             previewLoader = DefaultFilePreviewLoader(applicationContext, Dispatchers.IO),
+            blurManager = BlurCompatibilityManager(applicationContext),
+            draftStore = NoteDraftStore(applicationContext),
+            themeStore = ThemePreferenceStore(applicationContext),
         )
     }
 
@@ -31,6 +38,14 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             GavetaApp(viewModel = viewModel)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            viewModel.onLowMemoryTrim()
         }
     }
 }

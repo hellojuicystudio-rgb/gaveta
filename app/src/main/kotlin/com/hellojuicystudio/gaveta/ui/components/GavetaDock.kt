@@ -2,6 +2,7 @@
 package com.hellojuicystudio.gaveta.ui.components
 
 import android.animation.ValueAnimator
+import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -46,6 +47,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AssistChip
@@ -73,12 +77,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
@@ -87,6 +93,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hellojuicystudio.gaveta.R
@@ -103,10 +110,10 @@ import com.hellojuicystudio.gaveta.ui.theme.GavetaDockPillWhite
 import com.hellojuicystudio.gaveta.ui.theme.LocalGavetaColors
 import kotlin.math.roundToInt
 
-const val DOCK_EXPAND_DURATION_MS = 300
-const val SEARCH_EXPAND_DURATION_MS = 250
-private const val DOCK_ICON_TRANSITION_MS = 200
-val DockEaseOutEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+const val DOCK_EXPAND_DURATION_MS = EMPHASIZED_DURATION_MS
+const val SEARCH_EXPAND_DURATION_MS = EMPHASIZED_DURATION_MS
+private const val DOCK_ICON_TRANSITION_MS = TAB_SWITCH_FADE_MS
+val DockEaseOutEasing = EmphasizedEasing
 private val FixedDockShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 @Composable
@@ -125,7 +132,6 @@ fun GavetaDockContainer(
     searchResults: List<IndexedFileItem>,
     isSearching: Boolean,
     isSearchExpanded: Boolean,
-    isSearchShrunk: Boolean,
     recentSearches: List<String>,
     searchError: String?,
     onSelectTab: (GavetaTab) -> Unit,
@@ -150,6 +156,7 @@ fun GavetaDockContainer(
     onNewNote: () -> Unit,
     onImportFiles: () -> Unit,
     onConnectSaf: () -> Unit,
+    blurEnabled: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val extended = LocalGavetaColors.current
@@ -166,9 +173,9 @@ fun GavetaDockContainer(
     LaunchedEffect(dockSheetState, animationsEnabled) {
         val spec =
             if (animationsEnabled) {
-                expressiveSpring<Float>()
+                tween<Float>(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing)
             } else {
-                snap()
+                tween<Float>(REDUCED_MOTION_FADE_MS)
             }
         when (dockSheetState) {
             DockSheetState.OPENING -> {
@@ -194,16 +201,28 @@ fun GavetaDockContainer(
     val isSheetInteractive = dockSheetState == DockSheetState.OPEN
     val isNavInteractive = dockSheetState == DockSheetState.CLOSED || dockSheetState == DockSheetState.OPEN
 
-    Surface(
+    Box(
         modifier =
             modifier
                 .fillMaxWidth()
                 .clip(FixedDockShape),
-        shape = FixedDockShape,
-        color = extended.dockContainer,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
     ) {
+        if (blurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Box(
+                modifier =
+                    Modifier
+                        .matchParentSize()
+                        .blur(24.dp)
+                        .background(Color.Black.copy(alpha = 0.85f)),
+            )
+        } else {
+            Box(
+                modifier =
+                    Modifier
+                        .matchParentSize()
+                        .background(extended.dockContainer),
+            )
+        }
         Box(
             modifier =
                 Modifier
@@ -226,18 +245,18 @@ fun GavetaDockContainer(
                             targetState = selectedCount > 0,
                             transitionSpec = {
                                 if (animationsEnabled) {
-                                    (fadeIn(tween(SEARCH_EXPAND_DURATION_MS, easing = DockEaseOutEasing)) +
+                                    (fadeIn(tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing)) +
                                         expandVertically(
-                                            animationSpec = tween(SEARCH_EXPAND_DURATION_MS, easing = DockEaseOutEasing),
+                                            animationSpec = tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing),
                                             expandFrom = Alignment.Bottom,
                                         )) togetherWith
-                                        (fadeOut(tween(180, easing = DockEaseOutEasing)) +
+                                        (fadeOut(tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing)) +
                                             shrinkVertically(
-                                                animationSpec = tween(180, easing = DockEaseOutEasing),
+                                                animationSpec = tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing),
                                                 shrinkTowards = Alignment.Bottom,
                                             ))
                                 } else {
-                                    fadeIn(snap()) togetherWith fadeOut(snap())
+                                    fadeIn(tween(REDUCED_MOTION_FADE_MS)) togetherWith fadeOut(tween(REDUCED_MOTION_FADE_MS))
                                 }
                             },
                             label = "dock_upper_mode",
@@ -261,7 +280,6 @@ fun GavetaDockContainer(
                                     searchResults = searchResults,
                                     isSearching = isSearching,
                                     isExpanded = isSearchExpanded && isSearchInteractive,
-                                    isShrunk = isSearchShrunk && !isSearchExpanded,
                                     recentSearches = recentSearches,
                                     searchError = searchError,
                                     enabled = isSearchInteractive,
@@ -413,18 +431,10 @@ private fun RowScope.DockNavBarItem(
                 targetState = selected,
                 transitionSpec = {
                     if (animationsEnabled) {
-                        (fadeIn(tween(DOCK_ICON_TRANSITION_MS, easing = DockEaseOutEasing)) +
-                            scaleIn(
-                                animationSpec = tween(DOCK_ICON_TRANSITION_MS, easing = DockEaseOutEasing),
-                                initialScale = 0.90f,
-                            )) togetherWith
-                            (fadeOut(tween(DOCK_ICON_TRANSITION_MS, easing = DockEaseOutEasing)) +
-                                scaleOut(
-                                    animationSpec = tween(DOCK_ICON_TRANSITION_MS, easing = DockEaseOutEasing),
-                                    targetScale = 0.90f,
-                                ))
+                        fadeIn(tween(DOCK_ICON_TRANSITION_MS, easing = EmphasizedEasing)) togetherWith
+                            fadeOut(tween(DOCK_ICON_TRANSITION_MS, easing = EmphasizedEasing))
                     } else {
-                        fadeIn(tween(150)) togetherWith fadeOut(tween(150))
+                        fadeIn(tween(REDUCED_MOTION_FADE_MS)) togetherWith fadeOut(tween(REDUCED_MOTION_FADE_MS))
                     }
                 },
                 modifier =
@@ -507,7 +517,6 @@ private fun ExpandableDockSearchSlot(
     searchResults: List<IndexedFileItem>,
     isSearching: Boolean,
     isExpanded: Boolean,
-    isShrunk: Boolean,
     recentSearches: List<String>,
     searchError: String?,
     enabled: Boolean,
@@ -543,20 +552,20 @@ private fun ExpandableDockSearchSlot(
             enter =
                 if (animationsEnabled) {
                     expandVertically(
-                        animationSpec = tween(SEARCH_EXPAND_DURATION_MS, easing = DockEaseOutEasing),
+                        animationSpec = tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing),
                         expandFrom = Alignment.Bottom,
-                    ) + fadeIn(tween(SEARCH_EXPAND_DURATION_MS, easing = DockEaseOutEasing))
+                    ) + fadeIn(tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing))
                 } else {
-                    fadeIn(snap())
+                    fadeIn(tween(REDUCED_MOTION_FADE_MS))
                 },
             exit =
                 if (animationsEnabled) {
                     shrinkVertically(
-                        animationSpec = tween(SEARCH_EXPAND_DURATION_MS, easing = DockEaseOutEasing),
+                        animationSpec = tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing),
                         shrinkTowards = Alignment.Bottom,
-                    ) + fadeOut(tween(180, easing = DockEaseOutEasing))
+                    ) + fadeOut(tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing))
                 } else {
-                    fadeOut(snap())
+                    fadeOut(tween(REDUCED_MOTION_FADE_MS))
                 },
         ) {
             Column(
@@ -587,139 +596,121 @@ private fun ExpandableDockSearchSlot(
             }
         }
 
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val targetWidth = if (isShrunk && !isExpanded) 48.dp else maxWidth
-            val animatedWidth by animateDpAsState(
-                targetValue = targetWidth,
-                animationSpec =
-                    if (animationsEnabled) {
-                        tween(SEARCH_EXPAND_DURATION_MS, easing = DockEaseOutEasing)
-                    } else {
-                        snap()
-                    },
-                label = "m3_search_width",
-            )
+        val placeholderText = stringResource(R.string.dock_search_placeholder)
 
-            if (isShrunk && !isExpanded && animatedWidth <= 64.dp) {
-                Box(
-                    modifier =
-                        Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(dockSurfaceColor)
-                            .clickable(enabled = enabled, onClick = onOpenSearch)
-                            .testTag("dock_search_collapsed"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.solar_search_outline),
-                        contentDescription = stringResource(R.string.dock_search_placeholder),
-                        tint = GavetaDockIconInactive,
-                        modifier = Modifier.size(20.dp),
+        // Fixed full-width 56dp pill above the dock (no hide/shrink on scroll)
+        Surface(
+            shape = CircleShape,
+            color = dockSurfaceColor,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        enabled = enabled && !isExpanded,
+                        onClick = onOpenSearch,
                     )
-                }
-            } else {
-                // Material 3 SearchBar full-width at rest; smoothly collapses when scrolled down
-                SearchBar(
+                    .testTag("dock_search_bar"),
+        ) {
+                Row(
                     modifier =
                         Modifier
-                            .width(animatedWidth)
-                            .clip(CircleShape)
-                            .background(dockSurfaceColor)
-                            .testTag("dock_search_bar"),
-                    inputField = {
-                        SearchBarDefaults.InputField(
-                            query = searchQuery,
-                            onQueryChange = { if (enabled) onSearchQueryChange(it) },
-                            onSearch = {
-                                onSubmitSearch()
-                                focusManager.clearFocus()
-                            },
-                            expanded = isExpanded,
-                            onExpandedChange = { wantExpand ->
-                                if (wantExpand && enabled) {
-                                    onOpenSearch()
-                                }
-                            },
-                            enabled = enabled,
-                            placeholder = {
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .clipToBounds(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Fixed 18dp start offset + 20dp icon = exact center of 56x56dp compact pill and unchanged when expanded
+                    Box(
+                        modifier =
+                            Modifier
+                                .padding(start = 18.dp)
+                                .size(20.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.solar_search_outline),
+                            contentDescription = if (isExpanded) null else placeholderText,
+                            tint = if (isExpanded) Color.White else GavetaDockIconInactive,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+
+                    if (isExpanded) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .padding(start = 12.dp, end = 4.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (searchQuery.isEmpty()) {
                                 Text(
-                                    text = stringResource(R.string.dock_search_placeholder),
+                                    text = placeholderText,
+                                    style = MaterialTheme.typography.bodyLarge,
                                     color = GavetaDockIconInactive,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                            }
+                            BasicTextField(
+                                value = searchQuery,
+                                onValueChange = { if (enabled) onSearchQueryChange(it) },
+                                enabled = enabled,
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
+                                cursorBrush = SolidColor(accentColor),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions =
+                                    KeyboardActions(
+                                        onSearch = {
+                                            onSubmitSearch()
+                                            focusManager.clearFocus()
+                                        },
+                                    ),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(focusRequester)
+                                        .testTag("dock_search_input"),
+                            )
+                        }
+                        IconButton(
+                            enabled = enabled,
+                            onClick = {
+                                focusManager.clearFocus()
+                                onCloseSearch()
                             },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.solar_search_outline),
-                                    contentDescription = null,
-                                    tint = if (isExpanded) Color.White else GavetaDockIconInactive,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            },
-                            trailingIcon =
-                                if (isExpanded) {
-                                    {
-                                        IconButton(
-                                            enabled = enabled,
-                                            onClick = {
-                                                focusManager.clearFocus()
-                                                onCloseSearch()
-                                            },
-                                            modifier = Modifier.testTag("dock_search_close"),
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.solar_close_outline),
-                                                contentDescription = stringResource(R.string.action_close),
-                                                tint = Color.White,
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    null
-                                },
-                            colors =
-                                SearchBarDefaults.inputFieldColors(
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White,
-                                    cursorColor = accentColor,
-                                    focusedContainerColor = dockSurfaceColor,
-                                    unfocusedContainerColor = dockSurfaceColor,
-                                    disabledContainerColor = dockSurfaceColor,
-                                    focusedLeadingIconColor = Color.White,
-                                    unfocusedLeadingIconColor = GavetaDockIconInactive,
-                                    focusedTrailingIconColor = Color.White,
-                                    unfocusedTrailingIconColor = GavetaDockIconInactive,
-                                    focusedPlaceholderColor = GavetaDockIconInactive,
-                                    unfocusedPlaceholderColor = GavetaDockIconInactive,
-                                ),
                             modifier =
                                 Modifier
-                                    .focusRequester(focusRequester)
-                                    .testTag("dock_search_input"),
+                                    .padding(end = 4.dp)
+                                    .size(48.dp)
+                                    .testTag("dock_search_close"),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.solar_close_outline),
+                                contentDescription = stringResource(R.string.action_close),
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = placeholderText,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = GavetaDockIconInactive,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 12.dp, end = 18.dp),
                         )
-                    },
-                    expanded = false,
-                    onExpandedChange = { wantExpand ->
-                        if (wantExpand && enabled) onOpenSearch()
-                    },
-                    shape = CircleShape,
-                    colors =
-                        SearchBarDefaults.colors(
-                            containerColor = dockSurfaceColor,
-                            dividerColor = Color.Transparent,
-                        ),
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp,
-                    windowInsets = WindowInsets(0.dp),
-                ) {}
+                    }
+                }
             }
         }
     }
-}
 
 @Composable
 private fun RecentSearchesPanel(

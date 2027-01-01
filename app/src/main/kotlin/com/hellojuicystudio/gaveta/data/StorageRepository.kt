@@ -64,6 +64,7 @@ interface StorageRepository {
         parentId: FileId?,
         name: String,
         content: String,
+        overwrite: Boolean = false,
     ): GavetaResult<FileItem>
 
     suspend fun importDocument(
@@ -811,6 +812,7 @@ class DefaultStorageRepository(
         parentId: FileId?,
         name: String,
         content: String,
+        overwrite: Boolean,
     ): GavetaResult<FileItem> =
         withContext(ioDispatcher) {
             if (!isValidName(name)) return@withContext GavetaResult.Failure(StorageError.InvalidName)
@@ -820,20 +822,43 @@ class DefaultStorageRepository(
                 if (sourceId == privateSourceId) {
                     val parent = resolvePrivateFile(parentId) ?: return@withContext GavetaResult.Failure(StorageError.NotFound)
                     val target = File(parent, cleanName)
-                    if (target.exists()) return@withContext GavetaResult.Failure(StorageError.AlreadyExists)
+                    if (target.exists() && !overwrite) {
+                        return@withContext GavetaResult.Failure(StorageError.AlreadyExists)
+                    }
                     target.writeText(content, Charsets.UTF_8)
                     return@withContext GavetaResult.Success(toPrivateItem(target))
                 }
                 val treeUri = parseSafTreeUri(sourceId) ?: return@withContext GavetaResult.Failure(StorageError.NotFound)
                 val parentDocId = parentId?.value ?: DocumentsContract.getTreeDocumentId(treeUri)
+                val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
+                val bytes = content.toByteArray(Charsets.UTF_8)
+                if (overwrite) {
+                    val existingDocId = findSafChildDocIdByName(treeUri, parentDocId, cleanName)
+                    if (existingDocId != null) {
+                        val existingUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, existingDocId)
+                        resolver.openOutputStream(existingUri, "wt")?.use { it.write(bytes) }
+                            ?: return@withContext GavetaResult.Failure(StorageError.IoFailure)
+                        return@withContext GavetaResult.Success(
+                            FileItem(
+                                sourceId = sourceId,
+                                fileId = FileId(existingDocId),
+                                parentId = if (parentDocId == rootDocId) null else FileId(parentDocId),
+                                name = cleanName,
+                                type = FileItemType.FILE,
+                                sizeBytes = bytes.size.toLong(),
+                                modifiedAt = Instant.now(),
+                                mimeType = "text/plain",
+                            ),
+                        )
+                    }
+                }
                 val parentDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentDocId)
                 val created =
                     DocumentsContract.createDocument(resolver, parentDocUri, "text/plain", cleanName)
                         ?: return@withContext GavetaResult.Failure(StorageError.UnsupportedOperation)
-                resolver.openOutputStream(created)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+                resolver.openOutputStream(created)?.use { it.write(bytes) }
                     ?: return@withContext GavetaResult.Failure(StorageError.IoFailure)
                 val createdDocId = DocumentsContract.getDocumentId(created)
-                val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
                 GavetaResult.Success(
                     FileItem(
                         sourceId = sourceId,
@@ -841,7 +866,7 @@ class DefaultStorageRepository(
                         parentId = if (parentDocId == rootDocId) null else FileId(parentDocId),
                         name = cleanName,
                         type = FileItemType.FILE,
-                        sizeBytes = content.toByteArray(Charsets.UTF_8).size.toLong(),
+                        sizeBytes = bytes.size.toLong(),
                         modifiedAt = Instant.now(),
                         mimeType = "text/plain",
                     ),
@@ -854,6 +879,36 @@ class DefaultStorageRepository(
                 GavetaResult.Failure(StorageError.IoFailure)
             }
         }
+
+    private fun findSafChildDocIdByName(
+        treeUri: Uri,
+        parentDocId: String,
+        targetName: String,
+    ): String? {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        val projection =
+            arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+            )
+        resolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+            val idIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            while (cursor.moveToNext()) {
+                val docName = if (nameIdx >= 0) cursor.getString(nameIdx) else null
+                val mime = if (mimeIdx >= 0) cursor.getString(mimeIdx) else null
+                if (mime != DocumentsContract.Document.MIME_TYPE_DIR &&
+                    docName != null &&
+                    docName.equals(targetName, ignoreCase = true)
+                ) {
+                    return if (idIdx >= 0) cursor.getString(idIdx) else null
+                }
+            }
+        }
+        return null
+    }
 
     override suspend fun importDocument(
         sourceId: SourceId,

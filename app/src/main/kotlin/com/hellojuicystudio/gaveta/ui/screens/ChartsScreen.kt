@@ -40,7 +40,7 @@ import com.hellojuicystudio.gaveta.data.IndexedFileItem
 import com.hellojuicystudio.gaveta.ui.components.CategoryDonutChartCard
 import com.hellojuicystudio.gaveta.ui.components.ExpressivePullToRefreshBox
 import com.hellojuicystudio.gaveta.ui.components.LargestFilesChartCard
-import com.hellojuicystudio.gaveta.ui.components.ObserveScrollDirection
+import com.hellojuicystudio.gaveta.ui.components.TopScrollFadeEdge
 import com.hellojuicystudio.gaveta.ui.components.WeeklyActivityChartCard
 import com.hellojuicystudio.gaveta.ui.theme.LocalGavetaColors
 
@@ -59,13 +59,11 @@ fun ChartsScreen(
     isRefreshing: Boolean,
     refreshSucceededEvent: Int,
     onRefresh: () -> Unit,
-    onSearchShrinkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val extended = LocalGavetaColors.current
     val listState = rememberLazyListState()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
-    ObserveScrollDirection(listState = listState, onShrinkChange = onSearchShrinkChange)
 
     val defaultSubtitle = stringResource(R.string.charts_subtitle_default)
     val subtitle =
@@ -178,6 +176,10 @@ fun ChartsScreen(
                             )
                         }
                         }
+                        TopScrollFadeEdge(
+                            canvasColor = extended.headerCanvas,
+                            modifier = Modifier.align(Alignment.TopCenter),
+                        )
                     }
                 }
             }

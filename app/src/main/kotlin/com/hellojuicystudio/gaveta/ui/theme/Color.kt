@@ -52,10 +52,10 @@ val GavetaDockPillWhite = Color(0xFFFFFFFF)
 val GavetaDarkCanvas = Color(0xFF1C1C1E)
 val GavetaDarkCard = Color(0xFF242426)
 val GavetaDarkElevated = Color(0xFF2C2C2E)
-val GavetaDarkSurfaceContainerLow = Color(0xFF1F2126)
-val GavetaDarkSurfaceContainer = Color(0xFF23262E)
-val GavetaDarkSurfaceContainerHigh = Color(0xFF282D38)
-val GavetaDarkSurfaceContainerHighest = Color(0xFF313745)
+val GavetaDarkSurfaceContainerLow = Color(0xFF1E1E20)
+val GavetaDarkSurfaceContainer = Color(0xFF222224)
+val GavetaDarkSurfaceContainerHigh = Color(0xFF262628)
+val GavetaDarkSurfaceContainerHighest = Color(0xFF303033)
 val GavetaDarkBorder = Color(0xFF3A3A3C)
 val GavetaDarkTextPrimary = Color(0xFFF5F5F7)
 val GavetaDarkTextSecondary = Color(0xFFAEAEB4)
@@ -91,7 +91,7 @@ val GavetaErrorContainerDark = Color(0xFF93000A)
 val GavetaOnErrorContainerDark = Color(0xFFFFDAD6)
 
 val GavetaOutlineVariantLight = Color(0xFFCFD6E2)
-val GavetaOutlineVariantDark = Color(0xFF3E434D)
+val GavetaOutlineVariantDark = Color(0xFF3A3A3D)
 
 /**
  * Material 3 high-chroma tonal family (tones 10–90) for a single file category.
@@ -162,6 +162,16 @@ val GavetaCategoryOnZipContainerDark = Color(0xFFFFDFB3)
 val GavetaCategoryApkOnPrimaryDark = Color(0xFF003919)
 val GavetaCategoryApkContainerDark = Color(0xFF0B5228)
 val GavetaCategoryOnApkContainerDark = Color(0xFFC3FFD1)
+
+// Notas: Light Sky-Blue / Cyan-Blue (hue ~200°), distinct from primary blue, teal images, and green APKs
+val GavetaCategoryNotesLight = Color(0xFF006D9E)
+val GavetaCategoryNotesContainerLight = Color(0xFFCBEFFF)
+val GavetaCategoryOnNotesContainerLight = Color(0xFF001E2E)
+
+val GavetaCategoryNotesDark = Color(0xFF6CD2FF)
+val GavetaCategoryNotesOnPrimaryDark = Color(0xFF00344C)
+val GavetaCategoryNotesContainerDark = Color(0xFF004C6E)
+val GavetaCategoryOnNotesContainerDark = Color(0xFFC8EFFF)
 
 // Glow overlays
 val GavetaSuggestionGlowDark = Color(0xFFA870FF)

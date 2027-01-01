@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.hellojuicystudio.gaveta.data.AppNotification
+import com.hellojuicystudio.gaveta.data.BlurCompatibilityManager
+import com.hellojuicystudio.gaveta.data.BlurSettingsState
 import com.hellojuicystudio.gaveta.data.BreadcrumbEntry
 import com.hellojuicystudio.gaveta.data.CategoryCount
 import com.hellojuicystudio.gaveta.data.FileCategory
@@ -15,6 +17,12 @@ import com.hellojuicystudio.gaveta.data.ImportNotificationEvent
 import com.hellojuicystudio.gaveta.data.IndexedFileItem
 import com.hellojuicystudio.gaveta.data.LastOpenedFile
 import com.hellojuicystudio.gaveta.data.FilePreviewLoader
+import com.hellojuicystudio.gaveta.data.NoteDraft
+import com.hellojuicystudio.gaveta.data.NoteDraftStore
+import com.hellojuicystudio.gaveta.data.NoteSummary
+import com.hellojuicystudio.gaveta.data.NotesSortOption
+import com.hellojuicystudio.gaveta.data.ThemePreferenceStore
+import com.hellojuicystudio.gaveta.data.buildNoteSummary
 import com.hellojuicystudio.gaveta.data.NotificationAction
 import com.hellojuicystudio.gaveta.data.ReleaseCheckResult
 import com.hellojuicystudio.gaveta.data.ReleaseRepository
@@ -102,7 +110,6 @@ data class GavetaUiState(
     val searchResults: List<IndexedFileItem> = emptyList(),
     val isSearching: Boolean = false,
     val isSearchExpanded: Boolean = false,
-    val isSearchShrunk: Boolean = false,
     val recentSearches: List<String> = emptyList(),
     val searchError: String? = null,
     val items: List<FileItem> = emptyList(),
@@ -136,20 +143,61 @@ data class GavetaUiState(
     val isRefreshing: Boolean = false,
     val refreshSucceededEvent: Int = 0,
     val refreshFailedEvent: Int = 0,
+    val blurState: BlurSettingsState = BlurSettingsState(),
+    val noteDraft: NoteDraft? = null,
+    val isNotesScreenOpen: Boolean = false,
+    val notes: List<NoteSummary> = emptyList(),
+    val isLoadingNotes: Boolean = false,
+    val notesSortOption: NotesSortOption = NotesSortOption.RECENT,
+    val editingNote: NoteSummary? = null,
 )
 
 class GavetaViewModel(
     private val storageRepository: StorageRepository,
     private val releaseRepository: ReleaseRepository,
     val previewLoader: FilePreviewLoader,
+    private val blurManager: BlurCompatibilityManager,
+    private val draftStore: NoteDraftStore,
+    private val themeStore: ThemePreferenceStore,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(GavetaUiState())
+    private val _uiState =
+        MutableStateFlow(
+            GavetaUiState(
+                themeMode = themeStore.loadThemeMode(),
+                blurState = blurManager.loadInitialState(),
+                noteDraft = draftStore.loadDraft(),
+            ),
+        )
     val uiState: StateFlow<GavetaUiState> = _uiState.asStateFlow()
     private var searchJob: Job? = null
     private var refreshJob: Job? = null
 
     init {
         refreshAll()
+    }
+
+    fun setBlurEnabled(enabled: Boolean) {
+        val next = blurManager.setUserEnabled(enabled)
+        _uiState.update { it.copy(blurState = next) }
+    }
+
+    fun onLowMemoryTrim() {
+        val next = blurManager.onLowMemoryTrim()
+        _uiState.update { it.copy(blurState = next) }
+    }
+
+    fun saveNoteDraft(
+        fileName: String,
+        title: String,
+        body: String,
+    ) {
+        draftStore.saveDraft(fileName, title, body)
+        _uiState.update { it.copy(noteDraft = draftStore.loadDraft()) }
+    }
+
+    fun clearNoteDraft() {
+        draftStore.clearDraft()
+        _uiState.update { it.copy(noteDraft = null) }
     }
 
     fun selectTab(tab: GavetaTab) {
@@ -162,10 +210,10 @@ class GavetaViewModel(
                 }
             state.copy(
                 currentTab = tab,
+                isNotesScreenOpen = false,
                 selectedFileIds = emptySet(),
                 dockSheetState = nextDockState,
                 isSearchExpanded = false,
-                isSearchShrunk = false,
             )
         }
         when (tab) {
@@ -196,7 +244,6 @@ class GavetaViewModel(
                 }
             state.copy(
                 isSearchExpanded = true,
-                isSearchShrunk = false,
                 dockSheetState = nextDockState,
             )
         }
@@ -212,18 +259,6 @@ class GavetaViewModel(
                 isSearching = false,
                 searchError = null,
             )
-        }
-    }
-
-    fun setSearchShrunk(shrunk: Boolean) {
-        _uiState.update { state ->
-            if (state.isSearchExpanded || state.dockSheetState != DockSheetState.CLOSED) {
-                if (state.isSearchShrunk) state.copy(isSearchShrunk = false) else state
-            } else if (state.isSearchShrunk != shrunk) {
-                state.copy(isSearchShrunk = shrunk)
-            } else {
-                state
-            }
         }
     }
 
@@ -265,7 +300,6 @@ class GavetaViewModel(
             state.copy(
                 searchQuery = query,
                 isSearchExpanded = true,
-                isSearchShrunk = false,
                 isSearching = true,
                 searchError = null,
                 dockSheetState = nextDockState,
@@ -356,7 +390,89 @@ class GavetaViewModel(
     }
 
     fun setThemeMode(mode: ThemeMode) {
+        themeStore.saveThemeMode(mode)
         _uiState.update { it.copy(themeMode = mode) }
+    }
+
+    fun openNotesScreen() {
+        _uiState.update {
+            it.copy(
+                currentTab = GavetaTab.FILES,
+                isNotesScreenOpen = true,
+                activeCategory = null,
+                activeSuggestion = null,
+                selectedFileIds = emptySet(),
+                dockSheetState =
+                    if (it.dockSheetState == DockSheetState.OPEN) {
+                        DockSheetState.CLOSING
+                    } else {
+                        it.dockSheetState
+                    },
+            )
+        }
+        refreshNotes()
+    }
+
+    fun closeNotesScreen() {
+        _uiState.update {
+            it.copy(
+                isNotesScreenOpen = false,
+                selectedFileIds = emptySet(),
+            )
+        }
+    }
+
+    fun setNotesSortOption(option: NotesSortOption) {
+        _uiState.update { it.copy(notesSortOption = option) }
+    }
+
+    fun openExistingNote(note: NoteSummary) {
+        _uiState.update { state ->
+            val nextDock =
+                if (state.dockSheetState == DockSheetState.OPEN) {
+                    DockSheetState.CLOSING
+                } else {
+                    state.dockSheetState
+                }
+            state.copy(
+                dockSheetState = nextDock,
+                editingNote = note,
+                showNewNoteDialog = true,
+            )
+        }
+    }
+
+    fun refreshNotes() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingNotes = true) }
+            when (val res = storageRepository.listAllByCategory(FileCategory.DOCUMENTS)) {
+                is GavetaResult.Success -> {
+                    val txtItems =
+                        res.data.filter { indexed ->
+                            indexed.item.name.endsWith(".txt", ignoreCase = true) ||
+                                indexed.item.mimeType == "text/plain"
+                        }
+                    val summaries =
+                        txtItems.map { indexed ->
+                            val raw =
+                                when (val preview = storageRepository.readTextPreview(indexed.item, 8192)) {
+                                    is GavetaResult.Success -> preview.data
+                                    is GavetaResult.Failure -> ""
+                                }
+                            buildNoteSummary(indexed, raw)
+                        }
+                    _uiState.update {
+                        it.copy(
+                            notes = summaries,
+                            isLoadingNotes = false,
+                        )
+                    }
+                }
+                is GavetaResult.Failure -> {
+                    _uiState.update { it.copy(isLoadingNotes = false) }
+                }
+            }
+        }
     }
 
     fun consumeSnackbar() {
@@ -364,6 +480,7 @@ class GavetaViewModel(
     }
 
     fun refreshAll() {
+        refreshNotes()
         viewModelScope.launch {
             val snapshot = storageRepository.getHomeInsights(5)
             val currentSource = _uiState.value.activeSource
@@ -401,6 +518,7 @@ class GavetaViewModel(
      */
     fun pullToRefresh() {
         if (refreshJob?.isActive == true) return
+        refreshNotes()
         refreshJob =
             viewModelScope.launch {
                 _uiState.update { it.copy(isRefreshing = true) }
@@ -689,6 +807,7 @@ class GavetaViewModel(
         _uiState.update { state ->
             val visible =
                 when {
+                    state.isNotesScreenOpen -> state.notes.map { it.indexedItem.item }
                     state.searchQuery.isNotBlank() -> state.searchResults.map { it.item }
                     state.activeSuggestion != null || state.activeCategory != null -> state.categoryItems.map { it.item }
                     else -> state.items
@@ -705,6 +824,7 @@ class GavetaViewModel(
         val state = _uiState.value
         val sourceList =
             when {
+                state.isNotesScreenOpen -> state.notes.map { it.indexedItem.item }
                 state.searchQuery.isNotBlank() -> state.searchResults.map { it.item }
                 state.activeSuggestion != null || state.activeCategory != null -> state.categoryItems.map { it.item }
                 else -> state.items
@@ -770,6 +890,10 @@ class GavetaViewModel(
             closeSearch()
             return true
         }
+        if (state.isNotesScreenOpen) {
+            closeNotesScreen()
+            return true
+        }
         if (state.activeSuggestion != null) {
             _uiState.update { it.copy(activeSuggestion = null, currentTab = GavetaTab.HOME) }
             return true
@@ -791,6 +915,11 @@ class GavetaViewModel(
 
     fun refreshCurrentView() {
         val state = _uiState.value
+        refreshNotes()
+        if (state.isNotesScreenOpen) {
+            refreshHome()
+            return
+        }
         if (state.searchQuery.isNotBlank()) {
             onSearchQueryChange(state.searchQuery)
         } else if (state.activeSuggestion != null) {
@@ -866,7 +995,6 @@ class GavetaViewModel(
                     state.copy(
                         dockSheetState = DockSheetState.OPENING,
                         isSearchExpanded = false,
-                        isSearchShrunk = false,
                     )
                 DockSheetState.OPEN -> state.copy(dockSheetState = DockSheetState.CLOSING)
                 // Ignore rapid taps while mid-transition
@@ -926,10 +1054,21 @@ class GavetaViewModel(
                 } else {
                     state.dockSheetState
                 }
-            state.copy(dockSheetState = nextDock, showNewNoteDialog = true)
+            state.copy(
+                dockSheetState = nextDock,
+                editingNote = null,
+                showNewNoteDialog = true,
+                noteDraft = draftStore.loadDraft(),
+            )
         }
 
-    fun dismissNewNoteDialog() = _uiState.update { it.copy(showNewNoteDialog = false) }
+    fun dismissNewNoteDialog() =
+        _uiState.update {
+            it.copy(
+                showNewNoteDialog = false,
+                editingNote = null,
+            )
+        }
 
     fun requestRename(item: FileItem) = _uiState.update { it.copy(renameTarget = item) }
 
@@ -985,21 +1124,50 @@ class GavetaViewModel(
     fun createTextNote(
         name: String,
         content: String,
+        overwrite: Boolean = false,
     ) {
         val state = _uiState.value
-        val source = state.activeSource ?: state.sources.firstOrNull() ?: return
-        val parentId = if (state.activeCategory == null) state.breadcrumbs.lastOrNull()?.fileId?.let(::FileId) else null
+        val editing = state.editingNote
+        val targetSourceId =
+            editing?.indexedItem?.item?.sourceId
+                ?: (state.activeSource ?: state.sources.firstOrNull())?.sourceId
+                ?: return
+        val parentId =
+            if (editing != null) {
+                editing.indexedItem.item.parentId
+            } else if (state.isNotesScreenOpen || state.activeCategory != null) {
+                null
+            } else {
+                state.breadcrumbs.lastOrNull()?.fileId?.let(::FileId)
+            }
+        val stayedInNotes = state.isNotesScreenOpen
         viewModelScope.launch {
-            _uiState.update { it.copy(showNewNoteDialog = false, isBusy = true) }
-            when (val res = storageRepository.createTextFile(source.sourceId, parentId, name, content)) {
+            _uiState.update { it.copy(showNewNoteDialog = false, editingNote = null, isBusy = true) }
+            when (
+                val res =
+                    storageRepository.createTextFile(
+                        sourceId = targetSourceId,
+                        parentId = parentId,
+                        name = name,
+                        content = content,
+                        overwrite = overwrite,
+                    )
+            ) {
                 is GavetaResult.Success -> {
+                    if (editing == null) draftStore.clearDraft()
                     _uiState.update {
                         it.copy(
                             isBusy = false,
-                            snackbarMessage = "Arquivo criado.",
+                            noteDraft = if (editing == null) null else it.noteDraft,
+                            snackbarMessage =
+                                when {
+                                    editing != null -> "Nota salva."
+                                    overwrite -> "Arquivo substituído."
+                                    else -> "Nota criada."
+                                },
                             currentTab = GavetaTab.FILES,
-                            activeCategory = null,
-                            activeSource = source,
+                            isNotesScreenOpen = stayedInNotes,
+                            activeCategory = if (stayedInNotes) null else it.activeCategory,
                         )
                     }
                     refreshCurrentView()
@@ -1318,9 +1486,19 @@ class GavetaViewModel(
         private val storageRepository: StorageRepository,
         private val releaseRepository: ReleaseRepository,
         private val previewLoader: FilePreviewLoader,
+        private val blurManager: BlurCompatibilityManager,
+        private val draftStore: NoteDraftStore,
+        private val themeStore: ThemePreferenceStore,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            GavetaViewModel(storageRepository, releaseRepository, previewLoader) as T
+            GavetaViewModel(
+                storageRepository = storageRepository,
+                releaseRepository = releaseRepository,
+                previewLoader = previewLoader,
+                blurManager = blurManager,
+                draftStore = draftStore,
+                themeStore = themeStore,
+            ) as T
     }
 }

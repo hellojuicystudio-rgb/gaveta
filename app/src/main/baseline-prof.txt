@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Baseline Profile for Gaveta cold-start and smooth 500-item scrolling
+HSPLcom/hellojuicystudio/gaveta/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/hellojuicystudio/gaveta/ui/GavetaAppKt;->GavetaApp(**)V
+HSPLcom/hellojuicystudio/gaveta/ui/GavetaViewModel;-><init>(**)V
+HSPLcom/hellojuicystudio/gaveta/ui/GavetaViewModel;->refreshAll()V
+HSPLcom/hellojuicystudio/gaveta/ui/GavetaViewModel;->selectTab(**)V
+HSPLcom/hellojuicystudio/gaveta/ui/theme/ThemeKt;->GavetaTheme(**)V
+HSPLcom/hellojuicystudio/gaveta/ui/components/GavetaDockKt;->GavetaDockContainer(**)V
+HSPLcom/hellojuicystudio/gaveta/ui/components/ExpressiveGradientsKt;->expressiveDepthGradient(**)Landroidx/compose/ui/Modifier;
+HSPLcom/hellojuicystudio/gaveta/ui/components/ExpressiveMotionKt;->TopScrollFadeEdge(**)V
+HSPLcom/hellojuicystudio/gaveta/ui/components/ExpressivePullToRefreshKt;->ExpressivePullToRefreshBox(**)V
+HSPLcom/hellojuicystudio/gaveta/ui/screens/HomeScreenKt;->HomeScreen(**)V
+HSPLcom/hellojuicystudio/gaveta/ui/screens/BrowserScreenKt;->BrowserScreen(**)V
+HSPLcom/hellojuicystudio/gaveta/ui/screens/FilesOverviewSectionsKt;->FilesOriginCard(**)V
+HSPLcom/hellojuicystudio/gaveta/ui/screens/ChartsScreenKt;->ChartsScreen(**)V
+HSPLcom/hellojuicystudio/gaveta/ui/screens/SettingsScreenKt;->SettingsScreen(**)V
+Lcom/hellojuicystudio/gaveta/data/StorageRepository;
+Lcom/hellojuicystudio/gaveta/data/FilePreviewLoader;
+Lcom/hellojuicystudio/gaveta/ui/components/ExpressiveShapesKt;

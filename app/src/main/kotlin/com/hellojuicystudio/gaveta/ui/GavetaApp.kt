@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -70,13 +71,18 @@ import com.hellojuicystudio.gaveta.core.model.FileItemType
 import com.hellojuicystudio.gaveta.data.ShareableFile
 import com.hellojuicystudio.gaveta.ui.components.DOCK_EXPAND_DURATION_MS
 import com.hellojuicystudio.gaveta.ui.components.DockEaseOutEasing
+import com.hellojuicystudio.gaveta.ui.components.EmphasizedEasing
 import com.hellojuicystudio.gaveta.ui.components.GavetaDockContainer
+import com.hellojuicystudio.gaveta.ui.components.NoteEditorSheet
 import com.hellojuicystudio.gaveta.ui.components.NotificationsSheet
 import com.hellojuicystudio.gaveta.ui.components.OriginDetailsSheet
+import com.hellojuicystudio.gaveta.ui.components.REDUCED_MOTION_FADE_MS
+import com.hellojuicystudio.gaveta.ui.components.SCREEN_TRANSITION_MS
 import com.hellojuicystudio.gaveta.ui.components.rememberAnimationsEnabled
 import com.hellojuicystudio.gaveta.ui.screens.BrowserScreen
 import com.hellojuicystudio.gaveta.ui.screens.ChartsScreen
 import com.hellojuicystudio.gaveta.ui.screens.HomeScreen
+import com.hellojuicystudio.gaveta.ui.screens.NotesScreen
 import com.hellojuicystudio.gaveta.ui.screens.SettingsScreen
 import com.hellojuicystudio.gaveta.ui.theme.GavetaTheme
 import com.hellojuicystudio.gaveta.ui.theme.LocalGavetaColors
@@ -131,6 +137,7 @@ fun GavetaApp(viewModel: GavetaViewModel) {
     val shouldInterceptBack =
         state.dockSheetState != DockSheetState.CLOSED ||
             state.isSearchExpanded ||
+            state.isNotesScreenOpen ||
             state.currentTab != GavetaTab.HOME ||
             state.selectedFileIds.isNotEmpty() ||
             state.searchQuery.isNotBlank() ||
@@ -149,6 +156,8 @@ fun GavetaApp(viewModel: GavetaViewModel) {
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val windowBg = if (effectiveDark) 0xFF1C1C1E.toInt() else 0xFFF4F6F9.toInt()
+            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(windowBg))
             val controller = WindowCompat.getInsetsController(window, view)
             controller.isAppearanceLightStatusBars = !effectiveDark
             controller.isAppearanceLightNavigationBars = false
@@ -172,16 +181,17 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                         .fillMaxWidth()
                         .weight(1f),
             ) {
+                val transitionOffsetPx = with(LocalDensity.current) { 8.dp.roundToPx() }
                 AnimatedContent(
                     targetState = state.currentTab,
                     transitionSpec = {
                         if (animationsEnabled) {
-                            (fadeIn(tween(240, easing = DockEaseOutEasing)) +
-                                slideInVertically(tween(240, easing = DockEaseOutEasing)) { (it * 0.04f).toInt() }) togetherWith
-                                (fadeOut(tween(160, easing = DockEaseOutEasing)) +
-                                    slideOutVertically(tween(160, easing = DockEaseOutEasing)) { -(it * 0.02f).toInt() })
+                            (fadeIn(tween(SCREEN_TRANSITION_MS, easing = EmphasizedEasing)) +
+                                slideInVertically(tween(SCREEN_TRANSITION_MS, easing = EmphasizedEasing)) { transitionOffsetPx }) togetherWith
+                                (fadeOut(tween(SCREEN_TRANSITION_MS, easing = EmphasizedEasing)) +
+                                    slideOutVertically(tween(SCREEN_TRANSITION_MS, easing = EmphasizedEasing)) { -transitionOffsetPx })
                         } else {
-                            fadeIn(tween(160)) togetherWith fadeOut(tween(120))
+                            fadeIn(tween(REDUCED_MOTION_FADE_MS)) togetherWith fadeOut(tween(REDUCED_MOTION_FADE_MS))
                         }
                     },
                     label = "gaveta_tab_transition",
@@ -209,45 +219,76 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                                 isRefreshing = state.isRefreshing,
                                 refreshSucceededEvent = state.refreshSucceededEvent,
                                 onRefresh = viewModel::pullToRefresh,
-                                onSearchShrinkChange = viewModel::setSearchShrunk,
                             )
                         GavetaTab.FILES ->
-                            BrowserScreen(
-                                sources = state.sources,
-                                categoryCounts = state.categoryCounts,
-                                overview = state.overview,
-                                activeSource = state.activeSource,
-                                activeCategory = state.activeCategory,
-                                activeSuggestion = state.activeSuggestion,
-                                breadcrumbs = state.breadcrumbs,
-                                items = state.items,
-                                folderChildCounts = state.folderChildCounts,
-                                categoryItems = state.categoryItems,
-                                selectedFileIds = state.selectedFileIds,
-                                isLoading = state.isLoadingFiles || state.isBusy,
-                                errorMessage = state.browserError,
-                                onSelectSource = viewModel::openSource,
-                                onOpenOriginDetails = viewModel::openOriginDetails,
-                                onOpenCategory = viewModel::openCategory,
-                                onBackToFilesRoot = viewModel::returnToFilesRoot,
-                                onConnectSafFolder = { safTreeLauncher.launch(null) },
-                                onNewFolder = viewModel::openNewFolderDialog,
-                                onItemClick = viewModel::onItemClicked,
-                                onToggleSelect = viewModel::toggleSelection,
-                                onSelectAll = viewModel::selectAllVisible,
-                                onClearSelection = viewModel::clearSelection,
-                                onBreadcrumbClick = viewModel::navigateToBreadcrumb,
-                                isRefreshing = state.isRefreshing,
-                                refreshSucceededEvent = state.refreshSucceededEvent,
-                                onRefresh = viewModel::pullToRefresh,
-                                onRename = viewModel::requestRename,
-                                onCopy = { viewModel.requestTransfer(TransferMode.COPY, it) },
-                                onMove = { viewModel.requestTransfer(TransferMode.MOVE, it) },
-                                onDelete = viewModel::requestDelete,
-                                selectedItemsProvider = viewModel::selectedItems,
-                                previewLoader = viewModel.previewLoader,
-                                onSearchShrinkChange = viewModel::setSearchShrunk,
-                            )
+                            AnimatedContent(
+                                targetState = state.isNotesScreenOpen,
+                                transitionSpec = {
+                                    if (animationsEnabled) {
+                                        fadeIn(tween(SCREEN_TRANSITION_MS, easing = EmphasizedEasing)) togetherWith
+                                            fadeOut(tween(SCREEN_TRANSITION_MS, easing = EmphasizedEasing))
+                                    } else {
+                                        fadeIn(tween(REDUCED_MOTION_FADE_MS)) togetherWith
+                                            fadeOut(tween(REDUCED_MOTION_FADE_MS))
+                                    }
+                                },
+                                label = "files_or_notes_transition",
+                            ) { showingNotes ->
+                                if (showingNotes) {
+                                    NotesScreen(
+                                        notes = state.notes,
+                                        isLoading = state.isLoadingNotes,
+                                        selectedFileIds = state.selectedFileIds,
+                                        sortOption = state.notesSortOption,
+                                        onChangeSort = viewModel::setNotesSortOption,
+                                        onBack = viewModel::closeNotesScreen,
+                                        onOpenNote = viewModel::openExistingNote,
+                                        onNewNote = viewModel::openNewNoteDialog,
+                                        onToggleSelect = viewModel::toggleSelection,
+                                        onSelectAll = viewModel::selectAllVisible,
+                                        onClearSelection = viewModel::clearSelection,
+                                        onDeleteSelected = viewModel::requestDelete,
+                                    )
+                                } else {
+                                    BrowserScreen(
+                                        sources = state.sources,
+                                        categoryCounts = state.categoryCounts,
+                                        notesCount = state.notes.size,
+                                        overview = state.overview,
+                                        activeSource = state.activeSource,
+                                        activeCategory = state.activeCategory,
+                                        activeSuggestion = state.activeSuggestion,
+                                        breadcrumbs = state.breadcrumbs,
+                                        items = state.items,
+                                        folderChildCounts = state.folderChildCounts,
+                                        categoryItems = state.categoryItems,
+                                        selectedFileIds = state.selectedFileIds,
+                                        isLoading = state.isLoadingFiles || state.isBusy,
+                                        errorMessage = state.browserError,
+                                        onSelectSource = viewModel::openSource,
+                                        onOpenOriginDetails = viewModel::openOriginDetails,
+                                        onOpenCategory = viewModel::openCategory,
+                                        onOpenNotes = viewModel::openNotesScreen,
+                                        onBackToFilesRoot = viewModel::returnToFilesRoot,
+                                        onConnectSafFolder = { safTreeLauncher.launch(null) },
+                                        onNewFolder = viewModel::openNewFolderDialog,
+                                        onItemClick = viewModel::onItemClicked,
+                                        onToggleSelect = viewModel::toggleSelection,
+                                        onSelectAll = viewModel::selectAllVisible,
+                                        onClearSelection = viewModel::clearSelection,
+                                        onBreadcrumbClick = viewModel::navigateToBreadcrumb,
+                                        isRefreshing = state.isRefreshing,
+                                        refreshSucceededEvent = state.refreshSucceededEvent,
+                                        onRefresh = viewModel::pullToRefresh,
+                                        onRename = viewModel::requestRename,
+                                        onCopy = { viewModel.requestTransfer(TransferMode.COPY, it) },
+                                        onMove = { viewModel.requestTransfer(TransferMode.MOVE, it) },
+                                        onDelete = viewModel::requestDelete,
+                                        selectedItemsProvider = viewModel::selectedItems,
+                                        previewLoader = viewModel.previewLoader,
+                                    )
+                                }
+                            }
                         GavetaTab.CHARTS ->
                             ChartsScreen(
                                 homeCharts = state.homeCharts,
@@ -257,17 +298,17 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                                 isRefreshing = state.isRefreshing,
                                 refreshSucceededEvent = state.refreshSucceededEvent,
                                 onRefresh = viewModel::pullToRefresh,
-                                onSearchShrinkChange = viewModel::setSearchShrunk,
                             )
                         GavetaTab.SETTINGS ->
                             SettingsScreen(
                                 themeMode = state.themeMode,
+                                blurState = state.blurState,
                                 includePrereleases = state.includePrereleases,
                                 releaseState = state.releaseState,
                                 onSelectTheme = viewModel::setThemeMode,
+                                onToggleBlur = viewModel::setBlurEnabled,
                                 onTogglePrereleases = viewModel::setIncludePrereleases,
                                 onCheckUpdates = viewModel::checkUpdates,
-                                onSearchShrinkChange = viewModel::setSearchShrunk,
                             )
                     }
                 }
@@ -281,15 +322,15 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                     visible = showScrim,
                     enter =
                         if (animationsEnabled) {
-                            fadeIn(tween(DOCK_EXPAND_DURATION_MS, easing = DockEaseOutEasing))
+                            fadeIn(tween(DOCK_EXPAND_DURATION_MS, easing = EmphasizedEasing))
                         } else {
-                            fadeIn(snap())
+                            fadeIn(tween(REDUCED_MOTION_FADE_MS))
                         },
                     exit =
                         if (animationsEnabled) {
-                            fadeOut(tween(DOCK_EXPAND_DURATION_MS, easing = DockEaseOutEasing))
+                            fadeOut(tween(DOCK_EXPAND_DURATION_MS, easing = EmphasizedEasing))
                         } else {
-                            fadeOut(snap())
+                            fadeOut(tween(REDUCED_MOTION_FADE_MS))
                         },
                 ) {
                     Box(
@@ -341,11 +382,16 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                 searchResults = state.searchResults,
                 isSearching = state.isSearching,
                 isSearchExpanded = state.isSearchExpanded,
-                isSearchShrunk = state.isSearchShrunk,
                 recentSearches = state.recentSearches,
                 searchError = state.searchError,
                 onSelectTab = viewModel::selectTab,
-                onToggleSheet = viewModel::requestToggleDockSheet,
+                onToggleSheet = {
+                    if (state.isNotesScreenOpen) {
+                        viewModel.openNewNoteDialog()
+                    } else {
+                        viewModel.requestToggleDockSheet()
+                    }
+                },
                 onSheetOpened = viewModel::onDockSheetOpened,
                 onSheetClosed = viewModel::onDockSheetClosed,
                 onOpenSearch = viewModel::openSearch,
@@ -379,6 +425,7 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                     viewModel.requestCloseDockSheet()
                     safTreeLauncher.launch(null)
                 },
+                blurEnabled = state.blurState.isEnabled && state.blurState.isSupported,
             )
         }
 
@@ -425,8 +472,26 @@ fun GavetaApp(viewModel: GavetaViewModel) {
         }
 
         if (state.showNewNoteDialog) {
-            NewNoteDialog(
-                onConfirm = viewModel::createTextNote,
+            val existingFileNames =
+                remember(state.items, state.notes, state.isNotesScreenOpen) {
+                    if (state.isNotesScreenOpen) {
+                        state.notes.map { it.indexedItem.item.name }.toSet()
+                    } else {
+                        state.items
+                            .asSequence()
+                            .filter { it.type == FileItemType.FILE }
+                            .map { it.name }
+                            .toSet()
+                    }
+                }
+            NoteEditorSheet(
+                editingNote = state.editingNote,
+                initialDraft = state.noteDraft,
+                existingFileNames = existingFileNames,
+                blurEnabled = state.blurState.isEnabled && state.blurState.isSupported,
+                onSaveDraft = viewModel::saveNoteDraft,
+                onClearDraft = viewModel::clearNoteDraft,
+                onSaveNote = viewModel::createTextNote,
                 onDismiss = viewModel::dismissNewNoteDialog,
             )
         }
@@ -445,6 +510,7 @@ fun GavetaApp(viewModel: GavetaViewModel) {
         if (state.deleteConfirmTargets.isNotEmpty()) {
             AlertDialog(
                 onDismissRequest = viewModel::dismissDelete,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 title = { Text(stringResource(R.string.delete_confirm_title)) },
                 text = {
                     Text(
@@ -472,6 +538,7 @@ fun GavetaApp(viewModel: GavetaViewModel) {
         state.transferDialog?.let { transfer ->
             AlertDialog(
                 onDismissRequest = viewModel::dismissTransfer,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 title = {
                     Text(
                         if (transfer.mode == TransferMode.MOVE) {
@@ -524,6 +591,7 @@ fun GavetaApp(viewModel: GavetaViewModel) {
         state.textPreview?.let { preview ->
             AlertDialog(
                 onDismissRequest = viewModel::dismissTextPreview,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 title = { Text(preview.title) },
                 text = {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -555,6 +623,7 @@ private fun NameInputDialog(
     var value by remember { mutableStateOf(initialValue) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text(title) },
         text = {
             OutlinedTextField(
@@ -572,52 +641,6 @@ private fun NameInputDialog(
                 modifier = Modifier.testTag("dialog_confirm_button"),
             ) {
                 Text(confirmLabel)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-    )
-}
-
-@Composable
-private fun NewNoteDialog(
-    onConfirm: (String, String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var name by remember { mutableStateOf("") }
-    var content by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.action_create_file)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Nome do arquivo") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("note_name_field"),
-                )
-                OutlinedTextField(
-                    value = content,
-                    onValueChange = { content = it },
-                    label = { Text("Conteúdo") },
-                    minLines = 3,
-                    maxLines = 6,
-                    modifier = Modifier.fillMaxWidth().testTag("note_content_field"),
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(name, content) },
-                enabled = name.isNotBlank(),
-                modifier = Modifier.testTag("note_save_button"),
-            ) {
-                Text("Salvar")
             }
         },
         dismissButton = {
