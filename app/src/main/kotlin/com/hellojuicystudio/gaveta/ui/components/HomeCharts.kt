@@ -65,6 +65,7 @@ import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryVidDark
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryZip
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryZipDark
 import com.hellojuicystudio.gaveta.ui.theme.LocalGavetaColors
+import com.hellojuicystudio.gaveta.ui.theme.tabularBold
 
 private val ChartCardShape = RoundedCornerShape(28.dp)
 
@@ -190,7 +191,7 @@ fun CategoryDonutChartCard(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = Formatters.formatBytes(totalBytes),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.titleMedium.tabularBold(),
                                 color = onContainer,
                                 maxLines = 1,
                             )
@@ -231,7 +232,7 @@ fun CategoryDonutChartCard(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = Formatters.formatBytes(usage.totalBytes),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    style = MaterialTheme.typography.labelMedium.tabularBold(),
                                     color = if (usage.totalBytes > 0L) onContainer else onContainer.copy(alpha = 0.6f),
                                     maxLines = 1,
                                 )
@@ -312,9 +313,8 @@ fun WeeklyActivityChartCard(
                             Text(
                                 text = if (point.count > 0) point.count.toString() else "",
                                 style =
-                                    MaterialTheme.typography.titleMedium.copy(
+                                    MaterialTheme.typography.titleMedium.tabularBold().copy(
                                         fontSize = if (point.isToday) 16.sp else 13.sp,
-                                        fontWeight = FontWeight.Bold,
                                     ),
                                 color = if (point.isToday) activeColor else onContainer.copy(alpha = 0.8f),
                                 textAlign = TextAlign.Center,
@@ -475,7 +475,7 @@ fun LargestFilesChartCard(
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = Formatters.formatBytes(sizeBytes),
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    style = MaterialTheme.typography.titleMedium.tabularBold(),
                                     color = onContainer,
                                     maxLines = 1,
                                 )

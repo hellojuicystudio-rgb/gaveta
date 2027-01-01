@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hellojuicystudio.gaveta.ui.theme
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 // Fixed Material 3 Expressive high-chroma palette (no dynamic colors)
-// Primary: Blue (from Gaveta logo "G")
+// Primary: Blue (from Gaveta logo "G", hue ~222°)
 val GavetaBlueSeed = Color(0xFF2E6BFF)
 val GavetaBlueSolidFill = Color(0xFF2E6BFF)
 
@@ -18,27 +19,27 @@ val GavetaBlueOnPrimaryLight = Color(0xFFFFFFFF)
 val GavetaBluePrimaryContainerLight = Color(0xFFD8E4FF)
 val GavetaBlueOnPrimaryContainerLight = Color(0xFF001B52)
 
-// Secondary: Vibrant Teal (Verde-água) — charts ("Visão dos arquivos") & media categories
-val GavetaTealPrimaryDark = Color(0xFF3FE3CA)
-val GavetaTealOnPrimaryDark = Color(0xFF002B25)
-val GavetaTealContainerDark = Color(0xFF0D443E)
-val GavetaOnTealContainerDark = Color(0xFFC2FAF0)
+// Secondary: Vibrant Teal (Verde-água, hue ~180°) — charts & secondary roles
+val GavetaTealPrimaryDark = Color(0xFF36E2D0)
+val GavetaTealOnPrimaryDark = Color(0xFF003732)
+val GavetaTealContainerDark = Color(0xFF005049)
+val GavetaOnTealContainerDark = Color(0xFFAEFFF5)
 
-val GavetaTealPrimaryLight = Color(0xFF007F73)
+val GavetaTealPrimaryLight = Color(0xFF007C73)
 val GavetaTealOnPrimaryLight = Color(0xFFFFFFFF)
-val GavetaTealContainerLight = Color(0xFFBFF5EC)
-val GavetaOnTealContainerLight = Color(0xFF002B26)
+val GavetaTealContainerLight = Color(0xFFB7F7EE)
+val GavetaOnTealContainerLight = Color(0xFF00211D)
 
-// Tertiary: Vivid Violet / Lilac — cleanup suggestions & document/archive/apk categories
-val GavetaVioletPrimaryDark = Color(0xFFC9A0FF)
-val GavetaVioletOnPrimaryDark = Color(0xFF2D0A63)
-val GavetaVioletContainerDark = Color(0xFF3F236B)
-val GavetaOnVioletContainerDark = Color(0xFFF0E4FF)
+// Tertiary: Vivid Violet (hue ~290°) — cleanup suggestions & tertiary roles
+val GavetaVioletPrimaryDark = Color(0xFFC7A2FF)
+val GavetaVioletOnPrimaryDark = Color(0xFF34006E)
+val GavetaVioletContainerDark = Color(0xFF46227A)
+val GavetaOnVioletContainerDark = Color(0xFFEBDFFF)
 
-val GavetaVioletPrimaryLight = Color(0xFF733CD1)
+val GavetaVioletPrimaryLight = Color(0xFF7A3FE0)
 val GavetaVioletOnPrimaryLight = Color(0xFFFFFFFF)
-val GavetaVioletContainerLight = Color(0xFFECDCFF)
-val GavetaOnVioletContainerLight = Color(0xFF27005C)
+val GavetaVioletContainerLight = Color(0xFFEDE1FF)
+val GavetaOnVioletContainerLight = Color(0xFF240057)
 
 // Fixed pure-black dock
 val GavetaDockBlack = Color(0xFF000000)
@@ -81,32 +82,90 @@ val GavetaStatusInfoDot = Color(0xFF2563EB)
 val GavetaStatusInfoText = Color(0xFF1E3A8A)
 
 val GavetaErrorLight = Color(0xFFB42318)
+val GavetaOnErrorLight = Color(0xFFFFFFFF)
 val GavetaErrorContainerLight = Color(0xFFFEE4E2)
-val GavetaErrorDark = Color(0xFFE5E5EA)
-val GavetaErrorContainerDark = Color(0xFF323236)
+val GavetaOnErrorContainerLight = Color(0xFF410002)
+val GavetaErrorDark = Color(0xFFFFB4AB)
+val GavetaOnErrorDark = Color(0xFF690005)
+val GavetaErrorContainerDark = Color(0xFF93000A)
+val GavetaOnErrorContainerDark = Color(0xFFFFDAD6)
 
-// Expressive category & chart hues mapped to Primary (blue), Secondary (teal), Tertiary (violet)
-// Light mode
-val GavetaCategoryRec = Color(0xFF1B56DB)
-val GavetaCategoryImg = Color(0xFF00897B) // Media -> Teal family
-val GavetaCategoryVid = Color(0xFF028489) // Media -> Deep Aqua
-val GavetaCategoryAud = Color(0xFF0D9488) // Media -> Bright Teal
-val GavetaCategoryDoc = Color(0xFF733CD1) // Docs -> Violet family
-val GavetaCategoryZip = Color(0xFF8B47E6) // Archives -> Bright Violet
-val GavetaCategoryApk = Color(0xFF9F56F2) // APKs -> Lilac
+val GavetaOutlineVariantLight = Color(0xFFCFD6E2)
+val GavetaOutlineVariantDark = Color(0xFF3E434D)
 
-// Dark mode (high chroma, legible on charcoal & teal/violet containers)
-val GavetaCategoryRecDark = Color(0xFF75ADFF)
-val GavetaCategoryImgDark = Color(0xFF3FE3CA) // Media -> Teal
-val GavetaCategoryVidDark = Color(0xFF57D4F5) // Media -> Aqua-Cyan
-val GavetaCategoryAudDark = Color(0xFF6EF2BF) // Media -> Mint-Teal
-val GavetaCategoryDocDark = Color(0xFFC9A0FF) // Docs -> Violet
-val GavetaCategoryZipDark = Color(0xFFD99CFF) // Archives -> Bright Lilac
-val GavetaCategoryApkDark = Color(0xFFF09BFF) // APKs -> Orchid-Lilac
+/**
+ * Material 3 high-chroma tonal family (tones 10–90) for a single file category.
+ */
+@Immutable
+data class CategoryTonalFamily(
+    val primary: Color,
+    val onPrimary: Color,
+    val container: Color,
+    val onContainer: Color,
+)
+
+// 6 distinct hue-rotated families derived from logo blue (#2E6BFF):
+// Documentos (~290° violeta), Imagens (~180° teal), Vídeos (~250° azul-índigo mais claro que o primário),
+// Músicas (~340° rosa), Compactados (~45° âmbar), APKs (~140° verde).
+
+// Light mode (primary = tone ~40, onPrimary = tone 100, container = tone ~90, onContainer = tone ~10)
+val GavetaCategoryRec = GavetaBluePrimaryLight
+val GavetaCategoryDoc = Color(0xFF7A3FE0) // Violet ~290°
+val GavetaCategoryImg = Color(0xFF007C73) // Teal ~180°
+val GavetaCategoryVid = Color(0xFF4D66EE) // Lighter Indigo-Blue ~250°
+val GavetaCategoryAud = Color(0xFFC42466) // Pink/Rose ~340°
+val GavetaCategoryZip = Color(0xFF9E6300) // Amber ~45°
+val GavetaCategoryApk = Color(0xFF16803B) // Green ~140°
+
+val GavetaCategoryDocContainerLight = Color(0xFFEDE1FF)
+val GavetaCategoryOnDocContainerLight = Color(0xFF240057)
+val GavetaCategoryImgContainerLight = Color(0xFFB7F7EE)
+val GavetaCategoryOnImgContainerLight = Color(0xFF00211D)
+val GavetaCategoryVidContainerLight = Color(0xFFDFE5FF)
+val GavetaCategoryOnVidContainerLight = Color(0xFF06165A)
+val GavetaCategoryAudContainerLight = Color(0xFFFFD9E5)
+val GavetaCategoryOnAudContainerLight = Color(0xFF3E001B)
+val GavetaCategoryZipContainerLight = Color(0xFFFFE0B0)
+val GavetaCategoryOnZipContainerLight = Color(0xFF2E1A00)
+val GavetaCategoryApkContainerLight = Color(0xFFBFF5CA)
+val GavetaCategoryOnApkContainerLight = Color(0xFF00220D)
+
+// Dark mode (primary = tone ~80, onPrimary = tone ~20, container = tone ~30, onContainer = tone ~90)
+val GavetaCategoryRecDark = GavetaBluePrimaryDark
+val GavetaCategoryDocDark = Color(0xFFC7A2FF) // Violet ~290°
+val GavetaCategoryImgDark = Color(0xFF36E2D0) // Teal ~180°
+val GavetaCategoryVidDark = Color(0xFF9AB0FF) // Lighter Indigo-Blue ~250°
+val GavetaCategoryAudDark = Color(0xFFFF96BE) // Pink/Rose ~340°
+val GavetaCategoryZipDark = Color(0xFFFFB84D) // Amber ~45°
+val GavetaCategoryApkDark = Color(0xFF64E388) // Green ~140°
+
+val GavetaCategoryDocOnPrimaryDark = Color(0xFF34006E)
+val GavetaCategoryDocContainerDark = Color(0xFF46227A)
+val GavetaCategoryOnDocContainerDark = Color(0xFFEBDFFF)
+
+val GavetaCategoryImgOnPrimaryDark = Color(0xFF003732)
+val GavetaCategoryImgContainerDark = Color(0xFF005049)
+val GavetaCategoryOnImgContainerDark = Color(0xFFAEFFF5)
+
+val GavetaCategoryVidOnPrimaryDark = Color(0xFF0E2478)
+val GavetaCategoryVidContainerDark = Color(0xFF233B94)
+val GavetaCategoryOnVidContainerDark = Color(0xFFE0E7FF)
+
+val GavetaCategoryAudOnPrimaryDark = Color(0xFF5E002E)
+val GavetaCategoryAudContainerDark = Color(0xFF7A1946)
+val GavetaCategoryOnAudContainerDark = Color(0xFFFFD9E6)
+
+val GavetaCategoryZipOnPrimaryDark = Color(0xFF472A00)
+val GavetaCategoryZipContainerDark = Color(0xFF663E00)
+val GavetaCategoryOnZipContainerDark = Color(0xFFFFDFB3)
+
+val GavetaCategoryApkOnPrimaryDark = Color(0xFF003919)
+val GavetaCategoryApkContainerDark = Color(0xFF0B5228)
+val GavetaCategoryOnApkContainerDark = Color(0xFFC3FFD1)
 
 // Glow overlays
 val GavetaSuggestionGlowDark = Color(0xFFA870FF)
-val GavetaSuggestionGlowLight = Color(0xFF733CD1)
+val GavetaSuggestionGlowLight = Color(0xFF7A3FE0)
 
 // Legacy aliases retained for source compatibility
 val GavetaNavy = Color(0xFF152437)

@@ -4,7 +4,7 @@
     <string name="nav_home">Início</string>
     <string name="nav_files">Arquivos</string>
     <string name="nav_add">Novo</string>
-    <string name="nav_storage">Espaço</string>
+    <string name="nav_charts">Gráficos</string>
     <string name="nav_settings">Ajustes</string>
 
     <string name="home_greeting">Olá,</string>
@@ -12,6 +12,15 @@
     <string name="home_default_user">Seu espaço</string>
     <string name="home_notifications">Notificações</string>
     <string name="home_notifications_empty">Nenhum aviso importante no momento. Tudo pronto com suas origens.</string>
+    <string name="notifications_mark_all_read">Marcar todas como lidas</string>
+    <string name="notifications_empty_title">Tudo em dia</string>
+    <string name="notifications_empty_subtitle">Nenhum aviso no momento. Seus arquivos estão organizados.</string>
+    <string name="notifications_dismiss">Dispensar aviso</string>
+    <string name="notifications_group_storage">Armazenamento</string>
+    <string name="notifications_group_cleanup">Limpeza</string>
+    <string name="notifications_group_import">Importação</string>
+    <string name="notifications_group_origins">Origens</string>
+    <string name="notifications_group_update">Atualização</string>
     <string name="home_categories">Categorias</string>
     <string name="home_continue">Continuar de onde parou</string>
     <string name="home_continue_empty_title">Conecte uma pasta para começar</string>
@@ -64,8 +73,9 @@
     <string name="action_import_files">Importar arquivos</string>
     <string name="action_connect_saf">Conectar pasta do aparelho</string>
     <string name="action_rename">Renomear</string>
+    <string name="action_share">Compartilhar</string>
     <string name="action_copy">Copiar</string>
-    <string name="action_move">Mover (verificar SHA-256)</string>
+    <string name="action_move">Mover</string>
     <string name="action_delete">Excluir</string>
     <string name="action_confirm">Confirmar</string>
     <string name="action_cancel">Cancelar</string>
@@ -75,6 +85,10 @@
     <string name="action_check_updates">Verificar atualizações</string>
     <string name="action_select_all">Selecionar tudo</string>
     <string name="action_clear_selection">Limpar seleção</string>
+    <string name="selection_count_single">1 item selecionado</string>
+    <string name="selection_count_plural">%1$d itens selecionados</string>
+    <string name="selection_no_shareable_files">Selecione arquivos para compartilhar.</string>
+    <string name="selection_share_error">Não foi possível compartilhar os arquivos selecionados.</string>
 
     <string name="delete_confirm_title">Confirmar exclusão</string>
     <string name="delete_confirm_message">Esta ação exclui permanentemente os itens selecionados. Não há lixeira própria no Gaveta.</string>
@@ -93,6 +107,14 @@
     <string name="files_sort_name_desc">Nome (Z–A)</string>
     <string name="files_sort_recent">Mais recentes</string>
     <string name="files_sort_size">Maior tamanho</string>
+    <string name="files_view_list">Lista</string>
+    <string name="files_view_grid">Grade</string>
+    <string name="files_origin_options">Opções da origem</string>
+    <string name="files_origin_select">Usar esta origem</string>
+    <string name="files_origin_active">Origem ativa</string>
+    <string name="files_origin_reconnect">Reconectar pasta</string>
+    <string name="files_folder_options">Opções da pasta</string>
+    <string name="files_item_options">Opções do item</string>
     <string name="files_origins_section">Origens</string>
     <string name="files_sd_or_saf_title">Cartão SD ou pasta SAF</string>
     <string name="files_sd_or_saf_subtitle">Conecte uma pasta do aparelho ou cartão SD</string>
@@ -112,17 +134,33 @@
     <string name="storage_sampled_at">Coletado em</string>
     <string name="storage_coverage_complete">Cobertura completa</string>
     <string name="storage_coverage_partial">Cobertura parcial</string>
+    <string name="charts_title">Gráficos</string>
+    <string name="charts_subtitle_default">Visão dos seus arquivos por tipo e atividade</string>
+    <string name="origin_about_numbers">Sobre estes números</string>
+    <string name="origin_empty_enumerated">Nenhum arquivo enumerado ainda</string>
+    <string name="origin_statfs_reported">Capacidade reportada pelo sistema (StatFs)</string>
+    <string name="origin_enumerated_sum">Soma dos arquivos enumerados</string>
+    <string name="origin_details_action">Ver detalhes</string>
+    <string name="refresh_error_message">Não foi possível atualizar agora</string>
+    <string name="refresh_retry_action">Tentar de novo</string>
 
     <string name="settings_title">Ajustes</string>
+    <string name="settings_subtitle">Tema, atualizações e licença</string>
     <string name="settings_theme">Aparência</string>
     <string name="settings_theme_system">Seguir sistema</string>
     <string name="settings_theme_light">Claro</string>
     <string name="settings_theme_dark">Escuro</string>
-    <string name="settings_updates">Atualizações (GitHub Releases)</string>
+    <string name="settings_updates">Atualizações</string>
     <string name="settings_include_prerelease">Incluir versões pré-lançamento</string>
-    <string name="settings_updates_hint">A verificação é manual e consulta hellojuicystudio-rgb/gaveta. Notas são exibidas apenas como texto puro.</string>
+    <string name="settings_updates_hint">A verificação é manual e consulta o repositório oficial do Gaveta. Notas são exibidas apenas como texto puro.</string>
     <string name="settings_about">Sobre o Gaveta</string>
+    <string name="settings_license_label">Licença</string>
+    <string name="settings_license_value">GPL-3.0-only</string>
+    <string name="settings_font_label">Fonte</string>
+    <string name="settings_font_value">Roboto Flex (SIL OFL 1.1)</string>
+    <string name="settings_icons_label">Ícones</string>
+    <string name="settings_icons_value">Solar Icons por 480 Design (CC BY 4.0)</string>
     <string name="settings_license">Licença: GPL-3.0-only</string>
-    <string name="settings_credits">Fonte tipográfica: Inter (SIL OFL 1.1). Ícones: Solar Icons por 480 Design (CC BY 4.0).</string>
+    <string name="settings_credits">Fonte tipográfica: Roboto Flex (SIL OFL 1.1). Ícones: Solar Icons por 480 Design (CC BY 4.0).</string>
     <string name="settings_scope_note">Sem permissões amplas de armazenamento, sem IA e sem scanner antimalware.</string>
 </resources>

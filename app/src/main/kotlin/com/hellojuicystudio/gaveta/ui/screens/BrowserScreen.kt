@@ -2,8 +2,11 @@
 package com.hellojuicystudio.gaveta.ui.screens
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -13,12 +16,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,21 +31,27 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,11 +59,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.lerp as lerpTextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,6 +78,7 @@ import com.hellojuicystudio.gaveta.core.model.FileItemType
 import com.hellojuicystudio.gaveta.data.BreadcrumbEntry
 import com.hellojuicystudio.gaveta.data.CategoryCount
 import com.hellojuicystudio.gaveta.data.FileCategory
+import com.hellojuicystudio.gaveta.data.FilePreviewLoader
 import com.hellojuicystudio.gaveta.data.Formatters
 import com.hellojuicystudio.gaveta.data.HomeSuggestion
 import com.hellojuicystudio.gaveta.data.IndexedFileItem
@@ -70,21 +86,52 @@ import com.hellojuicystudio.gaveta.data.SourceKind
 import com.hellojuicystudio.gaveta.data.StorageOverview
 import com.hellojuicystudio.gaveta.data.StorageSource
 import com.hellojuicystudio.gaveta.ui.components.Cookie12Shape
+import com.hellojuicystudio.gaveta.ui.components.ExpressiveDropdownDivider
+import com.hellojuicystudio.gaveta.ui.components.ExpressiveDropdownMenu
+import com.hellojuicystudio.gaveta.ui.components.ExpressiveDropdownMenuItem
+import com.hellojuicystudio.gaveta.ui.components.ExpressivePullToRefreshBox
+import com.hellojuicystudio.gaveta.ui.components.ExpressiveScanLoadingOverlay
+import com.hellojuicystudio.gaveta.ui.components.FilePreviewThumbnail
 import com.hellojuicystudio.gaveta.ui.components.Flower6Shape
+import com.hellojuicystudio.gaveta.ui.components.FolderReferenceCard
 import com.hellojuicystudio.gaveta.ui.components.ObserveScrollDirection
 import com.hellojuicystudio.gaveta.ui.components.OrganicIconBadge
+import com.hellojuicystudio.gaveta.ui.components.PillToCookieChipShape
 import com.hellojuicystudio.gaveta.ui.components.expressivePressScale
+import com.hellojuicystudio.gaveta.ui.components.expressiveSpring
+import com.hellojuicystudio.gaveta.ui.components.folderTabShape
+import com.hellojuicystudio.gaveta.ui.components.rememberAnimationsEnabled
 import com.hellojuicystudio.gaveta.ui.theme.LocalGavetaColors
+import com.hellojuicystudio.gaveta.ui.theme.rememberAnimatedCardTitleStyle
+import com.hellojuicystudio.gaveta.ui.theme.tabularBold
+
+private val MiniFolderTabShape =
+    folderTabShape(
+        tabWidthFraction = 0.44f,
+        tabHeightDp = 7f,
+        cornerRadiusDp = 10f,
+        shoulderWidthDp = 10f,
+    )
 
 private enum class BrowserSortOption(
     val labelRes: Int,
+    @DrawableRes val iconRes: Int,
 ) {
-    NAME_ASC(R.string.files_sort_name_asc),
-    NAME_DESC(R.string.files_sort_name_desc),
-    RECENT(R.string.files_sort_recent),
-    SIZE_DESC(R.string.files_sort_size),
+    NAME_ASC(R.string.files_sort_name_asc, R.drawable.ic_sort_alpha_asc_outline),
+    NAME_DESC(R.string.files_sort_name_desc, R.drawable.ic_sort_alpha_desc_outline),
+    RECENT(R.string.files_sort_recent, R.drawable.solar_history_outline),
+    SIZE_DESC(R.string.files_sort_size, R.drawable.solar_storage_outline),
 }
 
+private enum class BrowserViewMode(
+    val labelRes: Int,
+    @DrawableRes val iconRes: Int,
+) {
+    LIST(R.string.files_view_list, R.drawable.ic_view_list_outline),
+    GRID(R.string.files_view_grid, R.drawable.ic_view_grid_outline),
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BrowserScreen(
     sources: List<StorageSource>,
@@ -101,30 +148,36 @@ fun BrowserScreen(
     isLoading: Boolean,
     errorMessage: String?,
     onSelectSource: (StorageSource) -> Unit,
+    onOpenOriginDetails: (StorageSource) -> Unit,
     onOpenCategory: (FileCategory) -> Unit,
     onBackToFilesRoot: () -> Unit,
     onConnectSafFolder: () -> Unit,
     onNewFolder: () -> Unit,
-    onOpenSearch: () -> Unit,
     onItemClick: (FileItem) -> Unit,
     onToggleSelect: (FileItem) -> Unit,
     onSelectAll: () -> Unit,
     onClearSelection: () -> Unit,
     onBreadcrumbClick: (Int) -> Unit,
+    isRefreshing: Boolean,
+    refreshSucceededEvent: Int,
     onRefresh: () -> Unit,
     onRename: (FileItem) -> Unit,
     onCopy: (List<FileItem>) -> Unit,
     onMove: (List<FileItem>) -> Unit,
     onDelete: (List<FileItem>) -> Unit,
     selectedItemsProvider: () -> List<FileItem>,
+    previewLoader: FilePreviewLoader,
     onSearchShrinkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val extended = LocalGavetaColors.current
+    val animationsEnabled = rememberAnimationsEnabled()
     val listState = rememberLazyListState()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     ObserveScrollDirection(listState = listState, onShrinkChange = onSearchShrinkChange)
 
     var sortOption by remember { mutableStateOf(BrowserSortOption.NAME_ASC) }
+    var viewMode by remember { mutableStateOf(BrowserViewMode.LIST) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
 
     val isSelectionMode = selectedFileIds.isNotEmpty()
@@ -197,170 +250,204 @@ fun BrowserScreen(
                         Modifier
                             .fillMaxSize()
                             .widthIn(max = 640.dp)
-                            .statusBarsPadding(),
+                            .nestedScroll(scrollBehavior.nestedScrollConnection),
                 ) {
-                    // Header
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(start = if (isSelectionMode || isIndexedListMode) 8.dp else 20.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (isSelectionMode) {
-                            IconButton(
-                                onClick = onClearSelection,
-                                modifier = Modifier.testTag("browser_clear_selection"),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.solar_close_outline),
-                                    contentDescription = stringResource(R.string.action_clear_selection),
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        } else if (isIndexedListMode) {
-                            IconButton(
-                                onClick = onBackToFilesRoot,
-                                modifier = Modifier.testTag("browser_back_to_root"),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.solar_chevron_right_outline),
-                                    contentDescription = stringResource(R.string.files_back),
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.graphicsLayer { rotationZ = 180f },
-                                )
-                            }
-                        }
-
-                        Column(modifier = Modifier.weight(1f)) {
+                    val collapseFraction = scrollBehavior.state.collapsedFraction.coerceIn(0f, 1f)
+                    val animatedTitleStyle =
+                        lerpTextStyle(
+                            start = MaterialTheme.typography.headlineLarge,
+                            stop = MaterialTheme.typography.titleLarge,
+                            fraction = collapseFraction,
+                        )
+                    // Collapsing Material 3 TopAppBar (no blur/glass, solid charcoal canvas)
+                    LargeFlexibleTopAppBar(
+                        title = {
                             Text(
                                 text = headerTitle,
-                                style = MaterialTheme.typography.headlineMedium,
+                                style = animatedTitleStyle,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            if (headerSubtitle != null) {
-                                Text(
-                                    text = headerSubtitle,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        if (isSelectionMode) {
-                            SelectionHeaderActions(
-                                selectedItemsProvider = selectedItemsProvider,
-                                onSelectAll = onSelectAll,
-                                onCopy = onCopy,
-                                onMove = onMove,
-                                onDelete = onDelete,
-                            )
-                        } else {
-                            FilledTonalIconButton(
-                                onClick = onOpenSearch,
-                                colors =
-                                    IconButtonDefaults.filledTonalIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        contentColor = MaterialTheme.colorScheme.onSurface,
-                                    ),
-                                modifier =
-                                    Modifier
-                                        .size(48.dp)
-                                        .testTag("files_header_search_button"),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.solar_search_outline),
-                                    contentDescription = stringResource(R.string.dock_search_placeholder),
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box {
-                                FilledTonalIconButton(
-                                    onClick = { sortMenuExpanded = true },
-                                    colors =
-                                        IconButtonDefaults.filledTonalIconButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                            contentColor = MaterialTheme.colorScheme.onSurface,
-                                        ),
-                                    modifier =
-                                        Modifier
-                                            .size(48.dp)
-                                            .testTag("files_header_sort_button"),
+                        },
+                        subtitle =
+                            headerSubtitle?.let { subtitleText ->
+                                {
+                                    Text(
+                                        text = subtitleText,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            },
+                        navigationIcon = {
+                            if (isIndexedListMode && !isSelectionMode) {
+                                IconButton(
+                                    onClick = onBackToFilesRoot,
+                                    modifier = Modifier.testTag("browser_back_to_root"),
                                 ) {
                                     Icon(
-                                        painter = painterResource(R.drawable.solar_more_vertical_outline),
-                                        contentDescription = stringResource(R.string.files_sort),
-                                        modifier = Modifier.size(22.dp),
+                                        painter = painterResource(R.drawable.solar_chevron_right_outline),
+                                        contentDescription = stringResource(R.string.files_back),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.graphicsLayer { rotationZ = 180f },
                                     )
                                 }
-                                DropdownMenu(
-                                    expanded = sortMenuExpanded,
-                                    onDismissRequest = { sortMenuExpanded = false },
-                                ) {
-                                    BrowserSortOption.entries.forEach { option ->
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(option.labelRes)) },
-                                            trailingIcon =
-                                                if (option == sortOption) {
-                                                    {
-                                                        Icon(
-                                                            painter = painterResource(R.drawable.solar_check_circle_outline),
-                                                            contentDescription = null,
-                                                            tint = MaterialTheme.colorScheme.primary,
-                                                            modifier = Modifier.size(20.dp),
-                                                        )
-                                                    }
-                                                } else {
-                                                    null
-                                                },
-                                            onClick = {
-                                                sortOption = option
-                                                sortMenuExpanded = false
-                                            },
+                            }
+                        },
+                        actions = {
+                            Row(
+                                modifier = Modifier.padding(end = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                if (isSelectionMode) {
+                                    FilledTonalIconButton(
+                                        onClick = onSelectAll,
+                                        colors =
+                                            IconButtonDefaults.filledTonalIconButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                            ),
+                                        modifier =
+                                            Modifier
+                                                .size(48.dp)
+                                                .testTag("browser_select_all"),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.solar_select_all_outline),
+                                            contentDescription = stringResource(R.string.action_select_all),
+                                            modifier = Modifier.size(22.dp),
                                         )
                                     }
-                                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.action_refresh)) },
-                                        leadingIcon = {
-                                            Icon(
-                                                painter = painterResource(R.drawable.solar_refresh_outline),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(20.dp),
+                                }
+                                Box {
+                                    FilledTonalIconButton(
+                                        onClick = { sortMenuExpanded = true },
+                                        colors =
+                                            IconButtonDefaults.filledTonalIconButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                            ),
+                                        modifier =
+                                            Modifier
+                                                .size(48.dp)
+                                                .testTag("files_header_sort_button"),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.solar_more_vertical_outline),
+                                            contentDescription = stringResource(R.string.files_sort),
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                    ExpressiveDropdownMenu(
+                                        expanded = sortMenuExpanded,
+                                        onDismissRequest = { sortMenuExpanded = false },
+                                    ) {
+                                        // Grupo de ordenação
+                                        BrowserSortOption.entries.forEach { option ->
+                                            ExpressiveDropdownMenuItem(
+                                                text = stringResource(option.labelRes),
+                                                iconRes = option.iconRes,
+                                                selected = option == sortOption,
+                                                onClick = {
+                                                    sortOption = option
+                                                    sortMenuExpanded = false
+                                                },
+                                                testTag = "files_sort_${option.name.lowercase()}",
                                             )
-                                        },
-                                        onClick = {
-                                            sortMenuExpanded = false
-                                            onRefresh()
-                                        },
-                                    )
+                                        }
+                                        ExpressiveDropdownDivider()
+                                        // Grupo de visualização (Lista ou Grade)
+                                        BrowserViewMode.entries.forEach { mode ->
+                                            ExpressiveDropdownMenuItem(
+                                                text = stringResource(mode.labelRes),
+                                                iconRes = mode.iconRes,
+                                                selected = mode == viewMode,
+                                                onClick = {
+                                                    viewMode = mode
+                                                    sortMenuExpanded = false
+                                                },
+                                                testTag = "files_view_${mode.name.lowercase()}",
+                                            )
+                                        }
+                                        ExpressiveDropdownDivider()
+                                        // Grupo de ações
+                                        ExpressiveDropdownMenuItem(
+                                            text = stringResource(R.string.action_select_all),
+                                            iconRes = R.drawable.solar_select_all_outline,
+                                            enabled =
+                                                if (isIndexedListMode) {
+                                                    sortedCategoryItems.isNotEmpty()
+                                                } else {
+                                                    sortedItems.isNotEmpty()
+                                                },
+                                            onClick = {
+                                                sortMenuExpanded = false
+                                                onSelectAll()
+                                            },
+                                            testTag = "files_menu_select_all",
+                                        )
+                                        if (isSelectionMode) {
+                                            ExpressiveDropdownMenuItem(
+                                                text = stringResource(R.string.action_delete),
+                                                iconRes = R.drawable.solar_trash_outline,
+                                                destructive = true,
+                                                onClick = {
+                                                    sortMenuExpanded = false
+                                                    val targets = selectedItemsProvider()
+                                                    if (targets.isNotEmpty()) {
+                                                        onDelete(targets)
+                                                    }
+                                                },
+                                                testTag = "files_menu_delete_selected",
+                                            )
+                                        }
+                                    }
                                 }
                             }
-                        }
-                    }
+                        },
+                        windowInsets = WindowInsets.statusBars,
+                        colors =
+                            TopAppBarDefaults.topAppBarColors(
+                                containerColor = extended.headerCanvas,
+                                scrolledContainerColor = extended.headerCanvas,
+                                navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                                titleContentColor = MaterialTheme.colorScheme.onSurface,
+                                subtitleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                actionIconContentColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                        scrollBehavior = scrollBehavior,
+                    )
 
-                    // Unified scrollable charcoal canvas
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+                    // Unified scrollable charcoal canvas with pull-to-refresh and centered LoadingIndicator-to-check overlay
+                    ExpressivePullToRefreshBox(
+                        isRefreshing = isRefreshing,
+                        refreshSucceededEvent = refreshSucceededEvent,
+                        onRefresh = onRefresh,
+                        animationsEnabled = animationsEnabled,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
                     ) {
-                        if (isRootOverview) {
-                            // 1. Atalhos por tipo — 2-column grid of 24dp category cards
-                            item(key = "category_grid") {
-                                FilesCategoryGrid(
-                                    countMap = countMap,
-                                    onOpenCategory = onOpenCategory,
-                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                                )
-                            }
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+                        ) {
+                            if (isRootOverview) {
+                                // 1. Atalhos por tipo — 2-column grid of 28dp category cards
+                                item(key = "category_grid") {
+                                    FilesCategoryGrid(
+                                        countMap = countMap,
+                                        activeCategory = activeCategory,
+                                        onOpenCategory = onOpenCategory,
+                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                                    )
+                                }
 
                             // 2. Origens de armazenamento
                             item(key = "origins_header") {
@@ -385,6 +472,7 @@ fun BrowserScreen(
                                     volume = volumeBySource[source.sourceId],
                                     summary = summaryBySource[source.sourceId],
                                     onSelect = { onSelectSource(source) },
+                                    onOpenDetails = { onOpenOriginDetails(source) },
                                     onConnectSafFolder = onConnectSafFolder,
                                     modifier =
                                         Modifier
@@ -468,16 +556,8 @@ fun BrowserScreen(
                         // List body
                         when {
                             isLoading -> {
-                                item(key = "loading") {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 48.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        CircularProgressIndicator()
-                                    }
+                                item(key = "loading_spacer") {
+                                    Spacer(modifier = Modifier.height(140.dp))
                                 }
                             }
                             errorMessage != null -> {
@@ -524,60 +604,188 @@ fun BrowserScreen(
                                 }
                             }
                             isIndexedListMode -> {
-                                itemsIndexed(
-                                    sortedCategoryItems,
-                                    key = { _, entry -> "${entry.item.sourceId.value}|${entry.item.fileId.value}" },
-                                ) { index, indexed ->
-                                    val key = "${indexed.item.sourceId.value}|${indexed.item.fileId.value}"
-                                    if (index > 0) {
-                                        HorizontalDivider(
-                                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f),
-                                            modifier = Modifier.padding(start = 76.dp, end = 20.dp),
+                                if (viewMode == BrowserViewMode.GRID) {
+                                    val gridRows = sortedCategoryItems.chunked(2)
+                                    itemsIndexed(
+                                        gridRows,
+                                        key = { rowIndex, row -> "cat_grid_${rowIndex}_${row.first().item.fileId.value}" },
+                                    ) { rowIndex, row ->
+                                        Row(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 20.dp)
+                                                    .padding(top = if (rowIndex == 0) 6.dp else 12.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            row.forEach { indexed ->
+                                                val key = "${indexed.item.sourceId.value}|${indexed.item.fileId.value}"
+                                                ExpressiveBrowserGridItem(
+                                                    item = indexed.item,
+                                                    previewLoader = previewLoader,
+                                                    sourceBadge = indexed.sourceLabel,
+                                                    selected = key in selectedFileIds,
+                                                    selectionMode = isSelectionMode,
+                                                    onClick = { onItemClick(indexed.item) },
+                                                    onLongClick = { onToggleSelect(indexed.item) },
+                                                    onRename = { onRename(indexed.item) },
+                                                    onCopy = { onCopy(listOf(indexed.item)) },
+                                                    onMove = { onMove(listOf(indexed.item)) },
+                                                    onDelete = { onDelete(listOf(indexed.item)) },
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
+                                            if (row.size == 1) {
+                                                Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    itemsIndexed(
+                                        sortedCategoryItems,
+                                        key = { _, entry -> "${entry.item.sourceId.value}|${entry.item.fileId.value}" },
+                                    ) { index, indexed ->
+                                        val key = "${indexed.item.sourceId.value}|${indexed.item.fileId.value}"
+                                        if (index > 0) {
+                                            HorizontalDivider(
+                                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f),
+                                                modifier = Modifier.padding(start = 76.dp, end = 20.dp),
+                                            )
+                                        }
+                                        ExpressiveBrowserListItem(
+                                            item = indexed.item,
+                                            previewLoader = previewLoader,
+                                            sourceBadge = indexed.sourceLabel,
+                                            childCount = null,
+                                            selected = key in selectedFileIds,
+                                            selectionMode = isSelectionMode,
+                                            onClick = { onItemClick(indexed.item) },
+                                            onLongClick = { onToggleSelect(indexed.item) },
+                                            onRename = { onRename(indexed.item) },
+                                            onCopy = { onCopy(listOf(indexed.item)) },
+                                            onMove = { onMove(listOf(indexed.item)) },
+                                            onDelete = { onDelete(listOf(indexed.item)) },
                                         )
                                     }
-                                    ExpressiveBrowserListItem(
-                                        item = indexed.item,
-                                        sourceBadge = indexed.sourceLabel,
-                                        childCount = null,
-                                        selected = key in selectedFileIds,
-                                        selectionMode = isSelectionMode,
-                                        onClick = { onItemClick(indexed.item) },
-                                        onLongClick = { onToggleSelect(indexed.item) },
-                                        onRename = { onRename(indexed.item) },
-                                        onCopy = { onCopy(listOf(indexed.item)) },
-                                        onMove = { onMove(listOf(indexed.item)) },
-                                        onDelete = { onDelete(listOf(indexed.item)) },
-                                    )
                                 }
                             }
                             else -> {
-                                itemsIndexed(
-                                    sortedItems,
-                                    key = { _, entry -> "${entry.sourceId.value}|${entry.fileId.value}" },
-                                ) { index, item ->
-                                    val key = "${item.sourceId.value}|${item.fileId.value}"
-                                    if (index > 0) {
-                                        HorizontalDivider(
-                                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f),
-                                            modifier = Modifier.padding(start = 76.dp, end = 20.dp),
+                                val folderItems = sortedItems.filter { it.type == FileItemType.DIRECTORY }
+                                val fileItems = sortedItems.filter { it.type != FileItemType.DIRECTORY }
+
+                                if (folderItems.isNotEmpty()) {
+                                    val folderRows = folderItems.chunked(2)
+                                    itemsIndexed(
+                                        folderRows,
+                                        key = { rowIndex, row -> "folder_row_${rowIndex}_${row.first().fileId.value}" },
+                                    ) { rowIndex, row ->
+                                        Row(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 20.dp)
+                                                    .padding(
+                                                        top = if (rowIndex == 0) 6.dp else 12.dp,
+                                                        bottom = if (rowIndex == folderRows.lastIndex && fileItems.isNotEmpty()) 12.dp else 0.dp,
+                                                    ),
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            row.forEachIndexed { colIndex, folder ->
+                                                val roleIndex = rowIndex * 2 + colIndex
+                                                val key = "${folder.sourceId.value}|${folder.fileId.value}"
+                                                FolderReferenceCard(
+                                                    item = folder,
+                                                    roleIndex = roleIndex,
+                                                    childCount = folderChildCounts[key],
+                                                    selected = key in selectedFileIds,
+                                                    selectionMode = isSelectionMode,
+                                                    onClick = { onItemClick(folder) },
+                                                    onLongClick = { onToggleSelect(folder) },
+                                                    onRename = { onRename(folder) },
+                                                    onDelete = { onDelete(listOf(folder)) },
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
+                                            if (row.size == 1) {
+                                                Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (viewMode == BrowserViewMode.GRID) {
+                                    val fileRows = fileItems.chunked(2)
+                                    itemsIndexed(
+                                        fileRows,
+                                        key = { rowIndex, row -> "file_grid_${rowIndex}_${row.first().fileId.value}" },
+                                    ) { rowIndex, row ->
+                                        Row(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 20.dp)
+                                                    .padding(top = if (rowIndex == 0) 4.dp else 12.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            row.forEach { item ->
+                                                val key = "${item.sourceId.value}|${item.fileId.value}"
+                                                ExpressiveBrowserGridItem(
+                                                    item = item,
+                                                    previewLoader = previewLoader,
+                                                    sourceBadge = null,
+                                                    selected = key in selectedFileIds,
+                                                    selectionMode = isSelectionMode,
+                                                    onClick = { onItemClick(item) },
+                                                    onLongClick = { onToggleSelect(item) },
+                                                    onRename = { onRename(item) },
+                                                    onCopy = { onCopy(listOf(item)) },
+                                                    onMove = { onMove(listOf(item)) },
+                                                    onDelete = { onDelete(listOf(item)) },
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
+                                            if (row.size == 1) {
+                                                Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    itemsIndexed(
+                                        fileItems,
+                                        key = { _, entry -> "${entry.sourceId.value}|${entry.fileId.value}" },
+                                    ) { index, item ->
+                                        val key = "${item.sourceId.value}|${item.fileId.value}"
+                                        if (index > 0) {
+                                            HorizontalDivider(
+                                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f),
+                                                modifier = Modifier.padding(start = 84.dp, end = 20.dp),
+                                            )
+                                        }
+                                        ExpressiveBrowserListItem(
+                                            item = item,
+                                            previewLoader = previewLoader,
+                                            sourceBadge = null,
+                                            childCount = folderChildCounts[key],
+                                            selected = key in selectedFileIds,
+                                            selectionMode = isSelectionMode,
+                                            onClick = { onItemClick(item) },
+                                            onLongClick = { onToggleSelect(item) },
+                                            onRename = { onRename(item) },
+                                            onCopy = { onCopy(listOf(item)) },
+                                            onMove = { onMove(listOf(item)) },
+                                            onDelete = { onDelete(listOf(item)) },
                                         )
                                     }
-                                    ExpressiveBrowserListItem(
-                                        item = item,
-                                        sourceBadge = null,
-                                        childCount = folderChildCounts[key],
-                                        selected = key in selectedFileIds,
-                                        selectionMode = isSelectionMode,
-                                        onClick = { onItemClick(item) },
-                                        onLongClick = { onToggleSelect(item) },
-                                        onRename = { onRename(item) },
-                                        onCopy = { onCopy(listOf(item)) },
-                                        onMove = { onMove(listOf(item)) },
-                                        onDelete = { onDelete(listOf(item)) },
-                                    )
                                 }
                             }
                         }
+                        }
+                        ExpressiveScanLoadingOverlay(
+                            isLoading = isLoading,
+                            label = "Lendo arquivos...",
+                            animationsEnabled = animationsEnabled,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
                     }
                 }
             }
@@ -586,63 +794,11 @@ fun BrowserScreen(
 }
 
 @Composable
-private fun SelectionHeaderActions(
-    selectedItemsProvider: () -> List<FileItem>,
-    onSelectAll: () -> Unit,
-    onCopy: (List<FileItem>) -> Unit,
-    onMove: (List<FileItem>) -> Unit,
-    onDelete: (List<FileItem>) -> Unit,
-) {
-    IconButton(
-        onClick = onSelectAll,
-        modifier = Modifier.testTag("browser_select_all"),
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.solar_select_all_outline),
-            contentDescription = stringResource(R.string.action_select_all),
-            tint = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-    val chosen = selectedItemsProvider()
-    if (chosen.all { it.type == FileItemType.FILE }) {
-        IconButton(
-            onClick = { onCopy(chosen) },
-            modifier = Modifier.testTag("browser_copy_selected"),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.solar_copy_outline),
-                contentDescription = stringResource(R.string.action_copy),
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        IconButton(
-            onClick = { onMove(chosen) },
-            modifier = Modifier.testTag("browser_move_selected"),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.solar_move_outline),
-                contentDescription = stringResource(R.string.action_move),
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-    }
-    IconButton(
-        onClick = { onDelete(chosen) },
-        modifier = Modifier.testTag("browser_delete_selected"),
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.solar_trash_outline),
-            contentDescription = stringResource(R.string.action_delete),
-            tint = MaterialTheme.colorScheme.error,
-        )
-    }
-}
-
-@Composable
 private fun BrowserBreadcrumbsRow(
     breadcrumbs: List<BreadcrumbEntry>,
     onBreadcrumbClick: (Int) -> Unit,
 ) {
+    val animationsEnabled = rememberAnimationsEnabled()
     Row(
         modifier =
             Modifier
@@ -660,11 +816,18 @@ private fun BrowserBreadcrumbsRow(
                     modifier = Modifier.size(16.dp),
                 )
             }
+            val isActive = idx == breadcrumbs.lastIndex
+            val chipMorph by animateFloatAsState(
+                targetValue = if (isActive) 1f else 0f,
+                animationSpec = if (animationsEnabled) expressiveSpring() else snap(),
+                label = "breadcrumb_chip_morph_$idx",
+            )
+            val chipShape = remember(chipMorph) { PillToCookieChipShape(chipMorph) }
             Surface(
                 onClick = { onBreadcrumbClick(idx) },
-                shape = CircleShape,
+                shape = chipShape,
                 color =
-                    if (idx == breadcrumbs.lastIndex) {
+                    if (isActive) {
                         MaterialTheme.colorScheme.secondaryContainer
                     } else {
                         Color.Transparent
@@ -674,12 +837,12 @@ private fun BrowserBreadcrumbsRow(
                     text = crumb.label,
                     style = MaterialTheme.typography.labelLarge,
                     color =
-                        if (idx == breadcrumbs.lastIndex) {
+                        if (isActive) {
                             MaterialTheme.colorScheme.onSecondaryContainer
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 )
             }
         }
@@ -690,6 +853,7 @@ private fun BrowserBreadcrumbsRow(
 @Composable
 private fun ExpressiveBrowserListItem(
     item: FileItem,
+    previewLoader: FilePreviewLoader,
     sourceBadge: String?,
     childCount: Int?,
     selected: Boolean,
@@ -702,11 +866,18 @@ private fun ExpressiveBrowserListItem(
     onDelete: () -> Unit,
 ) {
     val extended = LocalGavetaColors.current
+    val animationsEnabled = rememberAnimationsEnabled()
     var menuExpanded by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
     val isDirectory = item.type == FileItemType.DIRECTORY
     val category = Formatters.categoryFor(item) ?: FileCategory.MORE
     val catVisual = filesCategoryVisual(category, extended.isDark)
+    val titleStyle =
+        rememberAnimatedCardTitleStyle(
+            interactionSource = interactionSource,
+            animationsEnabled = animationsEnabled,
+            baseStyle = MaterialTheme.typography.titleMedium,
+        )
 
     val supportingText =
         buildString {
@@ -736,7 +907,7 @@ private fun ExpressiveBrowserListItem(
         headlineContent = {
             Text(
                 text = item.name,
-                style = MaterialTheme.typography.titleMedium,
+                style = titleStyle,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -745,43 +916,103 @@ private fun ExpressiveBrowserListItem(
         supportingContent = {
             Text(
                 text = supportingText,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         },
         leadingContent = {
-            if (selectionMode) {
-                Icon(
-                    painter =
-                        painterResource(
-                            if (selected) {
-                                R.drawable.solar_check_square_outline
-                            } else {
-                                R.drawable.solar_square_outline
-                            },
-                        ),
-                    contentDescription = if (selected) "Selecionado" else "Não selecionado",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp),
-                )
-            } else if (isDirectory) {
-                OrganicIconBadge(
-                    iconRes = R.drawable.solar_folder_outline,
-                    shape = Cookie12Shape,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    sizeDp = 44,
-                )
-            } else {
-                OrganicIconBadge(
-                    iconRes = catVisual.iconRes,
-                    shape = Flower6Shape,
-                    containerColor = catVisual.containerColor,
-                    iconTint = catVisual.onContainerColor,
-                    sizeDp = 44,
-                )
+            Box(modifier = Modifier.size(56.dp)) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(52.dp)
+                            .align(Alignment.Center),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isDirectory) {
+                        val folderStart = MaterialTheme.colorScheme.primaryContainer
+                        val folderEnd =
+                            lerp(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.primary,
+                                if (extended.isDark) 0.24f else 0.14f,
+                            )
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(52.dp)
+                                    .clip(MiniFolderTabShape)
+                                    .background(Brush.linearGradient(listOf(folderStart, folderEnd)), MiniFolderTabShape)
+                                    .padding(top = 7.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.solar_folder_outline),
+                                    contentDescription = null,
+                                    tint = if (extended.isDark) folderStart else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    } else {
+                        FilePreviewThumbnail(
+                            item = item,
+                            previewLoader = previewLoader,
+                            fallbackIconRes = catVisual.iconRes,
+                            fallbackShape = Flower6Shape,
+                            fallbackContainerColor = catVisual.containerColor,
+                            fallbackIconTint = catVisual.onContainerColor,
+                            size = 52.dp,
+                        )
+                    }
+                }
+
+                if (selectionMode) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHighest
+                                    },
+                                )
+                                .border(
+                                    width = 1.5.dp,
+                                    color =
+                                        if (selected) {
+                                            MaterialTheme.colorScheme.surface
+                                        } else {
+                                            MaterialTheme.colorScheme.outline
+                                        },
+                                    shape = CircleShape,
+                                ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (selected) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = "Selecionado",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+                }
             }
         },
         trailingContent = {
@@ -793,73 +1024,54 @@ private fun ExpressiveBrowserListItem(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.solar_more_vertical_outline),
-                            contentDescription = "Opções do item",
+                            contentDescription = stringResource(R.string.files_item_options),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )
                     }
-                    DropdownMenu(
+                    ExpressiveDropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false },
                     ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_rename)) },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.solar_rename_outline),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            },
+                        ExpressiveDropdownMenuItem(
+                            text = stringResource(R.string.action_rename),
+                            iconRes = R.drawable.solar_rename_outline,
                             onClick = {
                                 menuExpanded = false
                                 onRename()
                             },
+                            testTag = "file_menu_rename_${item.fileId.value}",
                         )
                         if (!isDirectory) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_copy)) },
-                                leadingIcon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.solar_copy_outline),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                },
+                            ExpressiveDropdownMenuItem(
+                                text = stringResource(R.string.action_copy),
+                                iconRes = R.drawable.solar_copy_outline,
                                 onClick = {
                                     menuExpanded = false
                                     onCopy()
                                 },
+                                testTag = "file_menu_copy_${item.fileId.value}",
                             )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_move)) },
-                                leadingIcon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.solar_move_outline),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                },
+                            ExpressiveDropdownMenuItem(
+                                text = stringResource(R.string.action_move),
+                                iconRes = R.drawable.solar_move_outline,
                                 onClick = {
                                     menuExpanded = false
                                     onMove()
                                 },
+                                testTag = "file_menu_move_${item.fileId.value}",
                             )
                         }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_delete)) },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.solar_trash_outline),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            },
+                        ExpressiveDropdownDivider()
+                        ExpressiveDropdownMenuItem(
+                            text = stringResource(R.string.action_delete),
+                            iconRes = R.drawable.solar_trash_outline,
+                            destructive = true,
                             onClick = {
                                 menuExpanded = false
                                 onDelete()
                             },
+                            testTag = "file_menu_delete_${item.fileId.value}",
                         )
                     }
                 }
@@ -885,7 +1097,7 @@ private fun ExpressiveBrowserListItem(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .expressivePressScale(interactionSource)
+                .expressivePressScale(interactionSource, animationsEnabled)
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -895,6 +1107,212 @@ private fun ExpressiveBrowserListItem(
                 .padding(horizontal = 4.dp)
                 .testTag("file_row_${item.fileId.value}"),
     )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ExpressiveBrowserGridItem(
+    item: FileItem,
+    previewLoader: FilePreviewLoader,
+    sourceBadge: String?,
+    selected: Boolean,
+    selectionMode: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onRename: () -> Unit,
+    onCopy: () -> Unit,
+    onMove: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val extended = LocalGavetaColors.current
+    val animationsEnabled = rememberAnimationsEnabled()
+    var menuExpanded by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isDirectory = item.type == FileItemType.DIRECTORY
+    val category = Formatters.categoryFor(item) ?: FileCategory.MORE
+    val catVisual = filesCategoryVisual(category, extended.isDark)
+    val subtitle =
+        if (isDirectory) {
+            "Pasta"
+        } else {
+            sourceBadge ?: Formatters.formatBytes(item.sizeBytes)
+        }
+
+    ElevatedCard(
+        shape = RoundedCornerShape(24.dp),
+        colors =
+            CardDefaults.elevatedCardColors(
+                containerColor =
+                    if (selected) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+            ),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
+        modifier =
+            modifier
+                .expressivePressScale(interactionSource, animationsEnabled)
+                .clip(RoundedCornerShape(24.dp))
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                )
+                .testTag("file_grid_${item.fileId.value}"),
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                FilePreviewThumbnail(
+                    item = item,
+                    previewLoader = previewLoader,
+                    fallbackIconRes = catVisual.iconRes,
+                    fallbackShape = Flower6Shape,
+                    fallbackContainerColor = catVisual.containerColor,
+                    fallbackIconTint = catVisual.onContainerColor,
+                    size = 76.dp,
+                )
+                if (selectionMode) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHighest
+                                    },
+                                )
+                                .border(
+                                    width = 1.5.dp,
+                                    color =
+                                        if (selected) {
+                                            MaterialTheme.colorScheme.surface
+                                        } else {
+                                            MaterialTheme.colorScheme.outline
+                                        },
+                                    shape = CircleShape,
+                                ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (selected) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = "Selecionado",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color =
+                            if (selected) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color =
+                            if (selected) {
+                                MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.80f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Box {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.solar_more_vertical_outline),
+                            contentDescription = stringResource(R.string.files_item_options),
+                            tint =
+                                if (selected) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    ExpressiveDropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        ExpressiveDropdownMenuItem(
+                            text = stringResource(R.string.action_rename),
+                            iconRes = R.drawable.solar_rename_outline,
+                            onClick = {
+                                menuExpanded = false
+                                onRename()
+                            },
+                        )
+                        if (!isDirectory) {
+                            ExpressiveDropdownMenuItem(
+                                text = stringResource(R.string.action_copy),
+                                iconRes = R.drawable.solar_copy_outline,
+                                onClick = {
+                                    menuExpanded = false
+                                    onCopy()
+                                },
+                            )
+                            ExpressiveDropdownMenuItem(
+                                text = stringResource(R.string.action_move),
+                                iconRes = R.drawable.solar_move_outline,
+                                onClick = {
+                                    menuExpanded = false
+                                    onMove()
+                                },
+                            )
+                        }
+                        ExpressiveDropdownDivider()
+                        ExpressiveDropdownMenuItem(
+                            text = stringResource(R.string.action_delete),
+                            iconRes = R.drawable.solar_trash_outline,
+                            destructive = true,
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

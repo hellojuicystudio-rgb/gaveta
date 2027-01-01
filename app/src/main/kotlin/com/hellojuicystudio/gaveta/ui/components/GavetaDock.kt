@@ -46,6 +46,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.CardDefaults
@@ -54,6 +56,7 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -136,6 +139,13 @@ fun GavetaDockContainer(
     onSelectRecentSearch: (String) -> Unit,
     onClearRecentSearches: () -> Unit,
     onSearchResultClick: (FileItem) -> Unit,
+    selectedCount: Int,
+    canShareSelected: Boolean,
+    canMoveSelected: Boolean,
+    onClearSelection: () -> Unit,
+    onShareSelected: () -> Unit,
+    onMoveSelected: () -> Unit,
+    onDeleteSelected: () -> Unit,
     onNewFolder: () -> Unit,
     onNewNote: () -> Unit,
     onImportFiles: () -> Unit,
@@ -212,27 +222,63 @@ fun GavetaDockContainer(
                 MorphingUpperSlot(
                     progress = p,
                     searchContent = {
-                        ExpandableDockSearchSlot(
-                            searchQuery = searchQuery,
-                            searchResults = searchResults,
-                            isSearching = isSearching,
-                            isExpanded = isSearchExpanded && isSearchInteractive,
-                            isShrunk = isSearchShrunk && !isSearchExpanded,
-                            recentSearches = recentSearches,
-                            searchError = searchError,
-                            enabled = isSearchInteractive,
-                            animationsEnabled = animationsEnabled,
-                            accentColor = extended.dockTileAccent,
-                            dockSurfaceColor = extended.dockSurface,
-                            dockBorderColor = extended.dockBorder,
-                            onOpenSearch = onOpenSearch,
-                            onCloseSearch = onCloseSearch,
-                            onSearchQueryChange = onSearchQueryChange,
-                            onSubmitSearch = onSubmitSearch,
-                            onSelectRecentSearch = onSelectRecentSearch,
-                            onClearRecentSearches = onClearRecentSearches,
-                            onResultClick = onSearchResultClick,
-                        )
+                        AnimatedContent(
+                            targetState = selectedCount > 0,
+                            transitionSpec = {
+                                if (animationsEnabled) {
+                                    (fadeIn(tween(SEARCH_EXPAND_DURATION_MS, easing = DockEaseOutEasing)) +
+                                        expandVertically(
+                                            animationSpec = tween(SEARCH_EXPAND_DURATION_MS, easing = DockEaseOutEasing),
+                                            expandFrom = Alignment.Bottom,
+                                        )) togetherWith
+                                        (fadeOut(tween(180, easing = DockEaseOutEasing)) +
+                                            shrinkVertically(
+                                                animationSpec = tween(180, easing = DockEaseOutEasing),
+                                                shrinkTowards = Alignment.Bottom,
+                                            ))
+                                } else {
+                                    fadeIn(snap()) togetherWith fadeOut(snap())
+                                }
+                            },
+                            label = "dock_upper_mode",
+                        ) { isSelecting ->
+                            if (isSelecting) {
+                                SelectionDockBar(
+                                    selectedCount = selectedCount,
+                                    canShare = canShareSelected,
+                                    canMove = canMoveSelected,
+                                    dockSurfaceColor = extended.dockSurface,
+                                    dockBorderColor = extended.dockBorder,
+                                    accentColor = extended.dockTileAccent,
+                                    onClearSelection = onClearSelection,
+                                    onShare = onShareSelected,
+                                    onMove = onMoveSelected,
+                                    onDelete = onDeleteSelected,
+                                )
+                            } else {
+                                ExpandableDockSearchSlot(
+                                    searchQuery = searchQuery,
+                                    searchResults = searchResults,
+                                    isSearching = isSearching,
+                                    isExpanded = isSearchExpanded && isSearchInteractive,
+                                    isShrunk = isSearchShrunk && !isSearchExpanded,
+                                    recentSearches = recentSearches,
+                                    searchError = searchError,
+                                    enabled = isSearchInteractive,
+                                    animationsEnabled = animationsEnabled,
+                                    accentColor = extended.dockTileAccent,
+                                    dockSurfaceColor = extended.dockSurface,
+                                    dockBorderColor = extended.dockBorder,
+                                    onOpenSearch = onOpenSearch,
+                                    onCloseSearch = onCloseSearch,
+                                    onSearchQueryChange = onSearchQueryChange,
+                                    onSubmitSearch = onSubmitSearch,
+                                    onSelectRecentSearch = onSelectRecentSearch,
+                                    onClearRecentSearches = onClearRecentSearches,
+                                    onResultClick = onSearchResultClick,
+                                )
+                            }
+                        }
                     },
                     sheetContent = {
                         CreateOrConnectSheetContent(
@@ -316,14 +362,14 @@ fun GavetaDockContainer(
                     }
 
                     DockNavBarItem(
-                        label = stringResource(R.string.nav_storage),
+                        label = stringResource(R.string.nav_charts),
                         outlineRes = R.drawable.solar_pie_chart_outline,
                         boldRes = R.drawable.solar_pie_chart_bold,
-                        selected = currentTab == GavetaTab.STORAGE && p < 0.5f,
+                        selected = currentTab == GavetaTab.CHARTS && p < 0.5f,
                         enabled = isNavInteractive,
                         animationsEnabled = animationsEnabled,
-                        tag = "nav_storage",
-                        onClick = { onSelectTab(GavetaTab.STORAGE) },
+                        tag = "nav_charts",
+                        onClick = { onSelectTab(GavetaTab.CHARTS) },
                     )
                     DockNavBarItem(
                         label = stringResource(R.string.nav_settings),
@@ -352,6 +398,11 @@ private fun RowScope.DockNavBarItem(
     tag: String,
     onClick: () -> Unit,
 ) {
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected && animationsEnabled) 1.08f else 1f,
+        animationSpec = if (animationsEnabled) expressiveSpring() else snap(),
+        label = "dock_nav_scale_$tag",
+    )
     NavigationBarItem(
         selected = selected,
         onClick = onClick,
@@ -365,17 +416,22 @@ private fun RowScope.DockNavBarItem(
                         (fadeIn(tween(DOCK_ICON_TRANSITION_MS, easing = DockEaseOutEasing)) +
                             scaleIn(
                                 animationSpec = tween(DOCK_ICON_TRANSITION_MS, easing = DockEaseOutEasing),
-                                initialScale = 0.85f,
+                                initialScale = 0.90f,
                             )) togetherWith
                             (fadeOut(tween(DOCK_ICON_TRANSITION_MS, easing = DockEaseOutEasing)) +
                                 scaleOut(
                                     animationSpec = tween(DOCK_ICON_TRANSITION_MS, easing = DockEaseOutEasing),
-                                    targetScale = 0.85f,
+                                    targetScale = 0.90f,
                                 ))
                     } else {
-                        fadeIn(snap()) togetherWith fadeOut(snap())
+                        fadeIn(tween(150)) togetherWith fadeOut(tween(150))
                     }
                 },
+                modifier =
+                    Modifier.graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    },
                 label = "dock_nav_icon_$tag",
             ) { isSelected ->
                 Icon(
@@ -569,6 +625,8 @@ private fun ExpandableDockSearchSlot(
                     modifier =
                         Modifier
                             .width(animatedWidth)
+                            .clip(CircleShape)
+                            .background(dockSurfaceColor)
                             .testTag("dock_search_bar"),
                     inputField = {
                         SearchBarDefaults.InputField(
@@ -628,6 +686,9 @@ private fun ExpandableDockSearchSlot(
                                     focusedTextColor = Color.White,
                                     unfocusedTextColor = Color.White,
                                     cursorColor = accentColor,
+                                    focusedContainerColor = dockSurfaceColor,
+                                    unfocusedContainerColor = dockSurfaceColor,
+                                    disabledContainerColor = dockSurfaceColor,
                                     focusedLeadingIconColor = Color.White,
                                     unfocusedLeadingIconColor = GavetaDockIconInactive,
                                     focusedTrailingIconColor = Color.White,
@@ -1058,6 +1119,127 @@ private fun DockActionTile(
                     color = onContainerColor.copy(alpha = 0.80f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectionDockBar(
+    selectedCount: Int,
+    canShare: Boolean,
+    canMove: Boolean,
+    dockSurfaceColor: Color,
+    dockBorderColor: Color,
+    accentColor: Color,
+    onClearSelection: () -> Unit,
+    onShare: () -> Unit,
+    onMove: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val countLabel =
+        if (selectedCount == 1) {
+            stringResource(R.string.selection_count_single)
+        } else {
+            stringResource(R.string.selection_count_plural, selectedCount)
+        }
+
+    Surface(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .testTag("dock_selection_bar"),
+        shape = CircleShape,
+        color = dockSurfaceColor,
+        border = BorderStroke(1.dp, dockBorderColor.ifUnspecifiedFallback()),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = onClearSelection,
+                colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White),
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .testTag("dock_selection_close"),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.solar_close_outline),
+                    contentDescription = stringResource(R.string.action_clear_selection),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            Text(
+                text = countLabel,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+
+            IconButton(
+                onClick = onShare,
+                enabled = canShare,
+                colors =
+                    IconButtonDefaults.iconButtonColors(
+                        contentColor = accentColor,
+                        disabledContentColor = GavetaDockIconInactive.copy(alpha = 0.45f),
+                    ),
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .testTag("dock_selection_share"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Share,
+                    contentDescription = stringResource(R.string.action_share),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            IconButton(
+                onClick = onMove,
+                enabled = canMove,
+                colors =
+                    IconButtonDefaults.iconButtonColors(
+                        contentColor = Color.White,
+                        disabledContentColor = GavetaDockIconInactive.copy(alpha = 0.45f),
+                    ),
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .testTag("dock_selection_move"),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.solar_move_outline),
+                    contentDescription = stringResource(R.string.action_move),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            IconButton(
+                onClick = onDelete,
+                colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White),
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .testTag("dock_selection_delete"),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.solar_trash_outline),
+                    contentDescription = stringResource(R.string.action_delete),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }

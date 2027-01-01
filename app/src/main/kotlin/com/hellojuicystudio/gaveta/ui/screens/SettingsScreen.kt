@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hellojuicystudio.gaveta.ui.screens
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -19,36 +21,64 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.annotation.DrawableRes
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hellojuicystudio.gaveta.BuildConfig
 import com.hellojuicystudio.gaveta.R
 import com.hellojuicystudio.gaveta.core.model.Release
 import com.hellojuicystudio.gaveta.data.Formatters
 import com.hellojuicystudio.gaveta.ui.ReleaseUiState
+import com.hellojuicystudio.gaveta.ui.components.Clover4Shape
+import com.hellojuicystudio.gaveta.ui.components.Cookie8Shape
+import com.hellojuicystudio.gaveta.ui.components.Flower6Shape
 import com.hellojuicystudio.gaveta.ui.components.ObserveScrollDirection
+import com.hellojuicystudio.gaveta.ui.components.OrganicIconBadge
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDoc
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDocContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDocContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDocDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDocOnPrimaryDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryImg
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryImgContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryImgContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryImgDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryImgOnPrimaryDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnDocContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnDocContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnImgContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnImgContainerLight
 import com.hellojuicystudio.gaveta.ui.theme.LocalGavetaColors
 import com.hellojuicystudio.gaveta.ui.theme.ThemeMode
 
+private val SettingsCardShape = RoundedCornerShape(28.dp)
+private val SettingsInnerCardShape = RoundedCornerShape(18.dp)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     themeMode: ThemeMode,
@@ -61,8 +91,23 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val extended = LocalGavetaColors.current
+    val isDark = extended.isDark
     val listState = rememberLazyListState()
     ObserveScrollDirection(listState = listState, onShrinkChange = onSearchShrinkChange)
+
+    // Distinct M3 tonal family per section (Blue primary, Teal, Violet)
+    val appearancePrimary = MaterialTheme.colorScheme.primary
+    val appearanceOnPrimary = MaterialTheme.colorScheme.onPrimary
+
+    val updatesPrimary = if (isDark) GavetaCategoryImgDark else GavetaCategoryImg
+    val updatesOnPrimary = if (isDark) GavetaCategoryImgOnPrimaryDark else MaterialTheme.colorScheme.onSecondary
+    val updatesContainer = if (isDark) GavetaCategoryImgContainerDark else GavetaCategoryImgContainerLight
+    val updatesOnContainer = if (isDark) GavetaCategoryOnImgContainerDark else GavetaCategoryOnImgContainerLight
+
+    val aboutPrimary = if (isDark) GavetaCategoryDocDark else GavetaCategoryDoc
+    val aboutOnPrimary = if (isDark) GavetaCategoryDocOnPrimaryDark else MaterialTheme.colorScheme.onTertiary
+    val aboutContainer = if (isDark) GavetaCategoryDocContainerDark else GavetaCategoryDocContainerLight
+    val aboutOnContainer = if (isDark) GavetaCategoryOnDocContainerDark else GavetaCategoryOnDocContainerLight
 
     Column(
         modifier =
@@ -77,6 +122,8 @@ fun SettingsScreen(
                     .weight(1f),
             shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp),
             color = extended.headerCanvas,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
         ) {
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -89,19 +136,21 @@ fun SettingsScreen(
                             .widthIn(max = 640.dp)
                             .statusBarsPadding(),
                 ) {
+                    // Header: headlineMedium title + bodyMedium subtitle in onSurfaceVariant
                     Column(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 16.dp),
+                                .padding(horizontal = 20.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.settings_title),
-                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Tema, atualizações e licença do Gaveta",
+                            text = stringResource(R.string.settings_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -110,149 +159,195 @@ fun SettingsScreen(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        item {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(22.dp),
-                                colors = CardDefaults.cardColors(containerColor = extended.contentSheet),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                        // 1. Aparência — Primary Blue tonal family
+                        item(key = "settings_appearance") {
+                            SettingsSectionCard(
+                                title = stringResource(R.string.settings_theme),
+                                iconRes = R.drawable.solar_palette_outline,
+                                badgeShape = Cookie8Shape,
+                                badgeContainer = appearancePrimary,
+                                badgeContent = appearanceOnPrimary,
                             ) {
-                                Column(modifier = Modifier.padding(18.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.solar_palette_outline),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(22.dp),
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        Text(
-                                            text = stringResource(R.string.settings_theme),
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        FilterChip(
-                                            selected = themeMode == ThemeMode.SYSTEM,
-                                            onClick = { onSelectTheme(ThemeMode.SYSTEM) },
-                                            label = { Text(stringResource(R.string.settings_theme_system)) },
-                                            modifier = Modifier.testTag("theme_system"),
-                                        )
-                                        FilterChip(
-                                            selected = themeMode == ThemeMode.LIGHT,
-                                            onClick = { onSelectTheme(ThemeMode.LIGHT) },
-                                            label = { Text(stringResource(R.string.settings_theme_light)) },
-                                            modifier = Modifier.testTag("theme_light"),
-                                        )
-                                        FilterChip(
-                                            selected = themeMode == ThemeMode.DARK,
-                                            onClick = { onSelectTheme(ThemeMode.DARK) },
-                                            label = { Text(stringResource(R.string.settings_theme_dark)) },
-                                            modifier = Modifier.testTag("theme_dark"),
+                                val options =
+                                    listOf(
+                                        Triple(ThemeMode.SYSTEM, R.string.settings_theme_system, "theme_system"),
+                                        Triple(ThemeMode.LIGHT, R.string.settings_theme_light, "theme_light"),
+                                        Triple(ThemeMode.DARK, R.string.settings_theme_dark, "theme_dark"),
+                                    )
+                                SingleChoiceSegmentedButtonRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    options.forEachIndexed { index, (mode, labelRes, tag) ->
+                                        val isSelected = themeMode == mode
+                                        val shape =
+                                            when (index) {
+                                                0 ->
+                                                    RoundedCornerShape(
+                                                        topStart = 50.dp,
+                                                        bottomStart = 50.dp,
+                                                        topEnd = 6.dp,
+                                                        bottomEnd = 6.dp,
+                                                    )
+                                                options.lastIndex ->
+                                                    RoundedCornerShape(
+                                                        topStart = 6.dp,
+                                                        bottomStart = 6.dp,
+                                                        topEnd = 50.dp,
+                                                        bottomEnd = 50.dp,
+                                                    )
+                                                else -> RoundedCornerShape(6.dp)
+                                            }
+                                        SegmentedButton(
+                                            selected = isSelected,
+                                            onClick = { onSelectTheme(mode) },
+                                            shape = shape,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                            colors =
+                                                SegmentedButtonDefaults.colors(
+                                                    activeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                                    activeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                    activeBorderColor = MaterialTheme.colorScheme.secondaryContainer,
+                                                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                    inactiveContentColor = MaterialTheme.colorScheme.onSurface,
+                                                    inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                                                ),
+                                            icon = {},
+                                            modifier =
+                                                Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag(tag),
+                                            label = {
+                                                Text(
+                                                    text = stringResource(labelRes),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            },
                                         )
                                     }
                                 }
                             }
                         }
 
-                        item {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(22.dp),
-                                colors = CardDefaults.cardColors(containerColor = extended.contentSheet),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                        // 2. Atualizações — Teal tonal family
+                        item(key = "settings_updates") {
+                            SettingsSectionCard(
+                                title = stringResource(R.string.settings_updates),
+                                iconRes = R.drawable.solar_update_outline,
+                                badgeShape = Flower6Shape,
+                                badgeContainer = updatesPrimary,
+                                badgeContent = updatesOnPrimary,
                             ) {
-                                Column(modifier = Modifier.padding(18.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = stringResource(R.string.settings_updates_hint),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.settings_include_prerelease),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Switch(
+                                        checked = includePrereleases,
+                                        onCheckedChange = onTogglePrereleases,
+                                        colors =
+                                            SwitchDefaults.colors(
+                                                checkedThumbColor = updatesOnPrimary,
+                                                checkedTrackColor = updatesPrimary,
+                                                checkedBorderColor = updatesPrimary,
+                                                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                                uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            ),
+                                        modifier = Modifier.testTag("toggle_prerelease"),
+                                    )
+                                }
+
+                                FilledTonalButton(
+                                    onClick = onCheckUpdates,
+                                    enabled = releaseState !is ReleaseUiState.Loading,
+                                    shape = CircleShape,
+                                    colors =
+                                        ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = updatesContainer,
+                                            contentColor = updatesOnContainer,
+                                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        ),
+                                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("check_updates_button"),
+                                ) {
+                                    if (releaseState is ReleaseUiState.Loading) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp,
+                                            color = updatesOnContainer,
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                    } else {
                                         Icon(
                                             painter = painterResource(R.drawable.solar_update_outline),
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(22.dp),
+                                            modifier = Modifier.size(18.dp),
                                         )
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        Text(
-                                            text = stringResource(R.string.settings_updates),
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
                                     }
-                                    Spacer(modifier = Modifier.height(8.dp))
                                     Text(
-                                        text = stringResource(R.string.settings_updates_hint),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        text = stringResource(R.string.action_check_updates),
+                                        style = MaterialTheme.typography.labelLarge,
                                     )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.settings_include_prerelease),
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        Switch(
-                                            checked = includePrereleases,
-                                            onCheckedChange = onTogglePrereleases,
-                                            modifier = Modifier.testTag("toggle_prerelease"),
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Button(
-                                        onClick = onCheckUpdates,
-                                        enabled = releaseState !is ReleaseUiState.Loading,
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .height(48.dp)
-                                                .testTag("check_updates_button"),
-                                        shape = RoundedCornerShape(14.dp),
-                                    ) {
-                                        Text(stringResource(R.string.action_check_updates))
-                                    }
+                                }
 
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    when (releaseState) {
-                                        ReleaseUiState.Idle -> Unit
-                                        ReleaseUiState.Loading -> {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                            ) {
-                                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                                Text(
-                                                    text = "Consultando GitHub Releases…",
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                )
-                                            }
-                                        }
-                                        is ReleaseUiState.Info -> {
-                                            StatusBanner(
-                                                iconRes = R.drawable.solar_check_circle_outline,
-                                                text = releaseState.message,
-                                                tint = MaterialTheme.colorScheme.secondary,
-                                            )
-                                        }
-                                        is ReleaseUiState.Error -> {
-                                            StatusBanner(
-                                                iconRes = R.drawable.solar_error_outline,
-                                                text = releaseState.message,
-                                                tint = MaterialTheme.colorScheme.error,
-                                            )
-                                        }
-                                        is ReleaseUiState.Loaded -> {
-                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                releaseState.releases.forEach { release ->
-                                                    ReleaseItemCard(release)
-                                                }
+                                when (releaseState) {
+                                    ReleaseUiState.Idle -> Unit
+                                    ReleaseUiState.Loading -> {
+                                        Text(
+                                            text = "Consultando GitHub Releases…",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    is ReleaseUiState.Info -> {
+                                        StatusBanner(
+                                            iconRes = R.drawable.solar_check_circle_outline,
+                                            text = releaseState.message,
+                                            containerColor = updatesContainer,
+                                            contentColor = updatesOnContainer,
+                                        )
+                                    }
+                                    is ReleaseUiState.Error -> {
+                                        StatusBanner(
+                                            iconRes = R.drawable.solar_error_outline,
+                                            text = releaseState.message,
+                                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                        )
+                                    }
+                                    is ReleaseUiState.Loaded -> {
+                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            releaseState.releases.forEach { release ->
+                                                ReleaseItemCard(release)
                                             }
                                         }
                                     }
@@ -260,51 +355,57 @@ fun SettingsScreen(
                             }
                         }
 
-                        item {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(22.dp),
-                                colors = CardDefaults.cardColors(containerColor = extended.contentSheet),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                        // 3. Sobre o Gaveta — Violet tonal family
+                        item(key = "settings_about") {
+                            SettingsSectionCard(
+                                title = stringResource(R.string.settings_about),
+                                iconRes = R.drawable.solar_info_outline,
+                                badgeShape = Clover4Shape,
+                                badgeContainer = aboutPrimary,
+                                badgeContent = aboutOnPrimary,
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(18.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                Surface(
+                                    shape = SettingsInnerCardShape,
+                                    color = aboutContainer,
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = 0.dp,
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.solar_info_outline),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(22.dp),
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
                                         Text(
-                                            text = stringResource(R.string.settings_about),
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            text = "Gaveta ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                                            color = aboutOnContainer,
                                         )
                                     }
-                                    Text(
-                                        text = "Gaveta ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.settings_license),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.settings_credits),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.settings_scope_note),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
                                 }
+
+                                AboutInfoRow(
+                                    label = stringResource(R.string.settings_license_label),
+                                    value = stringResource(R.string.settings_license_value),
+                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                AboutInfoRow(
+                                    label = stringResource(R.string.settings_font_label),
+                                    value = stringResource(R.string.settings_font_value),
+                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                AboutInfoRow(
+                                    label = stringResource(R.string.settings_icons_label),
+                                    value = stringResource(R.string.settings_icons_value),
+                                )
+
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_scope_note),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                     }
@@ -315,24 +416,103 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun SettingsSectionCard(
+    title: String,
+    @DrawableRes iconRes: Int,
+    badgeShape: Shape,
+    badgeContainer: Color,
+    badgeContent: Color,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = SettingsCardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                OrganicIconBadge(
+                    iconRes = iconRes,
+                    shape = badgeShape,
+                    containerColor = badgeContainer,
+                    iconTint = badgeContent,
+                    sizeDp = 44,
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun AboutInfoRow(
+    label: String,
+    value: String,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
 private fun StatusBanner(
     @DrawableRes iconRes: Int,
     text: String,
-    tint: Color,
+    containerColor: Color,
+    contentColor: Color,
 ) {
-    Row(verticalAlignment = Alignment.Top) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(18.dp).padding(top = 1.dp),
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = tint,
-        )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = SettingsInnerCardShape,
+        color = containerColor,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(18.dp).padding(top = 1.dp),
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = contentColor,
+            )
+        }
     }
 }
 
@@ -340,16 +520,19 @@ private fun StatusBanner(
 private fun ReleaseItemCard(release: Release) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = SettingsInnerCardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 text = release.title ?: release.tag,
                 style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text =

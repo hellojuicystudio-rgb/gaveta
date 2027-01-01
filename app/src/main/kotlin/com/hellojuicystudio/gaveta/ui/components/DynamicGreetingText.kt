@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
@@ -96,9 +98,11 @@ fun DynamicGreetingSlot(
     LaunchedEffect(message.id, animationsEnabled) {
         if (currentMsg.id == message.id) return@LaunchedEffect
         if (!animationsEnabled) {
-            outgoingMsg = null
+            outgoingMsg = currentMsg
             currentMsg = message
             transitionGen++
+            delay(220L)
+            outgoingMsg = null
         } else {
             outgoingMsg = currentMsg
             currentMsg = message
@@ -110,13 +114,14 @@ fun DynamicGreetingSlot(
 
     Box(modifier = modifier.fillMaxSize()) {
         val leaving = outgoingMsg
-        if (leaving != null && animationsEnabled) {
+        if (leaving != null) {
             AnimatedGreetingLayer(
                 key = "out_${leaving.id}_$transitionGen",
                 message = leaving,
                 isEntering = false,
-                animate = true,
-                slideOffsetPx = slideOffsetPx,
+                animate = transitionGen > 0,
+                motionEnabled = animationsEnabled,
+                slideOffsetPx = if (animationsEnabled) slideOffsetPx else 0f,
                 onChipClick = onChipClick,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -125,8 +130,9 @@ fun DynamicGreetingSlot(
             key = "in_${currentMsg.id}_$transitionGen",
             message = currentMsg,
             isEntering = true,
-            animate = animationsEnabled && transitionGen > 0,
-            slideOffsetPx = slideOffsetPx,
+            animate = transitionGen > 0,
+            motionEnabled = animationsEnabled,
+            slideOffsetPx = if (animationsEnabled) slideOffsetPx else 0f,
             onChipClick = onChipClick,
             modifier = Modifier.fillMaxSize(),
         )
@@ -139,6 +145,7 @@ private fun AnimatedGreetingLayer(
     message: DynamicGreetingMessage,
     isEntering: Boolean,
     animate: Boolean,
+    motionEnabled: Boolean,
     slideOffsetPx: Float,
     onChipClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -168,8 +175,17 @@ private fun AnimatedGreetingLayer(
             Animatable(if (!animate) 1f else if (isEntering) 0f else 1f)
         }
 
-    LaunchedEffect(key, animate) {
+    LaunchedEffect(key, animate, motionEnabled) {
         if (!animate) return@LaunchedEffect
+        val target = if (isEntering) 1f else 0f
+        if (!motionEnabled) {
+            // Reduced motion: fade only, no stagger or vertical slide
+            tokenProgress.forEach { anim ->
+                launch { anim.animateTo(targetValue = target, animationSpec = tween(durationMillis = 180)) }
+            }
+            launch { chipAlpha.animateTo(targetValue = target, animationSpec = tween(durationMillis = 180)) }
+            return@LaunchedEffect
+        }
         val maxDelay = ((totalTokens - 1).coerceAtLeast(0) * WORD_STAGGER_MS).coerceAtMost(320L)
         val effectiveStagger =
             if (totalTokens > 1) {
@@ -178,7 +194,6 @@ private fun AnimatedGreetingLayer(
                 0L
             }
         val perWordDuration = (TOTAL_TRANSITION_MS - maxDelay.toInt()).coerceIn(240, 440)
-        val target = if (isEntering) 1f else 0f
 
         tokenProgress.forEachIndexed { idx, anim ->
             launch {
@@ -200,18 +215,18 @@ private fun AnimatedGreetingLayer(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        // Primary line (up to 2 lines, displaySmall / blue highlighted keywords)
+        // Primary line: headlineLarge, weight 700, width 100
         TokenFlowLine(
             tokens = message.primaryTokens,
             progressList = tokenProgress,
             progressOffset = 0,
             isEntering = isEntering,
             slideOffsetPx = slideOffsetPx,
-            baseStyle = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Normal),
-            highlightStyle = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.SemiBold),
+            baseStyle = MaterialTheme.typography.headlineLarge,
+            highlightStyle = MaterialTheme.typography.headlineLarge,
             baseColor = MaterialTheme.colorScheme.onSurface,
             highlightColor = MaterialTheme.colorScheme.primary,
-            iconSizeDp = 18,
+            iconSizeDp = 20,
             horizontalSpacingDp = 6,
             verticalSpacingDp = 2,
         )
@@ -247,12 +262,18 @@ private fun AnimatedGreetingLayer(
             contentAlignment = Alignment.CenterStart,
         ) {
             if (!message.chipLabel.isNullOrBlank() && isEntering) {
+                val chipMorph by animateFloatAsState(
+                    targetValue = if (message.isWarning) 1f else 0f,
+                    animationSpec = if (motionEnabled) expressiveSpring() else snap(),
+                    label = "greeting_chip_morph",
+                )
+                val chipShape = remember(chipMorph) { PillToCookieChipShape(chipMorph) }
                 AssistChip(
                     onClick = onChipClick,
                     label = {
                         Text(
                             text = message.chipLabel,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -267,7 +288,7 @@ private fun AnimatedGreetingLayer(
                                 )
                             }
                         },
-                    shape = CircleShape,
+                    shape = chipShape,
                     colors =
                         AssistChipDefaults.assistChipColors(
                             containerColor = chipContainerColor,

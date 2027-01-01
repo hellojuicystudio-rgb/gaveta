@@ -81,7 +81,7 @@ private val DarkExtendedColors =
         statusInfoText = GavetaBlueOnPrimaryContainerDark,
     )
 
-val LocalGavetaColors = staticCompositionLocalOf { LightExtendedColors }
+val LocalGavetaColors = staticCompositionLocalOf { DarkExtendedColors }
 
 private val LightColors =
     lightColorScheme(
@@ -108,8 +108,11 @@ private val LightColors =
         surfaceVariant = GavetaLightSurfaceVariant,
         onSurfaceVariant = GavetaLightTextMuted,
         outline = GavetaLightOutline,
+        outlineVariant = GavetaOutlineVariantLight,
         error = GavetaErrorLight,
+        onError = GavetaOnErrorLight,
         errorContainer = GavetaErrorContainerLight,
+        onErrorContainer = GavetaOnErrorContainerLight,
     )
 
 private val DarkColors =
@@ -137,8 +140,11 @@ private val DarkColors =
         surfaceVariant = GavetaDarkElevated,
         onSurfaceVariant = GavetaDarkTextSecondary,
         outline = GavetaDarkBorder,
+        outlineVariant = GavetaOutlineVariantDark,
         error = GavetaErrorDark,
+        onError = GavetaOnErrorDark,
         errorContainer = GavetaErrorContainerDark,
+        onErrorContainer = GavetaOnErrorContainerDark,
     )
 
 val GavetaShapes =
@@ -157,7 +163,7 @@ enum class ThemeMode {
 
 @Composable
 fun GavetaTheme(
-    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    themeMode: ThemeMode = ThemeMode.DARK,
     content: @Composable () -> Unit,
 ) {
     val darkTheme =

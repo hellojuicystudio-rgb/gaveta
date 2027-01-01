@@ -4,19 +4,25 @@ package com.hellojuicystudio.gaveta.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.hellojuicystudio.gaveta.data.AppNotification
 import com.hellojuicystudio.gaveta.data.BreadcrumbEntry
 import com.hellojuicystudio.gaveta.data.CategoryCount
 import com.hellojuicystudio.gaveta.data.FileCategory
 import com.hellojuicystudio.gaveta.data.GavetaResult
 import com.hellojuicystudio.gaveta.data.HomeChartInsights
 import com.hellojuicystudio.gaveta.data.HomeSuggestion
+import com.hellojuicystudio.gaveta.data.ImportNotificationEvent
 import com.hellojuicystudio.gaveta.data.IndexedFileItem
 import com.hellojuicystudio.gaveta.data.LastOpenedFile
+import com.hellojuicystudio.gaveta.data.FilePreviewLoader
+import com.hellojuicystudio.gaveta.data.NotificationAction
 import com.hellojuicystudio.gaveta.data.ReleaseCheckResult
 import com.hellojuicystudio.gaveta.data.ReleaseRepository
+import com.hellojuicystudio.gaveta.data.ShareableFile
 import com.hellojuicystudio.gaveta.data.StorageOverview
 import com.hellojuicystudio.gaveta.data.StorageRepository
 import com.hellojuicystudio.gaveta.data.StorageSource
+import com.hellojuicystudio.gaveta.data.buildAppNotifications
 import com.hellojuicystudio.gaveta.data.toPortugueseMessage
 import com.hellojuicystudio.gaveta.core.model.FileId
 import com.hellojuicystudio.gaveta.core.model.FileItem
@@ -24,6 +30,7 @@ import com.hellojuicystudio.gaveta.core.model.FileItemType
 import com.hellojuicystudio.gaveta.core.model.Release
 import com.hellojuicystudio.gaveta.core.model.SourceId
 import com.hellojuicystudio.gaveta.ui.theme.ThemeMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,7 +43,7 @@ import java.time.Instant
 enum class GavetaTab {
     HOME,
     FILES,
-    STORAGE,
+    CHARTS,
     SETTINGS,
 }
 
@@ -79,7 +86,7 @@ data class TextPreviewState(
 
 data class GavetaUiState(
     val currentTab: GavetaTab = GavetaTab.HOME,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val sources: List<StorageSource> = emptyList(),
     val categoryCounts: List<CategoryCount> = emptyList(),
     val homeSuggestions: List<HomeSuggestion> = emptyList(),
@@ -117,15 +124,29 @@ data class GavetaUiState(
     val textPreview: TextPreviewState? = null,
     val snackbarMessage: String? = null,
     val isBusy: Boolean = false,
+    val isNotificationsSheetOpen: Boolean = false,
+    val notifications: List<AppNotification> = emptyList(),
+    val unreadNotificationCount: Int = 0,
+    val lastScanAt: Instant? = null,
+    val importEvents: List<ImportNotificationEvent> = emptyList(),
+    val lastUpdateCheckedAt: Instant? = null,
+    val readNotificationIds: Set<String> = emptySet(),
+    val dismissedNotificationIds: Set<String> = emptySet(),
+    val originDetailsSource: StorageSource? = null,
+    val isRefreshing: Boolean = false,
+    val refreshSucceededEvent: Int = 0,
+    val refreshFailedEvent: Int = 0,
 )
 
 class GavetaViewModel(
     private val storageRepository: StorageRepository,
     private val releaseRepository: ReleaseRepository,
+    val previewLoader: FilePreviewLoader,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(GavetaUiState())
     val uiState: StateFlow<GavetaUiState> = _uiState.asStateFlow()
     private var searchJob: Job? = null
+    private var refreshJob: Job? = null
 
     init {
         refreshAll()
@@ -157,7 +178,10 @@ class GavetaViewModel(
                     if (first != null) openSource(first)
                 }
             }
-            GavetaTab.STORAGE -> refreshOverview()
+            GavetaTab.CHARTS -> {
+                refreshHome()
+                refreshOverview()
+            }
             GavetaTab.SETTINGS -> Unit
         }
     }
@@ -345,20 +369,23 @@ class GavetaViewModel(
             val currentSource = _uiState.value.activeSource
             val updatedActive = snapshot.sources.find { it.sourceId == currentSource?.sourceId } ?: snapshot.sources.firstOrNull()
             _uiState.update {
-                it.copy(
-                    sources = snapshot.sources,
-                    categoryCounts = snapshot.categoryCounts,
-                    homeSuggestions = snapshot.homeSuggestions,
-                    recentFiles = snapshot.recentFiles,
-                    emptyFolderCount = snapshot.emptyFolderCount,
-                    homeCharts = snapshot.charts,
-                    activeSource = updatedActive,
-                    breadcrumbs =
-                        if (updatedActive != null && it.breadcrumbs.isEmpty()) {
-                            listOf(BreadcrumbEntry(null, updatedActive.label))
-                        } else {
-                            it.breadcrumbs
-                        },
+                recomputeNotifications(
+                    it.copy(
+                        sources = snapshot.sources,
+                        categoryCounts = snapshot.categoryCounts,
+                        homeSuggestions = snapshot.homeSuggestions,
+                        recentFiles = snapshot.recentFiles,
+                        emptyFolderCount = snapshot.emptyFolderCount,
+                        homeCharts = snapshot.charts,
+                        lastScanAt = Instant.now(),
+                        activeSource = updatedActive,
+                        breadcrumbs =
+                            if (updatedActive != null && it.breadcrumbs.isEmpty()) {
+                                listOf(BreadcrumbEntry(null, updatedActive.label))
+                            } else {
+                                it.breadcrumbs
+                            },
+                    ),
                 )
             }
             if (updatedActive != null && _uiState.value.activeCategory == null && _uiState.value.activeSuggestion == null) {
@@ -368,17 +395,127 @@ class GavetaViewModel(
         }
     }
 
+    /**
+     * Triggered by pull-to-refresh gesture on Home, Arquivos, or Gráficos.
+     * Refreshes origins, file counts, charts, cleanup suggestions, overview, and active folder/category.
+     */
+    fun pullToRefresh() {
+        if (refreshJob?.isActive == true) return
+        refreshJob =
+            viewModelScope.launch {
+                _uiState.update { it.copy(isRefreshing = true) }
+                try {
+                    val snapshot = storageRepository.getHomeInsights(5)
+                    val overview = storageRepository.getStorageOverview()
+                    val current = _uiState.value
+                    val updatedActive =
+                        snapshot.sources.find { it.sourceId == current.activeSource?.sourceId }
+                            ?: snapshot.sources.firstOrNull()
+
+                    var refreshedItems = current.items
+                    var refreshedChildCounts = current.folderChildCounts
+                    var refreshedCategoryItems = current.categoryItems
+                    var refreshedSuggestion = current.activeSuggestion
+                    var browserError: String? = null
+                    var activeReloadFailed = false
+
+                    if (current.currentTab == GavetaTab.FILES) {
+                        when {
+                            current.activeSuggestion != null -> {
+                                val match = snapshot.homeSuggestions.find { it.kind == current.activeSuggestion.kind }
+                                refreshedSuggestion = match
+                                refreshedCategoryItems = match?.items.orEmpty()
+                            }
+                            current.activeCategory != null -> {
+                                when (val res = storageRepository.listAllByCategory(current.activeCategory)) {
+                                    is GavetaResult.Success -> refreshedCategoryItems = res.data
+                                    is GavetaResult.Failure -> {
+                                        browserError = res.error.toPortugueseMessage()
+                                        activeReloadFailed = true
+                                    }
+                                }
+                            }
+                            updatedActive != null -> {
+                                val parentId = current.breadcrumbs.lastOrNull()?.fileId?.let(::FileId)
+                                when (val res = storageRepository.listChildren(updatedActive.sourceId, parentId)) {
+                                    is GavetaResult.Success -> {
+                                        refreshedItems = res.data
+                                        val folderIds =
+                                            res.data
+                                                .filter { it.type == FileItemType.DIRECTORY }
+                                                .map { it.fileId }
+                                        refreshedChildCounts =
+                                            if (folderIds.isNotEmpty()) {
+                                                storageRepository
+                                                    .countDirectChildren(updatedActive.sourceId, folderIds)
+                                            } else {
+                                                emptyMap()
+                                            }
+                                    }
+                                    is GavetaResult.Failure -> {
+                                        browserError = res.error.toPortugueseMessage()
+                                        activeReloadFailed = true
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    _uiState.update { state ->
+                        recomputeNotifications(
+                            state.copy(
+                                sources = snapshot.sources,
+                                categoryCounts = snapshot.categoryCounts,
+                                homeSuggestions = snapshot.homeSuggestions,
+                                recentFiles = snapshot.recentFiles,
+                                emptyFolderCount = snapshot.emptyFolderCount,
+                                homeCharts = snapshot.charts,
+                                overview = overview,
+                                lastScanAt = Instant.now(),
+                                activeSource = updatedActive,
+                                activeSuggestion = refreshedSuggestion,
+                                items = refreshedItems,
+                                folderChildCounts = refreshedChildCounts,
+                                categoryItems = refreshedCategoryItems,
+                                browserError = if (current.currentTab == GavetaTab.FILES) browserError else state.browserError,
+                                isRefreshing = false,
+                                isLoadingOverview = false,
+                                refreshSucceededEvent =
+                                    if (activeReloadFailed) state.refreshSucceededEvent else state.refreshSucceededEvent + 1,
+                                refreshFailedEvent =
+                                    if (activeReloadFailed) state.refreshFailedEvent + 1 else state.refreshFailedEvent,
+                            ),
+                        )
+                    }
+                } catch (ce: CancellationException) {
+                    _uiState.update { it.copy(isRefreshing = false) }
+                    throw ce
+                } catch (_: Throwable) {
+                    _uiState.update {
+                        it.copy(
+                            isRefreshing = false,
+                            isLoadingOverview = false,
+                            refreshFailedEvent = it.refreshFailedEvent + 1,
+                        )
+                    }
+                }
+            }
+    }
+
     private fun refreshHome() {
         viewModelScope.launch {
             val snapshot = storageRepository.getHomeInsights(5)
             _uiState.update {
-                it.copy(
-                    sources = snapshot.sources,
-                    categoryCounts = snapshot.categoryCounts,
-                    homeSuggestions = snapshot.homeSuggestions,
-                    recentFiles = snapshot.recentFiles,
-                    emptyFolderCount = snapshot.emptyFolderCount,
-                    homeCharts = snapshot.charts,
+                recomputeNotifications(
+                    it.copy(
+                        sources = snapshot.sources,
+                        categoryCounts = snapshot.categoryCounts,
+                        homeSuggestions = snapshot.homeSuggestions,
+                        recentFiles = snapshot.recentFiles,
+                        emptyFolderCount = snapshot.emptyFolderCount,
+                        homeCharts = snapshot.charts,
+                        lastScanAt = Instant.now(),
+                    ),
                 )
             }
         }
@@ -411,7 +548,9 @@ class GavetaViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingOverview = true) }
             val overview = storageRepository.getStorageOverview()
-            _uiState.update { it.copy(overview = overview, isLoadingOverview = false) }
+            _uiState.update {
+                recomputeNotifications(it.copy(overview = overview, isLoadingOverview = false))
+            }
         }
     }
 
@@ -571,6 +710,15 @@ class GavetaViewModel(
                 else -> state.items
             }
         return sourceList.filter { "${it.sourceId.value}|${it.fileId.value}" in state.selectedFileIds }
+    }
+
+    fun resolveShareableFiles(items: List<FileItem>): List<ShareableFile> =
+        items
+            .filter { it.type == FileItemType.FILE }
+            .mapNotNull { previewLoader.resolveShareUri(it) }
+
+    fun showMessage(message: String) {
+        _uiState.update { it.copy(snackbarMessage = message) }
     }
 
     fun navigateToBreadcrumb(index: Int) {
@@ -908,6 +1056,17 @@ class GavetaViewModel(
                     is GavetaResult.Failure -> lastError = res.error.toPortugueseMessage()
                 }
             }
+            val completedAt = Instant.now()
+            val event =
+                ImportNotificationEvent(
+                    id = "import_${completedAt.toEpochMilli()}",
+                    sourceLabel = source.label,
+                    totalCount = uriStrings.size,
+                    verifiedCount = imported,
+                    failedCount = (uriStrings.size - imported).coerceAtLeast(0),
+                    failedReason = lastError,
+                    completedAt = completedAt,
+                )
             val msg =
                 when {
                     imported == uriStrings.size -> "Importação verificada ($imported item(ns))."
@@ -915,12 +1074,15 @@ class GavetaViewModel(
                     else -> lastError ?: "Não foi possível importar."
                 }
             _uiState.update {
-                it.copy(
-                    isBusy = false,
-                    snackbarMessage = msg,
-                    currentTab = GavetaTab.FILES,
-                    activeCategory = null,
-                    activeSource = source,
+                recomputeNotifications(
+                    it.copy(
+                        isBusy = false,
+                        snackbarMessage = msg,
+                        currentTab = GavetaTab.FILES,
+                        activeCategory = null,
+                        activeSource = source,
+                        importEvents = (listOf(event) + it.importEvents).take(5),
+                    ),
                 )
             }
             refreshCurrentView()
@@ -1048,16 +1210,117 @@ class GavetaViewModel(
                         ReleaseUiState.Error("Limite da API do GitHub atingido. Tente novamente mais tarde.")
                     is ReleaseCheckResult.Failure -> ReleaseUiState.Error(res.reason)
                 }
-            _uiState.update { it.copy(releaseState = nextState) }
+            _uiState.update {
+                recomputeNotifications(
+                    it.copy(
+                        releaseState = nextState,
+                        lastUpdateCheckedAt = Instant.now(),
+                    ),
+                )
+            }
         }
+    }
+
+    fun openNotificationsSheet() {
+        _uiState.update { it.copy(isNotificationsSheetOpen = true) }
+    }
+
+    fun closeNotificationsSheet() {
+        _uiState.update { it.copy(isNotificationsSheetOpen = false) }
+    }
+
+    fun markAllNotificationsRead() {
+        _uiState.update { state ->
+            val allIds = state.readNotificationIds + state.notifications.map { it.id }
+            recomputeNotifications(state.copy(readNotificationIds = allIds))
+        }
+    }
+
+    fun dismissNotification(id: String) {
+        _uiState.update { state ->
+            recomputeNotifications(
+                state.copy(
+                    dismissedNotificationIds = state.dismissedNotificationIds + id,
+                    readNotificationIds = state.readNotificationIds + id,
+                ),
+            )
+        }
+    }
+
+    fun openOriginDetails(source: StorageSource) {
+        _uiState.update { it.copy(originDetailsSource = source) }
+        if (_uiState.value.overview == null) {
+            refreshOverview()
+        }
+    }
+
+    fun closeOriginDetails() {
+        _uiState.update { it.copy(originDetailsSource = null) }
+    }
+
+    fun handleNotificationAction(
+        notification: AppNotification,
+        onReconnectSaf: () -> Unit,
+    ) {
+        _uiState.update { state ->
+            recomputeNotifications(
+                state.copy(
+                    isNotificationsSheetOpen = false,
+                    readNotificationIds = state.readNotificationIds + notification.id,
+                ),
+            )
+        }
+        when (val action = notification.action) {
+            NotificationAction.OpenStorage -> {
+                val targetSource =
+                    _uiState.value.activeSource?.takeIf { it.isAccessible }
+                        ?: _uiState.value.sources.firstOrNull { it.isAccessible }
+                selectTab(GavetaTab.FILES)
+                if (targetSource != null) {
+                    openOriginDetails(targetSource)
+                }
+            }
+            is NotificationAction.ReviewSuggestion -> {
+                val match = _uiState.value.homeSuggestions.find { it.kind == action.kind }
+                if (match != null) {
+                    openSuggestion(match)
+                } else {
+                    selectTab(GavetaTab.FILES)
+                }
+            }
+            NotificationAction.OpenImportDestination -> selectTab(GavetaTab.FILES)
+            NotificationAction.ReconnectOrigin -> onReconnectSaf()
+            NotificationAction.OpenUpdates -> selectTab(GavetaTab.SETTINGS)
+        }
+    }
+
+    private fun recomputeNotifications(state: GavetaUiState): GavetaUiState {
+        val latestRelease = (state.releaseState as? ReleaseUiState.Loaded)?.releases?.firstOrNull()
+        val list =
+            buildAppNotifications(
+                sources = state.sources,
+                overview = state.overview,
+                homeSuggestions = state.homeSuggestions,
+                importEvents = state.importEvents,
+                latestRelease = latestRelease,
+                lastScanAt = state.lastScanAt,
+                updateCheckedAt = state.lastUpdateCheckedAt,
+                readIds = state.readNotificationIds,
+                dismissedIds = state.dismissedNotificationIds,
+            )
+        return state.copy(
+            notifications = list,
+            unreadNotificationCount = list.count { it.isUnread },
+        )
     }
 
     class Factory(
         private val storageRepository: StorageRepository,
         private val releaseRepository: ReleaseRepository,
+        private val previewLoader: FilePreviewLoader,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            GavetaViewModel(storageRepository, releaseRepository) as T
+            GavetaViewModel(storageRepository, releaseRepository, previewLoader) as T
     }
 }

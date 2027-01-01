@@ -7,6 +7,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import com.hellojuicystudio.gaveta.data.DefaultFilePreviewLoader
 import com.hellojuicystudio.gaveta.data.DefaultStorageRepository
 import com.hellojuicystudio.gaveta.data.GitHubReleaseRepository
 import com.hellojuicystudio.gaveta.ui.GavetaApp
@@ -18,6 +19,7 @@ class MainActivity : ComponentActivity() {
         GavetaViewModel.Factory(
             storageRepository = DefaultStorageRepository(applicationContext, Dispatchers.IO),
             releaseRepository = GitHubReleaseRepository(Dispatchers.IO),
+            previewLoader = DefaultFilePreviewLoader(applicationContext, Dispatchers.IO),
         )
     }
 

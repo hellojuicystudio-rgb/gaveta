@@ -5,9 +5,10 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,18 +23,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
@@ -51,26 +55,64 @@ import com.hellojuicystudio.gaveta.data.StorageSource
 import com.hellojuicystudio.gaveta.ui.components.Clover4Shape
 import com.hellojuicystudio.gaveta.ui.components.Cookie12Shape
 import com.hellojuicystudio.gaveta.ui.components.Cookie8Shape
+import com.hellojuicystudio.gaveta.ui.components.ExpressiveDropdownDivider
+import com.hellojuicystudio.gaveta.ui.components.ExpressiveDropdownMenu
+import com.hellojuicystudio.gaveta.ui.components.ExpressiveDropdownMenuItem
 import com.hellojuicystudio.gaveta.ui.components.Flower6Shape
+import com.hellojuicystudio.gaveta.ui.components.MorphingCategoryBadge
 import com.hellojuicystudio.gaveta.ui.components.OrganicIconBadge
 import com.hellojuicystudio.gaveta.ui.components.OrganicPillShape
 import com.hellojuicystudio.gaveta.ui.components.SquircleShape
+import com.hellojuicystudio.gaveta.ui.components.expressiveDepthGradient
 import com.hellojuicystudio.gaveta.ui.components.expressivePressScale
 import com.hellojuicystudio.gaveta.ui.components.expressiveSpring
 import com.hellojuicystudio.gaveta.ui.components.rememberAnimationsEnabled
+import com.hellojuicystudio.gaveta.ui.theme.CategoryTonalFamily
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryApk
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryApkContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryApkContainerLight
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryApkDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryApkOnPrimaryDark
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryAud
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryAudContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryAudContainerLight
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryAudDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryAudOnPrimaryDark
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDoc
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDocContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDocContainerLight
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDocDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDocOnPrimaryDark
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryImg
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryImgContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryImgContainerLight
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryImgDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryImgOnPrimaryDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnApkContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnApkContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnAudContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnAudContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnDocContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnDocContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnImgContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnImgContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnVidContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnVidContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnZipContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnZipContainerLight
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryVid
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryVidContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryVidContainerLight
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryVidDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryVidOnPrimaryDark
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryZip
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryZipContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryZipContainerLight
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryZipDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryZipOnPrimaryDark
 import com.hellojuicystudio.gaveta.ui.theme.LocalGavetaColors
+import com.hellojuicystudio.gaveta.ui.theme.rememberAnimatedCardTitleStyle
+import com.hellojuicystudio.gaveta.ui.theme.tabularBold
 
 internal val FilesCategoryOrder =
     listOf(
@@ -82,11 +124,12 @@ internal val FilesCategoryOrder =
         FileCategory.APKS,
     )
 
-private val FilesCardShape = RoundedCornerShape(24.dp)
+private val OverviewCardShape = RoundedCornerShape(28.dp)
 
 @Composable
 internal fun FilesCategoryGrid(
     countMap: Map<FileCategory, Int>,
+    activeCategory: FileCategory?,
     onOpenCategory: (FileCategory) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -103,6 +146,7 @@ internal fun FilesCategoryGrid(
                     FilesCategoryShortcutCard(
                         category = category,
                         count = countMap[category] ?: 0,
+                        isSelected = activeCategory == category,
                         onClick = { onOpenCategory(category) },
                         modifier = Modifier.weight(1f),
                     )
@@ -119,52 +163,70 @@ internal fun FilesCategoryGrid(
 private fun FilesCategoryShortcutCard(
     category: FileCategory,
     count: Int,
+    isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val extended = LocalGavetaColors.current
+    val animationsEnabled = rememberAnimationsEnabled()
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
     val visual = filesCategoryVisual(category, extended.isDark)
     val countLabel = if (count == 1) "1 arquivo" else "$count arquivos"
+    val titleStyle =
+        rememberAnimatedCardTitleStyle(
+            interactionSource = interactionSource,
+            animationsEnabled = animationsEnabled,
+            baseStyle = MaterialTheme.typography.titleLarge,
+        )
 
     ElevatedCard(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = FilesCardShape,
-        colors = CardDefaults.elevatedCardColors(containerColor = visual.containerColor),
+        shape = OverviewCardShape,
+        colors = CardDefaults.elevatedCardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
         modifier =
             modifier
-                .expressivePressScale(interactionSource)
+                .expressivePressScale(interactionSource, animationsEnabled)
                 .testTag("files_cat_${category.name.lowercase()}"),
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .expressiveDepthGradient(
+                        containerColor = visual.containerColor,
+                        primaryColor = visual.badgeColor,
+                        onPrimaryColor = visual.badgeIconColor,
+                        isDark = extended.isDark,
+                        animationsEnabled = animationsEnabled,
+                        isPressed = isPressed,
+                    )
                     .padding(16.dp),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OrganicIconBadge(
+            MorphingCategoryBadge(
                 iconRes = visual.iconRes,
-                shape = visual.shape,
                 containerColor = visual.badgeColor,
                 iconTint = visual.badgeIconColor,
+                morphedToCircle = isSelected || isPressed,
                 sizeDp = 44,
+                animationsEnabled = animationsEnabled,
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = stringResource(visual.labelRes),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = titleStyle,
                     color = visual.onContainerColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = countLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = visual.onContainerColor.copy(alpha = 0.80f),
+                    style = MaterialTheme.typography.bodyMedium.tabularBold(),
+                    color = visual.onContainerColor.copy(alpha = 0.84f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -180,27 +242,58 @@ internal fun FilesOriginCard(
     volume: Volume?,
     summary: EnumeratedSourceSummary?,
     onSelect: () -> Unit,
+    onOpenDetails: () -> Unit,
     onConnectSafFolder: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val animationsEnabled = rememberAnimationsEnabled()
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    var originMenuExpanded by remember { mutableStateOf(false) }
     val isPrivate = source.kind == SourceKind.APP_PRIVATE
+    val extended = LocalGavetaColors.current
+    // Active origin card always uses the primary blue tonal family gradient
     val containerColor =
-        when {
-            isSelected && isPrivate -> MaterialTheme.colorScheme.primaryContainer
-            isSelected && !isPrivate -> MaterialTheme.colorScheme.secondaryContainer
-            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        if (isSelected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
         }
     val onContainerColor =
-        when {
-            isSelected && isPrivate -> MaterialTheme.colorScheme.onPrimaryContainer
-            isSelected && !isPrivate -> MaterialTheme.colorScheme.onSecondaryContainer
-            else -> MaterialTheme.colorScheme.onSurface
+        if (isSelected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
         }
-    val rolePrimary = if (isPrivate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
-    val roleOnPrimary = if (isPrivate) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondary
+    val rolePrimary =
+        if (isSelected) {
+            MaterialTheme.colorScheme.primary
+        } else if (isPrivate) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.secondary
+        }
+    val roleOnPrimary =
+        if (isSelected) {
+            MaterialTheme.colorScheme.onPrimary
+        } else if (isPrivate) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onSecondary
+        }
+    val gradientPrimary =
+        if (isSelected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        }
+    val gradientOnPrimary =
+        if (isSelected) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        }
     val iconRes = if (isPrivate) R.drawable.solar_storage_outline else R.drawable.solar_folder_open_outline
-    val badgeShape = if (isPrivate) Cookie12Shape else Flower6Shape
 
     val capacity = volume?.capacity
     val totalBytes = capacity?.totalBytes?.takeIf { it > 0L }
@@ -231,28 +324,45 @@ internal fun FilesOriginCard(
             else -> "Pronto para uso"
         }
 
+    val titleStyle =
+        rememberAnimatedCardTitleStyle(
+            interactionSource = interactionSource,
+            animationsEnabled = animationsEnabled,
+            baseStyle = MaterialTheme.typography.titleLarge,
+        )
+
     ElevatedCard(
         onClick = {
             if (source.isAccessible) {
                 onSelect()
+                onOpenDetails()
             } else {
                 onConnectSafFolder()
             }
         },
         interactionSource = interactionSource,
-        shape = FilesCardShape,
-        colors = CardDefaults.elevatedCardColors(containerColor = containerColor),
+        shape = OverviewCardShape,
+        colors = CardDefaults.elevatedCardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
         modifier =
             modifier
                 .fillMaxWidth()
-                .expressivePressScale(interactionSource)
+                .expressivePressScale(interactionSource, animationsEnabled)
                 .testTag("files_origin_${source.sourceId.value}"),
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .expressiveDepthGradient(
+                        containerColor = containerColor,
+                        primaryColor = gradientPrimary,
+                        onPrimaryColor = gradientOnPrimary,
+                        isDark = extended.isDark,
+                        animationsEnabled = animationsEnabled,
+                        isPressed = isPressed,
+                        pulseGlow = isSelected && source.isAccessible,
+                    )
                     .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -263,10 +373,10 @@ internal fun FilesOriginCard(
             ) {
                 OrganicIconBadge(
                     iconRes = iconRes,
-                    shape = badgeShape,
-                    containerColor = rolePrimary,
-                    iconTint = roleOnPrimary,
-                    sizeDp = 48,
+                    shape = CircleShape,
+                    containerColor = if (isSelected) rolePrimary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    iconTint = if (isSelected) roleOnPrimary else rolePrimary,
+                    sizeDp = 44,
                 )
                 Column(
                     modifier = Modifier.weight(1f),
@@ -274,15 +384,15 @@ internal fun FilesOriginCard(
                 ) {
                     Text(
                         text = source.label,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = titleStyle,
                         color = onContainerColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = usageText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = onContainerColor.copy(alpha = 0.80f),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                        color = onContainerColor.copy(alpha = 0.82f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -291,9 +401,76 @@ internal fun FilesOriginCard(
                     Icon(
                         painter = painterResource(R.drawable.solar_check_circle_outline),
                         contentDescription = "Origem selecionada",
-                        tint = rolePrimary,
+                        tint = if (extended.isDark) Color.White else rolePrimary,
                         modifier = Modifier.size(22.dp),
                     )
+                }
+                Box {
+                    IconButton(
+                        onClick = { originMenuExpanded = true },
+                        modifier =
+                            Modifier
+                                .size(48.dp)
+                                .testTag("files_origin_menu_${source.sourceId.value}"),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.solar_more_vertical_outline),
+                            contentDescription = stringResource(R.string.files_origin_options),
+                            tint = onContainerColor.copy(alpha = 0.88f),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    ExpressiveDropdownMenu(
+                        expanded = originMenuExpanded,
+                        onDismissRequest = { originMenuExpanded = false },
+                    ) {
+                        if (source.isAccessible) {
+                            ExpressiveDropdownMenuItem(
+                                text =
+                                    stringResource(
+                                        if (isSelected) R.string.files_origin_active else R.string.files_origin_select,
+                                    ),
+                                iconRes =
+                                    if (isPrivate) {
+                                        R.drawable.solar_storage_outline
+                                    } else {
+                                        R.drawable.solar_folder_open_outline
+                                    },
+                                selected = isSelected,
+                                onClick = {
+                                    originMenuExpanded = false
+                                    onSelect()
+                                },
+                                testTag = "files_origin_menu_select_${source.sourceId.value}",
+                            )
+                            ExpressiveDropdownMenuItem(
+                                text = stringResource(R.string.origin_details_action),
+                                iconRes = R.drawable.solar_info_outline,
+                                onClick = {
+                                    originMenuExpanded = false
+                                    onOpenDetails()
+                                },
+                                testTag = "files_origin_menu_details_${source.sourceId.value}",
+                            )
+                            ExpressiveDropdownDivider()
+                        }
+                        ExpressiveDropdownMenuItem(
+                            text =
+                                stringResource(
+                                    if (!source.isAccessible) {
+                                        R.string.files_origin_reconnect
+                                    } else {
+                                        R.string.files_connect_folder
+                                    },
+                                ),
+                            iconRes = R.drawable.solar_folder_add_outline,
+                            onClick = {
+                                originMenuExpanded = false
+                                onConnectSafFolder()
+                            },
+                            testTag = "files_origin_menu_connect_${source.sourceId.value}",
+                        )
+                    }
                 }
             }
 
@@ -324,10 +501,11 @@ internal fun FilesOriginCard(
                     )
                 }
             } else if (progress != null) {
-                RoundedLinearProgressBar(
+                ExpressiveWavyStorageProgress(
                     progress = progress,
                     fillColor = rolePrimary,
                     trackColor = onContainerColor.copy(alpha = 0.16f),
+                    animationsEnabled = animationsEnabled,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -340,26 +518,43 @@ internal fun FilesDisconnectedOriginCard(
     onConnectSafFolder: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val animationsEnabled = rememberAnimationsEnabled()
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val extended = LocalGavetaColors.current
     val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val onContainerColor = MaterialTheme.colorScheme.onSurface
+    val titleStyle =
+        rememberAnimatedCardTitleStyle(
+            interactionSource = interactionSource,
+            animationsEnabled = animationsEnabled,
+            baseStyle = MaterialTheme.typography.titleLarge,
+        )
 
     ElevatedCard(
         onClick = onConnectSafFolder,
         interactionSource = interactionSource,
-        shape = FilesCardShape,
-        colors = CardDefaults.elevatedCardColors(containerColor = containerColor),
+        shape = OverviewCardShape,
+        colors = CardDefaults.elevatedCardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
         modifier =
             modifier
                 .fillMaxWidth()
-                .expressivePressScale(interactionSource)
+                .expressivePressScale(interactionSource, animationsEnabled)
                 .testTag("files_origin_connect_saf"),
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .expressiveDepthGradient(
+                        containerColor = containerColor,
+                        primaryColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        onPrimaryColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        isDark = extended.isDark,
+                        animationsEnabled = animationsEnabled,
+                        isPressed = isPressed,
+                    )
                     .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -370,10 +565,10 @@ internal fun FilesDisconnectedOriginCard(
             ) {
                 OrganicIconBadge(
                     iconRes = R.drawable.solar_folder_add_outline,
-                    shape = Flower6Shape,
+                    shape = CircleShape,
                     containerColor = MaterialTheme.colorScheme.secondary,
                     iconTint = MaterialTheme.colorScheme.onSecondary,
-                    sizeDp = 48,
+                    sizeDp = 44,
                 )
                 Column(
                     modifier = Modifier.weight(1f),
@@ -381,15 +576,15 @@ internal fun FilesDisconnectedOriginCard(
                 ) {
                     Text(
                         text = stringResource(R.string.files_sd_or_saf_title),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = titleStyle,
                         color = onContainerColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = stringResource(R.string.files_sd_or_saf_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = onContainerColor.copy(alpha = 0.80f),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = onContainerColor.copy(alpha = 0.82f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -424,15 +619,16 @@ internal fun FilesDisconnectedOriginCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun RoundedLinearProgressBar(
+internal fun ExpressiveWavyStorageProgress(
     progress: Float,
     fillColor: Color,
     trackColor: Color,
+    animationsEnabled: Boolean = rememberAnimationsEnabled(),
     modifier: Modifier = Modifier,
 ) {
-    val animationsEnabled = rememberAnimationsEnabled()
-    val animated = remember { Animatable(if (animationsEnabled) 0f else progress) }
+    val animated = remember { Animatable(if (animationsEnabled) 0f else progress.coerceIn(0f, 1f)) }
     LaunchedEffect(progress, animationsEnabled) {
         if (animationsEnabled) {
             animated.animateTo(progress.coerceIn(0f, 1f), animationSpec = expressiveSpring())
@@ -440,29 +636,15 @@ private fun RoundedLinearProgressBar(
             animated.animateTo(progress.coerceIn(0f, 1f), animationSpec = snap())
         }
     }
-    Canvas(
-        modifier =
-            modifier
-                .height(8.dp),
-    ) {
-        val radius = CornerRadius(size.height / 2f, size.height / 2f)
-        drawRoundRect(
-            color = trackColor,
-            topLeft = Offset.Zero,
-            size = size,
-            cornerRadius = radius,
-        )
-        val fraction = animated.value.coerceIn(0f, 1f)
-        val fillWidth = (size.width * fraction).coerceAtLeast(if (fraction > 0f) size.height else 0f)
-        if (fillWidth > 0f) {
-            drawRoundRect(
-                color = fillColor,
-                topLeft = Offset.Zero,
-                size = Size(fillWidth.coerceAtMost(size.width), size.height),
-                cornerRadius = radius,
-            )
-        }
-    }
+    LinearWavyProgressIndicator(
+        progress = { animated.value.coerceIn(0f, 1f) },
+        color = fillColor,
+        trackColor = trackColor,
+        amplitude = { value -> if (animationsEnabled && value > 0.02f && value < 0.99f) 0.55f else 0f },
+        wavelength = 28.dp,
+        waveSpeed = if (animationsEnabled) 14.dp else 0.dp,
+        modifier = modifier,
+    )
 }
 
 internal data class FilesCategoryVisual(
@@ -476,89 +658,209 @@ internal data class FilesCategoryVisual(
 )
 
 @Composable
+internal fun categoryTonalFamily(
+    category: FileCategory,
+    isDark: Boolean,
+): CategoryTonalFamily =
+    when (category) {
+        // Documentos: Violeta (~290°)
+        FileCategory.DOCUMENTS ->
+            if (isDark) {
+                CategoryTonalFamily(
+                    primary = GavetaCategoryDocDark,
+                    onPrimary = GavetaCategoryDocOnPrimaryDark,
+                    container = GavetaCategoryDocContainerDark,
+                    onContainer = GavetaCategoryOnDocContainerDark,
+                )
+            } else {
+                CategoryTonalFamily(
+                    primary = GavetaCategoryDoc,
+                    onPrimary = Color.White,
+                    container = GavetaCategoryDocContainerLight,
+                    onContainer = GavetaCategoryOnDocContainerLight,
+                )
+            }
+        // Imagens: Teal (~180°)
+        FileCategory.IMAGES ->
+            if (isDark) {
+                CategoryTonalFamily(
+                    primary = GavetaCategoryImgDark,
+                    onPrimary = GavetaCategoryImgOnPrimaryDark,
+                    container = GavetaCategoryImgContainerDark,
+                    onContainer = GavetaCategoryOnImgContainerDark,
+                )
+            } else {
+                CategoryTonalFamily(
+                    primary = GavetaCategoryImg,
+                    onPrimary = Color.White,
+                    container = GavetaCategoryImgContainerLight,
+                    onContainer = GavetaCategoryOnImgContainerLight,
+                )
+            }
+        // Vídeos: Azul-índigo (~250°), mais claro que o primário
+        FileCategory.VIDEOS ->
+            if (isDark) {
+                CategoryTonalFamily(
+                    primary = GavetaCategoryVidDark,
+                    onPrimary = GavetaCategoryVidOnPrimaryDark,
+                    container = GavetaCategoryVidContainerDark,
+                    onContainer = GavetaCategoryOnVidContainerDark,
+                )
+            } else {
+                CategoryTonalFamily(
+                    primary = GavetaCategoryVid,
+                    onPrimary = Color.White,
+                    container = GavetaCategoryVidContainerLight,
+                    onContainer = GavetaCategoryOnVidContainerLight,
+                )
+            }
+        // Músicas: Rosa (~340°)
+        FileCategory.AUDIO ->
+            if (isDark) {
+                CategoryTonalFamily(
+                    primary = GavetaCategoryAudDark,
+                    onPrimary = GavetaCategoryAudOnPrimaryDark,
+                    container = GavetaCategoryAudContainerDark,
+                    onContainer = GavetaCategoryOnAudContainerDark,
+                )
+            } else {
+                CategoryTonalFamily(
+                    primary = GavetaCategoryAud,
+                    onPrimary = Color.White,
+                    container = GavetaCategoryAudContainerLight,
+                    onContainer = GavetaCategoryOnAudContainerLight,
+                )
+            }
+        // Compactados: Âmbar (~45°)
+        FileCategory.ARCHIVES ->
+            if (isDark) {
+                CategoryTonalFamily(
+                    primary = GavetaCategoryZipDark,
+                    onPrimary = GavetaCategoryZipOnPrimaryDark,
+                    container = GavetaCategoryZipContainerDark,
+                    onContainer = GavetaCategoryOnZipContainerDark,
+                )
+            } else {
+                CategoryTonalFamily(
+                    primary = GavetaCategoryZip,
+                    onPrimary = Color.White,
+                    container = GavetaCategoryZipContainerLight,
+                    onContainer = GavetaCategoryOnZipContainerLight,
+                )
+            }
+        // APKs: Verde (~140°)
+        FileCategory.APKS ->
+            if (isDark) {
+                CategoryTonalFamily(
+                    primary = GavetaCategoryApkDark,
+                    onPrimary = GavetaCategoryApkOnPrimaryDark,
+                    container = GavetaCategoryApkContainerDark,
+                    onContainer = GavetaCategoryOnApkContainerDark,
+                )
+            } else {
+                CategoryTonalFamily(
+                    primary = GavetaCategoryApk,
+                    onPrimary = Color.White,
+                    container = GavetaCategoryApkContainerLight,
+                    onContainer = GavetaCategoryOnApkContainerLight,
+                )
+            }
+        // Recentes / Mais: azul primário do app
+        FileCategory.RECENT, FileCategory.MORE ->
+            CategoryTonalFamily(
+                primary = MaterialTheme.colorScheme.primary,
+                onPrimary = MaterialTheme.colorScheme.onPrimary,
+                container = MaterialTheme.colorScheme.primaryContainer,
+                onContainer = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+    }
+
+@Composable
 internal fun filesCategoryVisual(
     category: FileCategory,
     isDark: Boolean,
-): FilesCategoryVisual =
-    when (category) {
+): FilesCategoryVisual {
+    val family = categoryTonalFamily(category, isDark)
+    return when (category) {
         FileCategory.DOCUMENTS ->
             FilesCategoryVisual(
                 labelRes = R.string.cat_documents,
                 iconRes = R.drawable.solar_document_outline,
                 shape = SquircleShape,
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                onContainerColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                badgeColor = if (isDark) GavetaCategoryDocDark else GavetaCategoryDoc,
-                badgeIconColor = MaterialTheme.colorScheme.onTertiary,
+                containerColor = family.container,
+                onContainerColor = family.onContainer,
+                badgeColor = family.primary,
+                badgeIconColor = family.onPrimary,
             )
         FileCategory.IMAGES ->
             FilesCategoryVisual(
                 labelRes = R.string.cat_images,
                 iconRes = R.drawable.solar_image_outline,
                 shape = Cookie8Shape,
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                onContainerColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                badgeColor = if (isDark) GavetaCategoryImgDark else GavetaCategoryImg,
-                badgeIconColor = MaterialTheme.colorScheme.onSecondary,
+                containerColor = family.container,
+                onContainerColor = family.onContainer,
+                badgeColor = family.primary,
+                badgeIconColor = family.onPrimary,
             )
         FileCategory.VIDEOS ->
             FilesCategoryVisual(
                 labelRes = R.string.cat_videos,
                 iconRes = R.drawable.solar_video_outline,
                 shape = OrganicPillShape,
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                onContainerColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                badgeColor = if (isDark) GavetaCategoryVidDark else GavetaCategoryVid,
-                badgeIconColor = MaterialTheme.colorScheme.onSecondary,
+                containerColor = family.container,
+                onContainerColor = family.onContainer,
+                badgeColor = family.primary,
+                badgeIconColor = family.onPrimary,
             )
         FileCategory.AUDIO ->
             FilesCategoryVisual(
                 labelRes = R.string.cat_audio,
                 iconRes = R.drawable.solar_audio_outline,
                 shape = Flower6Shape,
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                onContainerColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                badgeColor = if (isDark) GavetaCategoryAudDark else GavetaCategoryAud,
-                badgeIconColor = MaterialTheme.colorScheme.onSecondary,
+                containerColor = family.container,
+                onContainerColor = family.onContainer,
+                badgeColor = family.primary,
+                badgeIconColor = family.onPrimary,
             )
         FileCategory.ARCHIVES ->
             FilesCategoryVisual(
                 labelRes = R.string.cat_archives,
                 iconRes = R.drawable.solar_archive_outline,
                 shape = Clover4Shape,
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                onContainerColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                badgeColor = if (isDark) GavetaCategoryZipDark else GavetaCategoryZip,
-                badgeIconColor = MaterialTheme.colorScheme.onTertiary,
+                containerColor = family.container,
+                onContainerColor = family.onContainer,
+                badgeColor = family.primary,
+                badgeIconColor = family.onPrimary,
             )
         FileCategory.APKS ->
             FilesCategoryVisual(
                 labelRes = R.string.cat_apks,
                 iconRes = R.drawable.solar_apk_outline,
                 shape = Cookie12Shape,
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                onContainerColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                badgeColor = if (isDark) GavetaCategoryApkDark else GavetaCategoryApk,
-                badgeIconColor = MaterialTheme.colorScheme.onTertiary,
+                containerColor = family.container,
+                onContainerColor = family.onContainer,
+                badgeColor = family.primary,
+                badgeIconColor = family.onPrimary,
             )
         FileCategory.RECENT ->
             FilesCategoryVisual(
                 labelRes = R.string.cat_recent,
                 iconRes = R.drawable.solar_history_outline,
                 shape = SquircleShape,
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                onContainerColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                badgeColor = MaterialTheme.colorScheme.primary,
-                badgeIconColor = MaterialTheme.colorScheme.onPrimary,
+                containerColor = family.container,
+                onContainerColor = family.onContainer,
+                badgeColor = family.primary,
+                badgeIconColor = family.onPrimary,
             )
         FileCategory.MORE ->
             FilesCategoryVisual(
                 labelRes = R.string.cat_more,
                 iconRes = R.drawable.solar_file_outline,
                 shape = Flower6Shape,
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                onContainerColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                badgeColor = MaterialTheme.colorScheme.primary,
-                badgeIconColor = MaterialTheme.colorScheme.onPrimary,
+                containerColor = family.container,
+                onContainerColor = family.onContainer,
+                badgeColor = family.primary,
+                badgeIconColor = family.onPrimary,
             )
     }
+}

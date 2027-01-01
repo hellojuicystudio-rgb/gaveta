@@ -28,6 +28,20 @@ Este arquivo registra fontes de assets e dependências planejadas ou incorporada
 - **Arquivo de licença no Gaveta:** quando os arquivos da fonte forem incorporados, manter o arquivo upstream `LICENSE.txt` com esse nome exato em `third_party/inter/LICENSE.txt`, sem renomear.
 - **Estado:** fonte aprovada pelo titular em 2026-12-29. Nenhum arquivo de fonte foi incluído ao repositório. Ao incorporar, registrar aqui a versão, o arquivo exato usado e eventuais modificações.
 
+## Roboto Flex — fonte variável incorporada ao app
+
+- **Uso:** tipografia variável com eixos de peso (`wght`) e largura (`wdth`) para títulos, cards, textos de apoio e números tabulares (`res/font/roboto_flex.ttf`).
+- **Autor/copyright:** Google / The Roboto Project Authors.
+- **Licença:** SIL Open Font License 1.1 (SIL OFL 1.1).
+- **Origem:** Google Fonts (via `font-util`).
+
+## AndroidX Graphics Shapes & Material 3 Expressive
+
+- **Uso:** `androidx.graphics:graphics-shapes:1.1.0` e `androidx.compose.material3:material3:1.5.0-alpha04` para `Morph`, `MaterialShapes`, `LinearWavyProgressIndicator` e `LoadingIndicator`.
+- **Licença:** Apache-2.0 (AndroidX / Google).
+- **Versão mínima de Android:** API 23+ (app usa `minSdk = 26`).
+
+
 ## Logo do Gaveta — asset próprio
 
 - **Origem:** asset próprio do Gaveta, desenvolvido separadamente e não derivado da PixilUI Icons nem de outro projeto.

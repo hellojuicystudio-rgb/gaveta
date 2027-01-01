@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M5.5,3.5H8.5C9.6,3.5 10.5,4.4 10.5,5.5V8.5C10.5,9.6 9.6,10.5 8.5,10.5H5.5C4.4,10.5 3.5,9.6 3.5,8.5V5.5C3.5,4.4 4.4,3.5 5.5,3.5Z"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M15.5,3.5H18.5C19.6,3.5 20.5,4.4 20.5,5.5V8.5C20.5,9.6 19.6,10.5 18.5,10.5H15.5C14.4,10.5 13.5,9.6 13.5,8.5V5.5C13.5,4.4 14.4,3.5 15.5,3.5Z"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M5.5,13.5H8.5C9.6,13.5 10.5,14.4 10.5,15.5V18.5C10.5,19.6 9.6,20.5 8.5,20.5H5.5C4.4,20.5 3.5,19.6 3.5,18.5V15.5C3.5,14.4 4.4,13.5 5.5,13.5Z"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M15.5,13.5H18.5C19.6,13.5 20.5,14.4 20.5,15.5V18.5C20.5,19.6 19.6,20.5 18.5,20.5H15.5C14.4,20.5 13.5,19.6 13.5,18.5V15.5C13.5,14.4 14.4,13.5 15.5,13.5Z"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineJoin="round" />
+</vector>

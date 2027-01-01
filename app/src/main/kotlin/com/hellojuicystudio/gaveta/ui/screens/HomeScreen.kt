@@ -17,12 +17,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,19 +34,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,9 +60,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -70,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hellojuicystudio.gaveta.R
 import com.hellojuicystudio.gaveta.core.model.FileItem
+import com.hellojuicystudio.gaveta.data.AppNotification
 import com.hellojuicystudio.gaveta.data.CategoryCount
 import com.hellojuicystudio.gaveta.data.FileCategory
 import com.hellojuicystudio.gaveta.data.Formatters
@@ -77,6 +85,7 @@ import com.hellojuicystudio.gaveta.data.HomeChartInsights
 import com.hellojuicystudio.gaveta.data.HomeSuggestion
 import com.hellojuicystudio.gaveta.data.IndexedFileItem
 import com.hellojuicystudio.gaveta.data.LastOpenedFile
+import com.hellojuicystudio.gaveta.data.NotificationGroup
 import com.hellojuicystudio.gaveta.data.SourceKind
 import com.hellojuicystudio.gaveta.data.StorageOverview
 import com.hellojuicystudio.gaveta.data.StorageSource
@@ -87,14 +96,17 @@ import com.hellojuicystudio.gaveta.ui.components.Cookie12Shape
 import com.hellojuicystudio.gaveta.ui.components.Cookie8Shape
 import com.hellojuicystudio.gaveta.ui.components.DynamicGreetingMessage
 import com.hellojuicystudio.gaveta.ui.components.DynamicGreetingSlot
+import com.hellojuicystudio.gaveta.ui.components.ExpressivePullToRefreshBox
 import com.hellojuicystudio.gaveta.ui.components.Flower6Shape
 import com.hellojuicystudio.gaveta.ui.components.GreetingToken
 import com.hellojuicystudio.gaveta.ui.components.LargestFilesChartCard
+import com.hellojuicystudio.gaveta.ui.components.MorphingCategoryBadge
 import com.hellojuicystudio.gaveta.ui.components.ObserveScrollDirection
 import com.hellojuicystudio.gaveta.ui.components.OrganicIconBadge
 import com.hellojuicystudio.gaveta.ui.components.OrganicPillShape
 import com.hellojuicystudio.gaveta.ui.components.SquircleShape
 import com.hellojuicystudio.gaveta.ui.components.WeeklyActivityChartCard
+import com.hellojuicystudio.gaveta.ui.components.expressiveDepthGradient
 import com.hellojuicystudio.gaveta.ui.components.expressivePressScale
 import com.hellojuicystudio.gaveta.ui.components.expressiveSpring
 import com.hellojuicystudio.gaveta.ui.components.rememberAnimationsEnabled
@@ -113,6 +125,8 @@ import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryVidDark
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryZip
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryZipDark
 import com.hellojuicystudio.gaveta.ui.theme.LocalGavetaColors
+import com.hellojuicystudio.gaveta.ui.theme.rememberAnimatedCardTitleStyle
+import com.hellojuicystudio.gaveta.ui.theme.tabularBold
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
@@ -124,6 +138,7 @@ private const val MESSAGE_ROTATE_INTERVAL_MS = 4500L
 private val LargeCardShape = RoundedCornerShape(28.dp)
 private val ActionCardShape = RoundedCornerShape(32.dp)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     sources: List<StorageSource>,
@@ -134,12 +149,17 @@ fun HomeScreen(
     homeCharts: HomeChartInsights,
     lastOpenedFile: LastOpenedFile?,
     overview: StorageOverview?,
+    notifications: List<AppNotification>,
+    unreadNotificationCount: Int,
+    onOpenNotifications: () -> Unit,
     onOpenCategory: (FileCategory) -> Unit,
     onOpenSuggestion: (HomeSuggestion) -> Unit,
     onOpenLastOpened: () -> Unit,
     onOpenRecentFile: (IndexedFileItem) -> Unit,
     onConnectSafFolder: () -> Unit,
     onImportFiles: () -> Unit,
+    isRefreshing: Boolean,
+    refreshSucceededEvent: Int,
     onRefresh: () -> Unit,
     onSearchShrinkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -147,10 +167,10 @@ fun HomeScreen(
     val extended = LocalGavetaColors.current
     val animationsEnabled = rememberAnimationsEnabled()
     val listState = rememberLazyListState()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     ObserveScrollDirection(listState = listState, onShrinkChange = onSearchShrinkChange)
 
     val countMap = categoryCounts.associate { it.category to it.count }
-    var showNoticesDialog by remember { mutableStateOf(false) }
 
     val todayChip =
         remember {
@@ -244,104 +264,34 @@ fun HomeScreen(
             )
         }
 
-    // Real notices strictly in priority order: full storage -> large files -> duplicates -> empty folders
+    // Same single source of truth as NotificationsSheet (no duplicate or hardcoded notices)
     val importantNotices =
-        remember(usedPercent, homeSuggestions, emptyFolderCount) {
-            buildList {
-                if (usedPercent != null && usedPercent >= 85) {
-                    add(
-                        DynamicGreetingMessage(
-                            id = "notice_low_space",
-                            primaryTokens =
-                                listOf(
-                                    GreetingToken.Word("Espaço em"),
-                                    GreetingToken.Word("$usedPercent%", highlighted = true),
-                                    GreetingToken.InlineIcon(R.drawable.solar_storage_outline, highlighted = true),
-                                ),
-                            secondaryTokens =
-                                listOf(
-                                    GreetingToken.Word("Revise arquivos para"),
-                                    GreetingToken.InlineIcon(R.drawable.solar_trash_outline, highlighted = true),
-                                    GreetingToken.Word("liberar espaço.", highlighted = true),
-                                ),
-                            chipLabel = "$usedPercent% em uso",
-                            chipIconRes = R.drawable.solar_warning_outline,
-                            isWarning = true,
+        remember(notifications) {
+            notifications.map { note ->
+                val iconRes =
+                    when (note.group) {
+                        NotificationGroup.STORAGE -> R.drawable.solar_storage_outline
+                        NotificationGroup.CLEANUP -> R.drawable.solar_trash_outline
+                        NotificationGroup.IMPORT ->
+                            if (note.isWarning) R.drawable.solar_warning_outline else R.drawable.solar_check_circle_outline
+                        NotificationGroup.ORIGINS -> R.drawable.solar_warning_outline
+                        NotificationGroup.UPDATE -> R.drawable.solar_update_outline
+                    }
+                DynamicGreetingMessage(
+                    id = "notif_${note.id}",
+                    primaryTokens =
+                        listOf(
+                            GreetingToken.InlineIcon(iconRes, highlighted = true),
+                            GreetingToken.Word(note.title, highlighted = true),
                         ),
-                    )
-                }
-                val largeSuggestion = homeSuggestions.find { it.kind == SuggestionKind.LARGE_FILES }
-                if (largeSuggestion != null) {
-                    val count = largeSuggestion.items.size
-                    val countLabel = if (count == 1) "1 arquivo grande" else "$count arquivos grandes"
-                    add(
-                        DynamicGreetingMessage(
-                            id = "notice_large_files",
-                            primaryTokens =
-                                listOf(
-                                    GreetingToken.Word("Você tem"),
-                                    GreetingToken.InlineIcon(R.drawable.solar_file_outline, highlighted = true),
-                                    GreetingToken.Word(countLabel, highlighted = true),
-                                ),
-                            secondaryTokens =
-                                listOf(
-                                    GreetingToken.Word("Acima de"),
-                                    GreetingToken.Word("100 MB", highlighted = true),
-                                    GreetingToken.Word("para revisar."),
-                                ),
-                            chipLabel = largeSuggestion.metricText,
-                            chipIconRes = R.drawable.solar_warning_outline,
-                            isWarning = true,
+                    secondaryTokens =
+                        listOf(
+                            GreetingToken.Word(note.detail),
                         ),
-                    )
-                }
-                val duplicateSuggestion = homeSuggestions.find { it.kind == SuggestionKind.DUPLICATES }
-                if (duplicateSuggestion != null) {
-                    val count = duplicateSuggestion.items.size
-                    add(
-                        DynamicGreetingMessage(
-                            id = "notice_duplicates",
-                            primaryTokens =
-                                listOf(
-                                    GreetingToken.Word("Há"),
-                                    GreetingToken.InlineIcon(R.drawable.solar_copy_outline, highlighted = true),
-                                    GreetingToken.Word("$count duplicados", highlighted = true),
-                                ),
-                            secondaryTokens =
-                                listOf(
-                                    GreetingToken.Word("Mesmo nome e tamanho para"),
-                                    GreetingToken.InlineIcon(R.drawable.solar_trash_outline, highlighted = true),
-                                    GreetingToken.Word("revisar."),
-                                ),
-                            chipLabel = duplicateSuggestion.metricText,
-                            chipIconRes = R.drawable.solar_info_outline,
-                            isWarning = true,
-                        ),
-                    )
-                }
-                if (emptyFolderCount > 0) {
-                    val label = if (emptyFolderCount == 1) "1 pasta vazia" else "$emptyFolderCount pastas vazias"
-                    add(
-                        DynamicGreetingMessage(
-                            id = "notice_empty_folders",
-                            primaryTokens =
-                                listOf(
-                                    GreetingToken.Word("Existem"),
-                                    GreetingToken.InlineIcon(R.drawable.solar_folder_open_outline, highlighted = true),
-                                    GreetingToken.Word(label, highlighted = true),
-                                ),
-                            secondaryTokens =
-                                listOf(
-                                    GreetingToken.Word("Você pode"),
-                                    GreetingToken.InlineIcon(R.drawable.solar_trash_outline, highlighted = true),
-                                    GreetingToken.Word("limpar sem perder dados."),
-                                ),
-                            chipLabel = if (emptyFolderCount == 1) "1 vazia" else "$emptyFolderCount vazias",
-                            chipIconRes = R.drawable.solar_info_outline,
-                            isWarning = false,
-                        ),
-                    )
-                }
+                    chipLabel = note.greetingChipLabel ?: note.actionLabel,
+                    chipIconRes = if (note.isWarning) R.drawable.solar_warning_outline else iconRes,
+                    isWarning = note.isWarning,
+                )
             }
         }
 
@@ -451,30 +401,54 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter,
             ) {
-                LazyColumn(
-                    state = listState,
+                val collapsedFraction = scrollBehavior.state.collapsedFraction.coerceIn(0f, 1f)
+                val density = LocalDensity.current
+                val headlineLineHeight = MaterialTheme.typography.headlineLarge.lineHeight
+                val bodyLargeLineHeight = MaterialTheme.typography.bodyLarge.lineHeight
+                val fixedGreetingHeight =
+                    remember(density, headlineLineHeight, bodyLargeLineHeight) {
+                        with(density) {
+                            (headlineLineHeight * 2).toDp() + 6.dp + (bodyLargeLineHeight * 2).toDp() + 2.dp + 48.dp
+                        }
+                    }
+                val fixedGreetingHeightPx =
+                    remember(density, fixedGreetingHeight) {
+                        with(density) { (fixedGreetingHeight + 12.dp).toPx() }
+                    }
+                LaunchedEffect(fixedGreetingHeightPx) {
+                    scrollBehavior.state.heightOffsetLimit = -fixedGreetingHeightPx
+                }
+
+                Column(
                     modifier =
                         Modifier
                             .fillMaxSize()
                             .widthIn(max = 640.dp)
-                            .statusBarsPadding(),
-                    contentPadding = PaddingValues(top = 16.dp, bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                            .nestedScroll(scrollBehavior.nestedScrollConnection),
                 ) {
-                    // Header: blue "G" organic badge left, circular bell button right
-                    item {
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 20.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
+                    // Pinned Material 3 TopAppBar driven by exitUntilCollapsedScrollBehavior (solid charcoal, no blur/glass)
+                    TopAppBar(
+                        title = {
+                            Text(
+                                text = greetingTitle,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier =
+                                    Modifier
+                                        .padding(start = 10.dp)
+                                        .graphicsLayer {
+                                            alpha = ((collapsedFraction - 0.30f) / 0.70f).coerceIn(0f, 1f)
+                                        },
+                            )
+                        },
+                        navigationIcon = {
                             Box(
                                 modifier =
                                     Modifier
-                                        .size(46.dp)
+                                        .padding(start = 16.dp)
+                                        .size(44.dp)
                                         .clip(SquircleShape)
                                         .background(extended.brandBlue)
                                         .testTag("home_logo_circle"),
@@ -485,14 +459,18 @@ fun HomeScreen(
                                     style =
                                         MaterialTheme.typography.headlineSmall.copy(
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 23.sp,
+                                            fontSize = 22.sp,
                                         ),
                                     color = extended.brandBlueOnFill,
                                 )
                             }
-
+                        },
+                        actions = {
                             val bellInteraction = remember { MutableInteractionSource() }
-                            Box(contentAlignment = Alignment.TopEnd) {
+                            Box(
+                                modifier = Modifier.padding(end = 12.dp),
+                                contentAlignment = Alignment.TopEnd,
+                            ) {
                                 Box(
                                     modifier =
                                         Modifier
@@ -504,7 +482,7 @@ fun HomeScreen(
                                             .clickable(
                                                 interactionSource = bellInteraction,
                                                 indication = null,
-                                                onClick = { showNoticesDialog = true },
+                                                onClick = onOpenNotifications,
                                             )
                                             .testTag("home_notifications_button"),
                                     contentAlignment = Alignment.Center,
@@ -516,55 +494,99 @@ fun HomeScreen(
                                         modifier = Modifier.size(22.dp),
                                     )
                                 }
-                                if (importantNotices.isNotEmpty()) {
+                                if (unreadNotificationCount > 0) {
                                     Box(
                                         modifier =
                                             Modifier
-                                                .padding(top = 10.dp, end = 10.dp)
-                                                .size(10.dp)
+                                                .padding(top = 6.dp, end = 6.dp)
+                                                .size(18.dp)
                                                 .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.primary),
-                                    )
+                                                .background(MaterialTheme.colorScheme.primary)
+                                                .testTag("home_notifications_badge"),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = if (unreadNotificationCount > 9) "9+" else unreadNotificationCount.toString(),
+                                            style = MaterialTheme.typography.labelSmall.tabularBold().copy(fontSize = 10.sp),
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            maxLines = 1,
+                                        )
+                                    }
                                 }
+                            }
+                        },
+                        windowInsets = WindowInsets.statusBars,
+                        colors =
+                            TopAppBarDefaults.topAppBarColors(
+                                containerColor = extended.headerCanvas,
+                                scrolledContainerColor = extended.headerCanvas,
+                                titleContentColor = MaterialTheme.colorScheme.onSurface,
+                                actionIconContentColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                    )
+
+                    // Fixed-height rotating greeting slot that collapses smoothly under the TopAppBar on scroll down
+                    val expandFraction = (1f - collapsedFraction).coerceIn(0f, 1f)
+                    Layout(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .background(extended.headerCanvas)
+                                .clipToBounds(),
+                        content = {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp, vertical = 6.dp)
+                                        .height(fixedGreetingHeight)
+                                        .graphicsLayer {
+                                            alpha = (1f - collapsedFraction * 1.45f).coerceIn(0f, 1f)
+                                        }
+                                        .pointerInput(messages.size) {
+                                            awaitEachGesture {
+                                                awaitFirstDown(requireUnconsumed = false)
+                                                isPaused = true
+                                                waitForUpOrCancellation()
+                                                isPaused = false
+                                            }
+                                        }
+                                        .testTag("home_rotating_message"),
+                            ) {
+                                DynamicGreetingSlot(
+                                    message = activeMessage,
+                                    animationsEnabled = animationsEnabled,
+                                    onChipClick = onOpenNotifications,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        },
+                    ) { measurables, constraints ->
+                        val placeable = measurables.first().measure(constraints.copy(minHeight = 0))
+                        val collapsedHeight = (placeable.height * expandFraction).toInt().coerceAtLeast(0)
+                        layout(constraints.maxWidth, collapsedHeight) {
+                            if (collapsedHeight > 0) {
+                                placeable.placeRelative(0, collapsedHeight - placeable.height)
                             }
                         }
                     }
 
-                    // 1. Saudação rotativa dinâmica com ícones inline, destaques em azul e altura fixa
-                    item {
-                        val density = LocalDensity.current
-                        val headlineLineHeight = MaterialTheme.typography.headlineLarge.lineHeight
-                        val bodyLargeLineHeight = MaterialTheme.typography.bodyLarge.lineHeight
-                        val fixedGreetingHeight =
-                            remember(density, headlineLineHeight, bodyLargeLineHeight) {
-                                with(density) {
-                                    (headlineLineHeight * 2).toDp() + 6.dp + (bodyLargeLineHeight * 2).toDp() + 2.dp + 48.dp
-                                }
-                            }
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 24.dp)
-                                    .height(fixedGreetingHeight)
-                                    .pointerInput(messages.size) {
-                                        awaitEachGesture {
-                                            awaitFirstDown(requireUnconsumed = false)
-                                            isPaused = true
-                                            waitForUpOrCancellation()
-                                            isPaused = false
-                                        }
-                                    }
-                                    .testTag("home_rotating_message"),
+                    ExpressivePullToRefreshBox(
+                        isRefreshing = isRefreshing,
+                        refreshSucceededEvent = refreshSucceededEvent,
+                        onRefresh = onRefresh,
+                        animationsEnabled = animationsEnabled,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                    ) {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
+                            verticalArrangement = Arrangement.spacedBy(24.dp),
                         ) {
-                            DynamicGreetingSlot(
-                                message = activeMessage,
-                                animationsEnabled = animationsEnabled,
-                                onChipClick = { showNoticesDialog = true },
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
 
                     // 2. Continuar de onde parou — Primary (Blue) tonal role
                     item {
@@ -607,8 +629,6 @@ fun HomeScreen(
                                     badgeIconColor = MaterialTheme.colorScheme.onTertiary,
                                     title = stringResource(R.string.home_cleanup_empty_title),
                                     subtitle = stringResource(R.string.home_cleanup_empty_subtitle),
-                                    actionLabel = stringResource(R.string.action_refresh),
-                                    onAction = onRefresh,
                                     tag = "home_cleanup_empty_card",
                                 )
                             } else {
@@ -697,50 +717,11 @@ fun HomeScreen(
                             )
                         }
                     }
+                    }
+                    }
                 }
             }
         }
-    }
-
-    if (showNoticesDialog) {
-        AlertDialog(
-            onDismissRequest = { showNoticesDialog = false },
-            title = { Text(stringResource(R.string.home_notifications)) },
-            text = {
-                if (importantNotices.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.home_notifications_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        importantNotices.forEach { notice ->
-                            Row(
-                                verticalAlignment = Alignment.Top,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Icon(
-                                    painter = painterResource(notice.chipIconRes ?: R.drawable.solar_info_outline),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp).padding(top = 2.dp),
-                                )
-                                Text(
-                                    text =
-                                        (notice.primaryTextPlain() + " " + notice.secondaryTextPlain()).trim(),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showNoticesDialog = false }) {
-                    Text(stringResource(R.string.action_close))
-                }
-            },
-        )
     }
 }
 
@@ -780,7 +761,11 @@ private fun ContinueCard(
     lastOpened: LastOpenedFile,
     onClick: () -> Unit,
 ) {
+    val extended = LocalGavetaColors.current
+    val animationsEnabled = rememberAnimationsEnabled()
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val titleStyle = rememberAnimatedCardTitleStyle(interactionSource, animationsEnabled)
     val (iconRes, _) = fileIconAndShape(lastOpened.item)
     val timeText =
         remember(lastOpened.openedAt) {
@@ -793,18 +778,27 @@ private fun ContinueCard(
         onClick = onClick,
         interactionSource = interactionSource,
         shape = LargeCardShape,
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        colors = CardDefaults.elevatedCardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
         modifier =
             Modifier
                 .fillMaxWidth()
-                .expressivePressScale(interactionSource)
+                .expressivePressScale(interactionSource, animationsEnabled)
                 .testTag("home_continue_card"),
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .expressiveDepthGradient(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        primaryColor = MaterialTheme.colorScheme.primary,
+                        onPrimaryColor = MaterialTheme.colorScheme.onPrimary,
+                        isDark = extended.isDark,
+                        animationsEnabled = animationsEnabled,
+                        isPressed = isPressed,
+                        pulseGlow = true,
+                    )
                     .padding(20.dp),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -819,14 +813,14 @@ private fun ContinueCard(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = lastOpened.item.name,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = titleStyle,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = "$timeText • ${lastOpened.sourceLabel}",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.80f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -864,23 +858,35 @@ private fun ContinueCard(
 
 @Composable
 private fun ConnectFolderEmptyCard(onConnectSafFolder: () -> Unit) {
+    val extended = LocalGavetaColors.current
+    val animationsEnabled = rememberAnimationsEnabled()
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val titleStyle = rememberAnimatedCardTitleStyle(interactionSource, animationsEnabled)
     ElevatedCard(
         onClick = onConnectSafFolder,
         interactionSource = interactionSource,
         shape = LargeCardShape,
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        colors = CardDefaults.elevatedCardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
         modifier =
             Modifier
                 .fillMaxWidth()
-                .expressivePressScale(interactionSource)
+                .expressivePressScale(interactionSource, animationsEnabled)
                 .testTag("home_continue_empty_card"),
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .expressiveDepthGradient(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        primaryColor = MaterialTheme.colorScheme.primary,
+                        onPrimaryColor = MaterialTheme.colorScheme.onPrimary,
+                        isDark = extended.isDark,
+                        animationsEnabled = animationsEnabled,
+                        isPressed = isPressed,
+                    )
                     .padding(20.dp),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -895,7 +901,7 @@ private fun ConnectFolderEmptyCard(onConnectSafFolder: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = stringResource(R.string.home_continue_empty_title),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = titleStyle,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Text(
@@ -938,7 +944,11 @@ private fun CleanupSuggestionCard(
     suggestion: HomeSuggestion,
     onClick: () -> Unit,
 ) {
+    val extended = LocalGavetaColors.current
+    val animationsEnabled = rememberAnimationsEnabled()
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val titleStyle = rememberAnimatedCardTitleStyle(interactionSource, animationsEnabled)
     val iconRes =
         when (suggestion.kind) {
             SuggestionKind.LARGE_FILES -> R.drawable.solar_storage_outline
@@ -956,18 +966,27 @@ private fun CleanupSuggestionCard(
         onClick = onClick,
         interactionSource = interactionSource,
         shape = LargeCardShape,
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+        colors = CardDefaults.elevatedCardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
         modifier =
             Modifier
                 .fillMaxWidth()
-                .expressivePressScale(interactionSource)
+                .expressivePressScale(interactionSource, animationsEnabled)
                 .testTag("suggestion_${suggestion.kind.name.lowercase()}"),
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .expressiveDepthGradient(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        primaryColor = MaterialTheme.colorScheme.tertiary,
+                        onPrimaryColor = MaterialTheme.colorScheme.onTertiary,
+                        isDark = extended.isDark,
+                        animationsEnabled = animationsEnabled,
+                        isPressed = isPressed,
+                        pulseGlow = true,
+                    )
                     .padding(20.dp),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -982,14 +1001,14 @@ private fun CleanupSuggestionCard(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = suggestion.title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = titleStyle,
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = suggestion.metricText,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.80f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -1029,27 +1048,111 @@ private fun ExpressiveEmptySectionCard(
     badgeIconColor: Color,
     title: String,
     subtitle: String,
-    actionLabel: String,
-    onAction: () -> Unit,
     tag: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
 ) {
+    val extended = LocalGavetaColors.current
+    val animationsEnabled = rememberAnimationsEnabled()
     val interactionSource = remember { MutableInteractionSource() }
-    ElevatedCard(
-        onClick = onAction,
-        interactionSource = interactionSource,
-        shape = LargeCardShape,
-        colors = CardDefaults.elevatedCardColors(containerColor = containerColor),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .expressivePressScale(interactionSource)
-                .testTag(tag),
-    ) {
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val titleStyle = rememberAnimatedCardTitleStyle(interactionSource, animationsEnabled)
+    val isNeutralSurface = containerColor == MaterialTheme.colorScheme.surfaceContainerHigh
+    val gradientPrimary = if (isNeutralSurface) MaterialTheme.colorScheme.surfaceContainerHighest else badgeColor
+    val gradientOnPrimary = if (isNeutralSurface) MaterialTheme.colorScheme.surfaceContainerLow else badgeIconColor
+    val cardModifier =
+        Modifier
+            .fillMaxWidth()
+            .then(if (onAction != null) Modifier.expressivePressScale(interactionSource, animationsEnabled) else Modifier)
+            .testTag(tag)
+    if (onAction != null) {
+        ElevatedCard(
+            onClick = onAction,
+            interactionSource = interactionSource,
+            shape = LargeCardShape,
+            colors = CardDefaults.elevatedCardColors(containerColor = Color.Transparent),
+            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
+            modifier = cardModifier,
+        ) {
+            ExpressiveEmptySectionCardBody(
+                iconRes = iconRes,
+                shape = shape,
+                containerColor = containerColor,
+                onContainerColor = onContainerColor,
+                badgeColor = badgeColor,
+                badgeIconColor = badgeIconColor,
+                gradientPrimary = gradientPrimary,
+                gradientOnPrimary = gradientOnPrimary,
+                isDark = extended.isDark,
+                animationsEnabled = animationsEnabled,
+                isPressed = isPressed,
+                title = title,
+                titleStyle = titleStyle,
+                subtitle = subtitle,
+                actionLabel = actionLabel,
+                onAction = onAction,
+            )
+        }
+    } else {
+        ElevatedCard(
+            shape = LargeCardShape,
+            colors = CardDefaults.elevatedCardColors(containerColor = Color.Transparent),
+            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
+            modifier = cardModifier,
+        ) {
+            ExpressiveEmptySectionCardBody(
+                iconRes = iconRes,
+                shape = shape,
+                containerColor = containerColor,
+                onContainerColor = onContainerColor,
+                badgeColor = badgeColor,
+                badgeIconColor = badgeIconColor,
+                gradientPrimary = gradientPrimary,
+                gradientOnPrimary = gradientOnPrimary,
+                isDark = extended.isDark,
+                animationsEnabled = animationsEnabled,
+                isPressed = false,
+                title = title,
+                titleStyle = titleStyle,
+                subtitle = subtitle,
+                actionLabel = null,
+                onAction = null,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExpressiveEmptySectionCardBody(
+    @DrawableRes iconRes: Int,
+    shape: Shape,
+    containerColor: Color,
+    onContainerColor: Color,
+    badgeColor: Color,
+    badgeIconColor: Color,
+    gradientPrimary: Color,
+    gradientOnPrimary: Color,
+    isDark: Boolean,
+    animationsEnabled: Boolean,
+    isPressed: Boolean,
+    title: String,
+    titleStyle: androidx.compose.ui.text.TextStyle,
+    subtitle: String,
+    actionLabel: String?,
+    onAction: (() -> Unit)?,
+) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .expressiveDepthGradient(
+                        containerColor = containerColor,
+                        primaryColor = gradientPrimary,
+                        onPrimaryColor = gradientOnPrimary,
+                        isDark = isDark,
+                        animationsEnabled = animationsEnabled,
+                        isPressed = isPressed,
+                    )
                     .padding(20.dp),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -1064,7 +1167,7 @@ private fun ExpressiveEmptySectionCard(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = titleStyle,
                     color = onContainerColor,
                 )
                 Text(
@@ -1073,25 +1176,26 @@ private fun ExpressiveEmptySectionCard(
                     color = onContainerColor.copy(alpha = 0.80f),
                 )
             }
-            FilledTonalButton(
-                onClick = onAction,
-                shape = CircleShape,
-                colors =
-                    ButtonDefaults.filledTonalButtonColors(
-                        containerColor = badgeColor.copy(alpha = 0.22f),
-                        contentColor = onContainerColor,
-                    ),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-                modifier = Modifier.height(48.dp),
-            ) {
-                Text(
-                    text = actionLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                )
+            if (actionLabel != null && onAction != null) {
+                FilledTonalButton(
+                    onClick = onAction,
+                    shape = CircleShape,
+                    colors =
+                        ButtonDefaults.filledTonalButtonColors(
+                            containerColor = badgeColor.copy(alpha = 0.22f),
+                            contentColor = onContainerColor,
+                        ),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                    modifier = Modifier.height(48.dp),
+                ) {
+                    Text(
+                        text = actionLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
         }
     }
-}
 
 @Composable
 private fun RecentFilesCard(
@@ -1116,7 +1220,14 @@ private fun RecentFilesCard(
                         modifier = Modifier.padding(horizontal = 20.dp),
                     )
                 }
+                val animationsEnabled = rememberAnimationsEnabled()
                 val interactionSource = remember { MutableInteractionSource() }
+                val titleStyle =
+                    rememberAnimatedCardTitleStyle(
+                        interactionSource = interactionSource,
+                        animationsEnabled = animationsEnabled,
+                        baseStyle = MaterialTheme.typography.titleMedium,
+                    )
                 val cat = Formatters.categoryFor(indexed.item) ?: FileCategory.MORE
                 val (_, iconRes, lightTint) = categoryMeta(cat)
                 val iconTint = categoryTintForMode(cat, extended.isDark, lightTint)
@@ -1135,7 +1246,7 @@ private fun RecentFilesCard(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .expressivePressScale(interactionSource)
+                            .expressivePressScale(interactionSource, animationsEnabled)
                             .clickable(
                                 interactionSource = interactionSource,
                                 indication = null,
@@ -1156,14 +1267,14 @@ private fun RecentFilesCard(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = indexed.item.name,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = titleStyle,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1217,32 +1328,44 @@ private fun CategoryButtonGroupStrip(
                     bottomEnd = endRadius,
                 )
 
+            val extended = LocalGavetaColors.current
             Surface(
                 onClick = { onOpenCategory(category) },
                 interactionSource = interactionSource,
                 shape = itemShape,
-                color = containerColor,
+                color = Color.Transparent,
                 modifier =
                     Modifier
                         .expressivePressScale(interactionSource, animationsEnabled)
                         .testTag("category_${category.name.lowercase()}"),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier =
+                        Modifier
+                            .expressiveDepthGradient(
+                                containerColor = containerColor,
+                                primaryColor = badgeBg,
+                                onPrimaryColor = badgeFg,
+                                isDark = extended.isDark,
+                                animationsEnabled = animationsEnabled,
+                                isPressed = isPressed,
+                            )
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    OrganicIconBadge(
+                    MorphingCategoryBadge(
                         iconRes = iconRes,
-                        shape = categoryOrganicShape(category),
                         containerColor = badgeBg,
                         iconTint = badgeFg,
+                        morphedToCircle = isPressed,
                         sizeDp = 38,
+                        animationsEnabled = animationsEnabled,
                     )
                     Column {
                         Text(
                             text = (countMap[category] ?: 0).toString(),
-                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+                            style = MaterialTheme.typography.titleLarge.tabularBold().copy(fontSize = 20.sp),
                             color = onContainerColor,
                             maxLines = 1,
                         )
@@ -1267,33 +1390,15 @@ private data class CategoryRoleColors(
 )
 
 @Composable
-private fun categoryExpressiveColors(category: FileCategory): CategoryRoleColors =
-    when (category) {
-        // Media categories -> Secondary (Teal / Verde-água)
-        FileCategory.IMAGES, FileCategory.VIDEOS, FileCategory.AUDIO ->
-            CategoryRoleColors(
-                container = MaterialTheme.colorScheme.secondaryContainer,
-                onContainer = MaterialTheme.colorScheme.onSecondaryContainer,
-                badgeBg = MaterialTheme.colorScheme.secondary,
-                badgeFg = MaterialTheme.colorScheme.onSecondary,
-            )
-        // Document / Archive / APK categories -> Tertiary (Violet / Lilac)
-        FileCategory.DOCUMENTS, FileCategory.ARCHIVES, FileCategory.APKS ->
-            CategoryRoleColors(
-                container = MaterialTheme.colorScheme.tertiaryContainer,
-                onContainer = MaterialTheme.colorScheme.onTertiaryContainer,
-                badgeBg = MaterialTheme.colorScheme.tertiary,
-                badgeFg = MaterialTheme.colorScheme.onTertiary,
-            )
-        // Recent / More -> Primary (Blue)
-        FileCategory.RECENT, FileCategory.MORE ->
-            CategoryRoleColors(
-                container = MaterialTheme.colorScheme.primaryContainer,
-                onContainer = MaterialTheme.colorScheme.onPrimaryContainer,
-                badgeBg = MaterialTheme.colorScheme.primary,
-                badgeFg = MaterialTheme.colorScheme.onPrimary,
-            )
-    }
+private fun categoryExpressiveColors(category: FileCategory): CategoryRoleColors {
+    val family = categoryTonalFamily(category, LocalGavetaColors.current.isDark)
+    return CategoryRoleColors(
+        container = family.container,
+        onContainer = family.onContainer,
+        badgeBg = family.primary,
+        badgeFg = family.onPrimary,
+    )
+}
 
 private fun categoryOrganicShape(category: FileCategory): Shape =
     when (category) {

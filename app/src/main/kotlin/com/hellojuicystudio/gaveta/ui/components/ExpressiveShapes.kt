@@ -115,6 +115,84 @@ val Flower6Shape: Shape = flowerShape(petals = 6, depth = 0.13f)
 val Clover4Shape: Shape = flowerShape(petals = 4, depth = 0.14f)
 val OrganicPillShape: Shape = CircleShape
 
+/**
+ * Custom folder silhouette with a top-left raised tab, smooth shoulder transition,
+ * and rounded body corners (default 24.dp).
+ */
+fun folderTabShape(
+    tabWidthFraction: Float = 0.42f,
+    tabHeightPx: Float = 0f,
+    tabHeightDp: Float = 14f,
+    cornerRadiusDp: Float = 24f,
+    shoulderWidthDp: Float = 22f,
+): Shape =
+    object : Shape {
+        override fun createOutline(
+            size: androidx.compose.ui.geometry.Size,
+            layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+            density: androidx.compose.ui.unit.Density,
+        ): androidx.compose.ui.graphics.Outline {
+            val w = size.width
+            val h = size.height
+            val rawTabH = if (tabHeightPx > 0f) tabHeightPx else with(density) { tabHeightDp.dp.toPx() }
+            val tabH = rawTabH.coerceIn(0f, h * 0.35f)
+            val r = with(density) { cornerRadiusDp.dp.toPx() }.coerceIn(0f, minOf(w * 0.25f, (h - tabH) * 0.45f))
+            val tabR = (r * 0.72f).coerceIn(0f, tabH * 0.95f)
+            val shoulder = with(density) { shoulderWidthDp.dp.toPx() }.coerceIn(4f, w * 0.25f)
+            val tabEnd = (w * tabWidthFraction).coerceIn(tabR + 4f, (w - r - shoulder).coerceAtLeast(tabR + 4f))
+            val bodyTopEndX = (tabEnd + shoulder).coerceAtMost(w - r)
+
+            val path =
+                androidx.compose.ui.graphics.Path().apply {
+                    // Start on left edge below tab top-left corner
+                    moveTo(0f, tabR)
+                    // Tab top-left rounded corner
+                    quadraticTo(0f, 0f, tabR, 0f)
+                    // Tab top edge
+                    lineTo(tabEnd - tabR * 0.3f, 0f)
+                    // Smooth S-curve shoulder descending from tab top to body top edge
+                    cubicTo(
+                        tabEnd + shoulder * 0.22f,
+                        0f,
+                        tabEnd + shoulder * 0.32f,
+                        tabH,
+                        bodyTopEndX,
+                        tabH,
+                    )
+                    // Body top edge to top-right corner
+                    lineTo(w - r, tabH)
+                    // Body top-right rounded corner
+                    quadraticTo(w, tabH, w, tabH + r)
+                    // Right edge
+                    lineTo(w, h - r)
+                    // Bottom-right rounded corner
+                    quadraticTo(w, h, w - r, h)
+                    // Bottom edge
+                    lineTo(r, h)
+                    // Bottom-left rounded corner
+                    quadraticTo(0f, h, 0f, h - r)
+                    close()
+                }
+            return androidx.compose.ui.graphics.Outline.Generic(path)
+        }
+    }
+
+val FolderTabCardShape: Shape =
+    folderTabShape(
+        tabWidthFraction = 0.40f,
+        tabHeightDp = 14f,
+        cornerRadiusDp = 24f,
+        shoulderWidthDp = 24f,
+    )
+
+val FolderTabWideCardShape: Shape =
+    folderTabShape(
+        tabWidthFraction = 0.30f,
+        tabHeightDp = 13f,
+        cornerRadiusDp = 24f,
+        shoulderWidthDp = 24f,
+    )
+
 @Composable
 fun OrganicIconBadge(
     @DrawableRes iconRes: Int,
@@ -151,7 +229,7 @@ fun Modifier.expressivePressScale(
 ): Modifier {
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
+        targetValue = if (isPressed && animationsEnabled) 0.97f else 1f,
         animationSpec = if (animationsEnabled) expressiveSpring() else snap(),
         label = "expressive_press_scale",
     )
