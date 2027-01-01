@@ -152,7 +152,7 @@ fun GavetaApp(viewModel: GavetaViewModel) {
             hasAllFilesAccess = AllFilesAccess.hasAccess(context)
             if (hasAllFilesAccess) viewModel.refreshAll()
         }
-    val requestAllFilesAccess = {
+    val requestAllFilesAccess: () -> Unit = {
         if (AllFilesAccess.usesSettingsScreen) {
             try {
                 context.startActivity(AllFilesAccess.appSettingsIntent(context))
