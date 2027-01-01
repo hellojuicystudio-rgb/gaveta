@@ -141,15 +141,13 @@ fun DocumentPreviewCard(
                     } else {
                         Modifier
                     },
-                )
-                .clip(DocCardShape)
+                ).clip(DocCardShape)
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = ripple(),
                     onClick = onClick,
                     onLongClick = onLongClick,
-                )
-                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+                ).then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -317,7 +315,17 @@ internal fun NoteRealPreviewBox(
             mutableStateOf(htmlBitmap != null)
         }
 
-        LaunchedEffect(noteType, item.sourceId, item.fileId, item.modifiedAt, item.sizeBytes, rawContent, isDark, thumbWidthPx, thumbHeightPx) {
+        LaunchedEffect(
+            noteType,
+            item.sourceId,
+            item.fileId,
+            item.modifiedAt,
+            item.sizeBytes,
+            rawContent,
+            isDark,
+            thumbWidthPx,
+            thumbHeightPx,
+        ) {
             if (noteType == NoteFileType.HTML && !rawContent.isNullOrBlank() && !htmlAttempted) {
                 htmlBitmap =
                     HtmlThumbnailCache.getOrRender(
@@ -388,6 +396,7 @@ internal fun NoteRealPreviewBox(
                         }
                     }
                 }
+
                 "html_ready" -> {
                     val bmp = htmlBitmap
                     if (bmp != null && !bmp.isRecycled) {
@@ -402,6 +411,7 @@ internal fun NoteRealPreviewBox(
                         DocumentFallbackOrganicIcon(noteType, badgeSizeDp = if (compactThumbnail) 36 else 56)
                     }
                 }
+
                 "md_ready" -> {
                     if (compactThumbnail) {
                         DocumentFallbackOrganicIcon(noteType, badgeSizeDp = 36)
@@ -418,6 +428,7 @@ internal fun NoteRealPreviewBox(
                         }
                     }
                 }
+
                 "txt_ready" -> {
                     if (compactThumbnail) {
                         Box(modifier = Modifier.fillMaxSize()) {
@@ -459,6 +470,7 @@ internal fun NoteRealPreviewBox(
                         }
                     }
                 }
+
                 else -> {
                     DocumentFallbackOrganicIcon(noteType, badgeSizeDp = if (compactThumbnail) 36 else 56)
                 }
@@ -563,6 +575,7 @@ private fun CompactMarkdownCardPreview(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+
                 trimmed.startsWith("- [x] ") || trimmed.startsWith("- [X] ") ||
                     trimmed.startsWith("[x] ") || trimmed.startsWith("[X] ") -> {
                     val text =
@@ -602,6 +615,7 @@ private fun CompactMarkdownCardPreview(
                         )
                     }
                 }
+
                 trimmed.startsWith("- [ ] ") || trimmed.startsWith("[ ] ") -> {
                     val text = trimmed.removePrefix("- [ ] ").removePrefix("[ ] ")
                     Row(
@@ -624,6 +638,7 @@ private fun CompactMarkdownCardPreview(
                         )
                     }
                 }
+
                 trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
                     val text = trimmed.drop(2)
                     Row(
@@ -646,9 +661,11 @@ private fun CompactMarkdownCardPreview(
                         )
                     }
                 }
+
                 rawLine.isBlank() -> {
                     Spacer(modifier = Modifier.height(2.dp))
                 }
+
                 else -> {
                     Text(
                         text = compactInlineMarkdown(rawLine, primary, codeBg),
@@ -685,6 +702,7 @@ private fun compactInlineMarkdown(
                         i += 2
                     }
                 }
+
                 text[i] == '*' -> {
                     val end = text.indexOf('*', i + 1)
                     if (end > i + 1) {
@@ -702,6 +720,7 @@ private fun compactInlineMarkdown(
                         i++
                     }
                 }
+
                 text[i] == '`' -> {
                     val end = text.indexOf('`', i + 1)
                     if (end > i + 1) {
@@ -720,6 +739,7 @@ private fun compactInlineMarkdown(
                         i++
                     }
                 }
+
                 else -> {
                     append(text[i])
                     i++

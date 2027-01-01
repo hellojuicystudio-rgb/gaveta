@@ -15,7 +15,9 @@ import java.net.URL
 import java.time.Instant
 
 sealed interface ReleaseCheckResult {
-    data class Found(val releases: List<Release>) : ReleaseCheckResult
+    data class Found(
+        val releases: List<Release>,
+    ) : ReleaseCheckResult
 
     data object Empty : ReleaseCheckResult
 
@@ -23,7 +25,9 @@ sealed interface ReleaseCheckResult {
 
     data object RateLimited : ReleaseCheckResult
 
-    data class Failure(val reason: String) : ReleaseCheckResult
+    data class Failure(
+        val reason: String,
+    ) : ReleaseCheckResult
 }
 
 interface ReleaseRepository {
@@ -56,7 +60,11 @@ class GitHubReleaseRepository(
                         val filtered = filterReleases(cachedReleases, includePrereleases)
                         if (filtered.isEmpty()) ReleaseCheckResult.Empty else ReleaseCheckResult.NotModified
                     }
-                    HttpURLConnection.HTTP_FORBIDDEN, 429 -> ReleaseCheckResult.RateLimited
+
+                    HttpURLConnection.HTTP_FORBIDDEN, 429 -> {
+                        ReleaseCheckResult.RateLimited
+                    }
+
                     HttpURLConnection.HTTP_OK -> {
                         connection.getHeaderField("ETag")?.let { cachedEtag = it }
                         val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -69,7 +77,10 @@ class GitHubReleaseRepository(
                             ReleaseCheckResult.Found(filtered)
                         }
                     }
-                    else -> ReleaseCheckResult.Failure("Resposta HTTP $code ao consultar releases.")
+
+                    else -> {
+                        ReleaseCheckResult.Failure("Resposta HTTP $code ao consultar releases.")
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -83,8 +94,7 @@ class GitHubReleaseRepository(
     private fun filterReleases(
         releases: List<Release>,
         includePrereleases: Boolean,
-    ): List<Release> =
-        if (includePrereleases) releases else releases.filter { !it.isPrerelease }
+    ): List<Release> = if (includePrereleases) releases else releases.filter { !it.isPrerelease }
 
     private fun parseReleases(jsonBody: String): List<Release> {
         val array = JSONArray(jsonBody)
@@ -96,7 +106,12 @@ class GitHubReleaseRepository(
             val title = obj.optString("name", "")
             val notes = obj.optString("body", "")
             val isPrerelease = obj.optBoolean("prerelease", false)
-            val publishedAt = obj.optString("published_at").takeIf { it.isNotBlank() }?.let { runCatching { Instant.parse(it) }.getOrNull() }
+            val publishedAt =
+                obj
+                    .optString(
+                        "published_at",
+                    ).takeIf { it.isNotBlank() }
+                    ?.let { runCatching { Instant.parse(it) }.getOrNull() }
             val assetsArray = obj.optJSONArray("assets") ?: JSONArray()
             val assets = mutableListOf<ReleaseAsset>()
             for (j in 0 until assetsArray.length()) {

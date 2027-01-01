@@ -4,6 +4,11 @@ package com.hellojuicystudio.gaveta.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.hellojuicystudio.gaveta.core.model.FileId
+import com.hellojuicystudio.gaveta.core.model.FileItem
+import com.hellojuicystudio.gaveta.core.model.FileItemType
+import com.hellojuicystudio.gaveta.core.model.Release
+import com.hellojuicystudio.gaveta.core.model.SourceId
 import com.hellojuicystudio.gaveta.data.AiAgentPreferenceStore
 import com.hellojuicystudio.gaveta.data.AiAgentRepository
 import com.hellojuicystudio.gaveta.data.AiChatMessage
@@ -19,19 +24,17 @@ import com.hellojuicystudio.gaveta.data.BlurSettingsState
 import com.hellojuicystudio.gaveta.data.BreadcrumbEntry
 import com.hellojuicystudio.gaveta.data.CategoryCount
 import com.hellojuicystudio.gaveta.data.FileCategory
+import com.hellojuicystudio.gaveta.data.FilePreviewLoader
 import com.hellojuicystudio.gaveta.data.GavetaResult
 import com.hellojuicystudio.gaveta.data.HomeChartInsights
 import com.hellojuicystudio.gaveta.data.HomeSuggestion
 import com.hellojuicystudio.gaveta.data.ImportNotificationEvent
 import com.hellojuicystudio.gaveta.data.IndexedFileItem
 import com.hellojuicystudio.gaveta.data.LastOpenedFile
-import com.hellojuicystudio.gaveta.data.FilePreviewLoader
 import com.hellojuicystudio.gaveta.data.NoteDraft
 import com.hellojuicystudio.gaveta.data.NoteDraftStore
 import com.hellojuicystudio.gaveta.data.NoteSummary
 import com.hellojuicystudio.gaveta.data.NotesSortOption
-import com.hellojuicystudio.gaveta.data.ThemePreferenceStore
-import com.hellojuicystudio.gaveta.data.buildNoteSummary
 import com.hellojuicystudio.gaveta.data.NotificationAction
 import com.hellojuicystudio.gaveta.data.ReleaseCheckResult
 import com.hellojuicystudio.gaveta.data.ReleaseRepository
@@ -39,13 +42,10 @@ import com.hellojuicystudio.gaveta.data.ShareableFile
 import com.hellojuicystudio.gaveta.data.StorageOverview
 import com.hellojuicystudio.gaveta.data.StorageRepository
 import com.hellojuicystudio.gaveta.data.StorageSource
+import com.hellojuicystudio.gaveta.data.ThemePreferenceStore
 import com.hellojuicystudio.gaveta.data.buildAppNotifications
+import com.hellojuicystudio.gaveta.data.buildNoteSummary
 import com.hellojuicystudio.gaveta.data.toPortugueseMessage
-import com.hellojuicystudio.gaveta.core.model.FileId
-import com.hellojuicystudio.gaveta.core.model.FileItem
-import com.hellojuicystudio.gaveta.core.model.FileItemType
-import com.hellojuicystudio.gaveta.core.model.Release
-import com.hellojuicystudio.gaveta.core.model.SourceId
 import com.hellojuicystudio.gaveta.ui.components.NoteFileType
 import com.hellojuicystudio.gaveta.ui.theme.ThemeMode
 import kotlinx.coroutines.CancellationException
@@ -82,9 +82,13 @@ sealed interface ReleaseUiState {
         val message: String? = null,
     ) : ReleaseUiState
 
-    data class Info(val message: String) : ReleaseUiState
+    data class Info(
+        val message: String,
+    ) : ReleaseUiState
 
-    data class Error(val message: String) : ReleaseUiState
+    data class Error(
+        val message: String,
+    ) : ReleaseUiState
 }
 
 data class PendingOperationDialog(
@@ -268,6 +272,7 @@ class GavetaViewModel(
                 is ApiKeyStoreResult.Success -> {
                     _uiState.update { it.copy(apiKeys = res.data, apiKeyError = null) }
                 }
+
                 is ApiKeyStoreResult.Error -> {
                     _uiState.update { it.copy(apiKeyError = res.message) }
                 }
@@ -291,6 +296,7 @@ class GavetaViewModel(
                         )
                     }
                 }
+
                 is ApiKeyStoreResult.Error -> {
                     _uiState.update { it.copy(apiKeyError = res.message) }
                 }
@@ -310,6 +316,7 @@ class GavetaViewModel(
                         )
                     }
                 }
+
                 is ApiKeyStoreResult.Error -> {
                     _uiState.update { it.copy(apiKeyError = res.message) }
                 }
@@ -363,7 +370,10 @@ class GavetaViewModel(
         if (trimmed.isEmpty() || _uiState.value.isAiResponding) return
         val userMsg = AiChatMessage(isUser = true, text = trimmed)
         val now = Instant.now()
-        val sessionId = _uiState.value.activeAiSessionId ?: java.util.UUID.randomUUID().toString()
+        val sessionId =
+            _uiState.value.activeAiSessionId ?: java.util.UUID
+                .randomUUID()
+                .toString()
         _uiState.update { state ->
             val updatedMessages = state.aiMessages + userMsg
             val existingSession = state.aiSessions.find { it.id == sessionId }
@@ -433,8 +443,14 @@ class GavetaViewModel(
 
     fun applyAiAction(action: AiProposedAction) {
         when (action) {
-            is AiProposedAction.OpenCategory -> openCategory(action.category)
-            is AiProposedAction.CreateFolder -> createFolder(action.folderName)
+            is AiProposedAction.OpenCategory -> {
+                openCategory(action.category)
+            }
+
+            is AiProposedAction.CreateFolder -> {
+                createFolder(action.folderName)
+            }
+
             is AiProposedAction.OpenSuggestion -> {
                 val match = _uiState.value.homeSuggestions.find { it.kind == action.kind }
                 if (match != null) {
@@ -464,7 +480,10 @@ class GavetaViewModel(
             )
         }
         when (tab) {
-            GavetaTab.HOME -> refreshHome()
+            GavetaTab.HOME -> {
+                refreshHome()
+            }
+
             GavetaTab.FILES -> {
                 refreshHome()
                 if (_uiState.value.overview == null) refreshOverview()
@@ -473,8 +492,14 @@ class GavetaViewModel(
                     if (first != null) openSource(first)
                 }
             }
-            GavetaTab.AI_CHAT -> refreshHome()
-            GavetaTab.SETTINGS -> Unit
+
+            GavetaTab.AI_CHAT -> {
+                refreshHome()
+            }
+
+            GavetaTab.SETTINGS -> {
+                Unit
+            }
         }
     }
 
@@ -562,6 +587,7 @@ class GavetaViewModel(
                             )
                         }
                     }
+
                     is GavetaResult.Failure -> {
                         _uiState.update {
                             it.copy(
@@ -716,7 +742,10 @@ class GavetaViewModel(
                     val noteItems =
                         res.data.filter { indexed ->
                             val lowerName = indexed.item.name.lowercase()
-                            val mime = indexed.item.mimeType?.lowercase().orEmpty()
+                            val mime =
+                                indexed.item.mimeType
+                                    ?.lowercase()
+                                    .orEmpty()
                             lowerName.endsWith(".txt") ||
                                 lowerName.endsWith(".md") ||
                                 lowerName.endsWith(".html") ||
@@ -757,14 +786,13 @@ class GavetaViewModel(
                         )
                     }
                 }
+
                 is GavetaResult.Failure -> {
                     _uiState.update { it.copy(isLoadingNotes = false) }
                 }
             }
         }
     }
-
-
 
     fun consumeSnackbar() {
         _uiState.update { it.copy(snackbarMessage = null) }
@@ -797,7 +825,13 @@ class GavetaViewModel(
                 )
             }
             if (updatedActive != null && _uiState.value.activeCategory == null && _uiState.value.activeSuggestion == null) {
-                loadDirectory(updatedActive.sourceId, _uiState.value.breadcrumbs.lastOrNull()?.fileId?.let(::FileId))
+                loadDirectory(
+                    updatedActive.sourceId,
+                    _uiState.value.breadcrumbs
+                        .lastOrNull()
+                        ?.fileId
+                        ?.let(::FileId),
+                )
             }
             refreshOverview()
         }
@@ -836,17 +870,26 @@ class GavetaViewModel(
                                 refreshedSuggestion = match
                                 refreshedCategoryItems = match?.items.orEmpty()
                             }
+
                             current.activeCategory != null -> {
                                 when (val res = storageRepository.listAllByCategory(current.activeCategory)) {
-                                    is GavetaResult.Success -> refreshedCategoryItems = res.data
+                                    is GavetaResult.Success -> {
+                                        refreshedCategoryItems = res.data
+                                    }
+
                                     is GavetaResult.Failure -> {
                                         browserError = res.error.toPortugueseMessage()
                                         activeReloadFailed = true
                                     }
                                 }
                             }
+
                             updatedActive != null -> {
-                                val parentId = current.breadcrumbs.lastOrNull()?.fileId?.let(::FileId)
+                                val parentId =
+                                    current.breadcrumbs
+                                        .lastOrNull()
+                                        ?.fileId
+                                        ?.let(::FileId)
                                 when (val res = storageRepository.listChildren(updatedActive.sourceId, parentId)) {
                                     is GavetaResult.Success -> {
                                         refreshedItems = res.data
@@ -869,6 +912,7 @@ class GavetaViewModel(
                                                 emptyMap()
                                             }
                                     }
+
                                     is GavetaResult.Failure -> {
                                         browserError = res.error.toPortugueseMessage()
                                         activeReloadFailed = true
@@ -955,7 +999,9 @@ class GavetaViewModel(
     ) {
         val label =
             sourceLabel
-                ?: _uiState.value.sources.find { it.sourceId == item.sourceId }?.label
+                ?: _uiState.value.sources
+                    .find { it.sourceId == item.sourceId }
+                    ?.label
                 ?: "Espaço do app"
         _uiState.update {
             it.copy(lastOpenedFile = LastOpenedFile(item = item, sourceLabel = label, openedAt = Instant.now()))
@@ -1055,6 +1101,7 @@ class GavetaViewModel(
                         )
                     }
                 }
+
                 is GavetaResult.Failure -> {
                     _uiState.update {
                         it.copy(
@@ -1167,7 +1214,13 @@ class GavetaViewModel(
         }
         val active = _uiState.value.activeSource ?: _uiState.value.sources.firstOrNull()
         if (active != null && _uiState.value.items.isEmpty()) {
-            loadDirectory(active.sourceId, _uiState.value.breadcrumbs.lastOrNull()?.fileId?.let(::FileId))
+            loadDirectory(
+                active.sourceId,
+                _uiState.value.breadcrumbs
+                    .lastOrNull()
+                    ?.fileId
+                    ?.let(::FileId),
+            )
         }
     }
 
@@ -1240,7 +1293,13 @@ class GavetaViewModel(
             openCategory(state.activeCategory)
         } else {
             val source = state.activeSource ?: return
-            loadDirectory(source.sourceId, state.breadcrumbs.lastOrNull()?.fileId?.let(::FileId))
+            loadDirectory(
+                source.sourceId,
+                state.breadcrumbs
+                    .lastOrNull()
+                    ?.fileId
+                    ?.let(::FileId),
+            )
         }
         refreshHome()
     }
@@ -1280,6 +1339,7 @@ class GavetaViewModel(
                         _uiState.update { it.copy(folderChildCounts = emptyMap(), folderPreviewItems = emptyMap()) }
                     }
                 }
+
                 is GavetaResult.Failure -> {
                     _uiState.update {
                         it.copy(
@@ -1298,14 +1358,21 @@ class GavetaViewModel(
     fun requestToggleDockSheet() {
         _uiState.update { state ->
             when (state.dockSheetState) {
-                DockSheetState.CLOSED ->
+                DockSheetState.CLOSED -> {
                     state.copy(
                         dockSheetState = DockSheetState.OPENING,
                         isSearchExpanded = false,
                     )
-                DockSheetState.OPEN -> state.copy(dockSheetState = DockSheetState.CLOSING)
+                }
+
+                DockSheetState.OPEN -> {
+                    state.copy(dockSheetState = DockSheetState.CLOSING)
+                }
+
                 // Ignore rapid taps while mid-transition
-                DockSheetState.OPENING, DockSheetState.CLOSING -> state
+                DockSheetState.OPENING, DockSheetState.CLOSING -> {
+                    state
+                }
             }
         }
     }
@@ -1405,7 +1472,15 @@ class GavetaViewModel(
     fun createFolder(name: String) {
         val state = _uiState.value
         val source = state.activeSource ?: state.sources.firstOrNull() ?: return
-        val parentId = if (state.activeCategory == null) state.breadcrumbs.lastOrNull()?.fileId?.let(::FileId) else null
+        val parentId =
+            if (state.activeCategory == null) {
+                state.breadcrumbs
+                    .lastOrNull()
+                    ?.fileId
+                    ?.let(::FileId)
+            } else {
+                null
+            }
         viewModelScope.launch {
             _uiState.update { it.copy(showNewFolderDialog = false, isBusy = true) }
             when (val res = storageRepository.createFolder(source.sourceId, parentId, name)) {
@@ -1421,6 +1496,7 @@ class GavetaViewModel(
                     }
                     refreshCurrentView()
                 }
+
                 is GavetaResult.Failure -> {
                     _uiState.update { it.copy(isBusy = false, snackbarMessage = res.error.toPortugueseMessage()) }
                 }
@@ -1445,7 +1521,10 @@ class GavetaViewModel(
             } else if (state.activeCategory != null) {
                 null
             } else {
-                state.breadcrumbs.lastOrNull()?.fileId?.let(::FileId)
+                state.breadcrumbs
+                    .lastOrNull()
+                    ?.fileId
+                    ?.let(::FileId)
             }
         viewModelScope.launch {
             _uiState.update {
@@ -1483,6 +1562,7 @@ class GavetaViewModel(
                     }
                     refreshCurrentView()
                 }
+
                 is GavetaResult.Failure -> {
                     _uiState.update { it.copy(isBusy = false, snackbarMessage = res.error.toPortugueseMessage()) }
                 }
@@ -1499,6 +1579,7 @@ class GavetaViewModel(
                     _uiState.update { it.copy(isBusy = false, snackbarMessage = "Pasta SAF conectada.") }
                     openSource(res.data)
                 }
+
                 is GavetaResult.Failure -> {
                     _uiState.update { it.copy(isBusy = false, snackbarMessage = res.error.toPortugueseMessage()) }
                 }
@@ -1513,6 +1594,7 @@ class GavetaViewModel(
                     _uiState.update { it.copy(snackbarMessage = "Pasta desconectada.") }
                     refreshAll()
                 }
+
                 is GavetaResult.Failure -> {
                     _uiState.update { it.copy(snackbarMessage = res.error.toPortugueseMessage()) }
                 }
@@ -1524,7 +1606,15 @@ class GavetaViewModel(
         if (uriStrings.isEmpty()) return
         val state = _uiState.value
         val source = state.activeSource ?: state.sources.firstOrNull() ?: return
-        val parentId = if (state.activeCategory == null) state.breadcrumbs.lastOrNull()?.fileId?.let(::FileId) else null
+        val parentId =
+            if (state.activeCategory == null) {
+                state.breadcrumbs
+                    .lastOrNull()
+                    ?.fileId
+                    ?.let(::FileId)
+            } else {
+                null
+            }
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true) }
             var imported = 0
@@ -1579,6 +1669,7 @@ class GavetaViewModel(
                     }
                     refreshCurrentView()
                 }
+
                 is GavetaResult.Failure -> {
                     _uiState.update { it.copy(isBusy = false, snackbarMessage = res.error.toPortugueseMessage()) }
                 }
@@ -1608,6 +1699,7 @@ class GavetaViewModel(
                     }
                     refreshCurrentView()
                 }
+
                 is GavetaResult.Failure -> {
                     _uiState.update { it.copy(isBusy = false, snackbarMessage = res.error.toPortugueseMessage()) }
                     refreshCurrentView()
@@ -1635,21 +1727,26 @@ class GavetaViewModel(
             }
             val msg =
                 when {
-                    ok == dialog.items.size && dialog.mode == TransferMode.MOVE ->
+                    ok == dialog.items.size && dialog.mode == TransferMode.MOVE -> {
                         "Movido e verificado por SHA-256 ($ok item(ns))."
-                    ok == dialog.items.size ->
+                    }
+
+                    ok == dialog.items.size -> {
                         "Copiado e verificado ($ok item(ns))."
-                    ok > 0 ->
+                    }
+
+                    ok > 0 -> {
                         "$ok concluído(s); falha nos demais: ${errorText.orEmpty()}"
-                    else ->
+                    }
+
+                    else -> {
                         errorText ?: "Operação falhou."
+                    }
                 }
             _uiState.update { it.copy(isBusy = false, selectedFileIds = emptySet(), snackbarMessage = msg) }
             refreshCurrentView()
         }
     }
-
-
 
     fun setIncludePrereleases(include: Boolean) {
         _uiState.update { it.copy(includePrereleases = include) }
@@ -1661,14 +1758,25 @@ class GavetaViewModel(
             _uiState.update { it.copy(releaseState = ReleaseUiState.Loading) }
             val nextState =
                 when (val res = releaseRepository.fetchReleases(includePre)) {
-                    is ReleaseCheckResult.Found -> ReleaseUiState.Loaded(res.releases)
-                    ReleaseCheckResult.Empty ->
+                    is ReleaseCheckResult.Found -> {
+                        ReleaseUiState.Loaded(res.releases)
+                    }
+
+                    ReleaseCheckResult.Empty -> {
                         ReleaseUiState.Info("Nenhuma release publicada para o filtro selecionado.")
-                    ReleaseCheckResult.NotModified ->
+                    }
+
+                    ReleaseCheckResult.NotModified -> {
                         ReleaseUiState.Info("Sem novas releases desde a última consulta (HTTP 304).")
-                    ReleaseCheckResult.RateLimited ->
+                    }
+
+                    ReleaseCheckResult.RateLimited -> {
                         ReleaseUiState.Error("Limite da API do GitHub atingido. Tente novamente mais tarde.")
-                    is ReleaseCheckResult.Failure -> ReleaseUiState.Error(res.reason)
+                    }
+
+                    is ReleaseCheckResult.Failure -> {
+                        ReleaseUiState.Error(res.reason)
+                    }
                 }
             _uiState.update {
                 recomputeNotifications(
@@ -1740,6 +1848,7 @@ class GavetaViewModel(
                     openOriginDetails(targetSource)
                 }
             }
+
             is NotificationAction.ReviewSuggestion -> {
                 val match = _uiState.value.homeSuggestions.find { it.kind == action.kind }
                 if (match != null) {
@@ -1748,9 +1857,18 @@ class GavetaViewModel(
                     selectTab(GavetaTab.FILES)
                 }
             }
-            NotificationAction.OpenImportDestination -> selectTab(GavetaTab.FILES)
-            NotificationAction.ReconnectOrigin -> onReconnectSaf()
-            NotificationAction.OpenUpdates -> selectTab(GavetaTab.SETTINGS)
+
+            NotificationAction.OpenImportDestination -> {
+                selectTab(GavetaTab.FILES)
+            }
+
+            NotificationAction.ReconnectOrigin -> {
+                onReconnectSaf()
+            }
+
+            NotificationAction.OpenUpdates -> {
+                selectTab(GavetaTab.SETTINGS)
+            }
         }
     }
 

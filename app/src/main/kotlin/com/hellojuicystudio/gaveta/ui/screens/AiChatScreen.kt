@@ -364,8 +364,7 @@ fun AiChatHistorySidebarOverlay(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClick = onDismiss,
-                        )
-                        .testTag("ai_sidebar_scrim"),
+                        ).testTag("ai_sidebar_scrim"),
             )
         }
 
@@ -401,8 +400,7 @@ fun AiChatHistorySidebarOverlay(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClick = {},
-                        )
-                        .testTag("ai_history_sidebar"),
+                        ).testTag("ai_history_sidebar"),
                 shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
                 color = extended.headerCanvas,
                 tonalElevation = 0.dp,

@@ -199,36 +199,45 @@ fun HomeScreen(
             val safCount = sources.count { it.kind == SourceKind.SAF_TREE }
             val secondaryTokens =
                 when {
-                    revokedCount == 1 ->
+                    revokedCount == 1 -> {
                         listOf(
                             GreetingToken.InlineIcon(R.drawable.solar_warning_outline, highlighted = true),
                             GreetingToken.Word("1 pasta", highlighted = true),
                             GreetingToken.Word("precisa de permissão."),
                         )
-                    revokedCount > 1 ->
+                    }
+
+                    revokedCount > 1 -> {
                         listOf(
                             GreetingToken.InlineIcon(R.drawable.solar_warning_outline, highlighted = true),
                             GreetingToken.Word("$revokedCount pastas", highlighted = true),
                             GreetingToken.Word("precisam de permissão."),
                         )
-                    safCount == 0 ->
+                    }
+
+                    safCount == 0 -> {
                         listOf(
                             GreetingToken.InlineIcon(R.drawable.solar_folder_open_outline, highlighted = true),
                             GreetingToken.Word("Espaço do app"),
                             GreetingToken.Word("pronto.", highlighted = true),
                         )
-                    safCount == 1 ->
+                    }
+
+                    safCount == 1 -> {
                         listOf(
                             GreetingToken.InlineIcon(R.drawable.solar_folder_open_outline, highlighted = true),
                             GreetingToken.Word("1 pasta", highlighted = true),
                             GreetingToken.Word("conectada e pronta."),
                         )
-                    else ->
+                    }
+
+                    else -> {
                         listOf(
                             GreetingToken.InlineIcon(R.drawable.solar_folder_open_outline, highlighted = true),
                             GreetingToken.Word("$safCount pastas", highlighted = true),
                             GreetingToken.Word("conectadas e prontas."),
                         )
+                    }
                 }
             DynamicGreetingMessage(
                 id = "greeting",
@@ -249,12 +258,25 @@ fun HomeScreen(
             notifications.map { note ->
                 val iconRes =
                     when (note.group) {
-                        NotificationGroup.STORAGE -> R.drawable.solar_storage_outline
-                        NotificationGroup.CLEANUP -> R.drawable.solar_trash_outline
-                        NotificationGroup.IMPORT ->
+                        NotificationGroup.STORAGE -> {
+                            R.drawable.solar_storage_outline
+                        }
+
+                        NotificationGroup.CLEANUP -> {
+                            R.drawable.solar_trash_outline
+                        }
+
+                        NotificationGroup.IMPORT -> {
                             if (note.isWarning) R.drawable.solar_warning_outline else R.drawable.solar_check_circle_outline
-                        NotificationGroup.ORIGINS -> R.drawable.solar_warning_outline
-                        NotificationGroup.UPDATE -> R.drawable.solar_update_outline
+                        }
+
+                        NotificationGroup.ORIGINS -> {
+                            R.drawable.solar_warning_outline
+                        }
+
+                        NotificationGroup.UPDATE -> {
+                            R.drawable.solar_update_outline
+                        }
                     }
                 DynamicGreetingMessage(
                     id = "notif_${note.id}",
@@ -380,7 +402,9 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter,
             ) {
-                val pullRefreshState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+                val pullRefreshState =
+                    androidx.compose.material3.pulltorefresh
+                        .rememberPullToRefreshState()
                 // Full-width scrolling layer recorded for RenderEffect backdrop blur behind the header container
                 ExpressivePullToRefreshBox(
                     isRefreshing = isRefreshing,
@@ -454,12 +478,17 @@ fun HomeScreen(
                                         title = "Libere espaço",
                                         detail =
                                             when {
-                                                activeSuggestions.isNotEmpty() && emptyFolderCount > 0 ->
+                                                activeSuggestions.isNotEmpty() && emptyFolderCount > 0 -> {
                                                     "Há itens para revisar e $emptyFolderCount pasta(s) vazia(s) nas suas origens."
-                                                emptyFolderCount > 0 ->
+                                                }
+
+                                                emptyFolderCount > 0 -> {
                                                     "Encontramos $emptyFolderCount pasta(s) vazia(s) que podem ser organizadas."
-                                                else ->
+                                                }
+
+                                                else -> {
                                                     "Revise arquivos grandes ou duplicados para manter o armazenamento leve."
+                                                }
                                             },
                                         actions =
                                             buildList {
@@ -545,7 +574,9 @@ fun HomeScreen(
                                         iconRes = R.drawable.solar_info_outline,
                                         iconShape = Cookie8Shape,
                                         title = "Dicas de economia",
-                                        detail = "Conecte apenas as pastas que você usa com frequência e revise notas antigas em .txt, .md e .html.",
+                                        detail =
+                                            "Conecte apenas as pastas que você usa com frequência " +
+                                                "e revise notas antigas em .txt, .md e .html.",
                                         actions =
                                             listOf(
                                                 AlertCardAction(
@@ -836,8 +867,7 @@ private fun HomeCompactHeaderContent(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = onOpenNotifications,
-                    )
-                    .testTag("home_rotating_message"),
+                    ).testTag("home_rotating_message"),
             label = "home_compact_greeting",
         ) { (_, title) ->
             Text(
@@ -942,13 +972,11 @@ private fun HomeExpandedHeaderContent(
                             waitForUpOrCancellation()
                             onPauseChanged(false)
                         }
-                    }
-                    .clickable(
+                    }.clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = onOpenNotifications,
-                    )
-                    .testTag("home_rotating_message"),
+                    ).testTag("home_rotating_message"),
         )
 
         Spacer(modifier = Modifier.height(2.dp))
@@ -1051,8 +1079,7 @@ private fun ContinueCard(
                         animationsEnabled = animationsEnabled,
                         isPressed = isPressed,
                         pulseGlow = true,
-                    )
-                    .padding(20.dp),
+                    ).padding(20.dp),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -1140,8 +1167,7 @@ private fun ConnectFolderEmptyCard(onConnectSafFolder: () -> Unit) {
                         isDark = extended.isDark,
                         animationsEnabled = animationsEnabled,
                         isPressed = isPressed,
-                    )
-                    .padding(20.dp),
+                    ).padding(20.dp),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -1240,8 +1266,7 @@ private fun CleanupSuggestionCard(
                         animationsEnabled = animationsEnabled,
                         isPressed = isPressed,
                         pulseGlow = true,
-                    )
-                    .padding(20.dp),
+                    ).padding(20.dp),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -1407,8 +1432,7 @@ private fun ExpressiveEmptySectionCardBody(
                     isDark = isDark,
                     animationsEnabled = animationsEnabled,
                     isPressed = isPressed,
-                )
-                .padding(20.dp),
+                ).padding(20.dp),
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -1517,8 +1541,7 @@ private fun RecentFilesCard(
                                 interactionSource = interactionSource,
                                 indication = null,
                                 onClick = { onClickFile(indexed) },
-                            )
-                            .padding(horizontal = 20.dp, vertical = 14.dp)
+                            ).padding(horizontal = 20.dp, vertical = 14.dp)
                             .testTag("recent_file_${indexed.item.fileId.value}"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1615,8 +1638,7 @@ private fun CategoryButtonGroupStrip(
                                 isDark = extended.isDark,
                                 animationsEnabled = animationsEnabled,
                                 isPressed = isPressed,
-                            )
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            ).padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -1631,7 +1653,10 @@ private fun CategoryButtonGroupStrip(
                     Column {
                         Text(
                             text = (countMap[category] ?: 0).toString(),
-                            style = MaterialTheme.typography.titleLarge.tabularBold().copy(fontSize = 20.sp),
+                            style =
+                                MaterialTheme.typography.titleLarge
+                                    .tabularBold()
+                                    .copy(fontSize = 20.sp),
                             color = onContainerColor,
                             maxLines = 1,
                         )

@@ -57,9 +57,13 @@ data class ApiKeySummary(
 }
 
 sealed interface ApiKeyStoreResult<out T> {
-    data class Success<T>(val data: T) : ApiKeyStoreResult<T>
+    data class Success<T>(
+        val data: T,
+    ) : ApiKeyStoreResult<T>
 
-    data class Error(val message: String) : ApiKeyStoreResult<Nothing>
+    data class Error(
+        val message: String,
+    ) : ApiKeyStoreResult<Nothing>
 }
 
 /**
@@ -132,11 +136,13 @@ class ApiKeyStore(
                 return@withContext ApiKeyStoreResult.Error("Informe uma chave válida antes de salvar.")
             }
 
-            val encrypted = encrypt(trimmed)
-                ?: return@withContext ApiKeyStoreResult.Error(GENERIC_CRYPTO_ERROR)
+            val encrypted =
+                encrypt(trimmed)
+                    ?: return@withContext ApiKeyStoreResult.Error(GENERIC_CRYPTO_ERROR)
 
             val editor =
-                prefs.edit()
+                prefs
+                    .edit()
                     .putString(ciphertextKey(provider), encrypted.ciphertextBase64)
                     .putString(ivKey(provider), encrypted.ivBase64)
             if (provider == ApiKeyProvider.OTHER) {
@@ -152,7 +158,8 @@ class ApiKeyStore(
     suspend fun deleteKey(provider: ApiKeyProvider): ApiKeyStoreResult<List<ApiKeySummary>> =
         withContext(ioDispatcher) {
             val editor =
-                prefs.edit()
+                prefs
+                    .edit()
                     .remove(ciphertextKey(provider))
                     .remove(ivKey(provider))
             if (provider == ApiKeyProvider.OTHER) {
@@ -261,11 +268,11 @@ class ApiKeyStore(
             } else {
                 val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
                 val spec =
-                    KeyGenParameterSpec.Builder(
-                        KEYSTORE_ALIAS,
-                        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-                    )
-                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    KeyGenParameterSpec
+                        .Builder(
+                            KEYSTORE_ALIAS,
+                            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                        ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                         .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                         .setKeySize(AES_KEY_SIZE_BITS)
                         .setRandomizedEncryptionRequired(true)

@@ -5,6 +5,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Key
@@ -65,7 +65,6 @@ import com.hellojuicystudio.gaveta.data.ApiKeyProvider
 import com.hellojuicystudio.gaveta.data.ApiKeySummary
 import com.hellojuicystudio.gaveta.data.BlurCompatibilityManager
 import com.hellojuicystudio.gaveta.data.BlurSettingsState
-import kotlin.math.roundToInt
 import com.hellojuicystudio.gaveta.data.Formatters
 import com.hellojuicystudio.gaveta.ui.ReleaseUiState
 import com.hellojuicystudio.gaveta.ui.components.Clover4Shape
@@ -95,6 +94,7 @@ import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnImgContainerDark
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnImgContainerLight
 import com.hellojuicystudio.gaveta.ui.theme.LocalGavetaColors
 import com.hellojuicystudio.gaveta.ui.theme.ThemeMode
+import kotlin.math.roundToInt
 
 private val SettingsCardShape = RoundedCornerShape(28.dp)
 private val SettingsInnerCardShape = RoundedCornerShape(18.dp)
@@ -227,21 +227,27 @@ fun SettingsScreen(
                                         val isSelected = themeMode == mode
                                         val shape =
                                             when (index) {
-                                                0 ->
+                                                0 -> {
                                                     RoundedCornerShape(
                                                         topStart = 50.dp,
                                                         bottomStart = 50.dp,
                                                         topEnd = 6.dp,
                                                         bottomEnd = 6.dp,
                                                     )
-                                                options.lastIndex ->
+                                                }
+
+                                                options.lastIndex -> {
                                                     RoundedCornerShape(
                                                         topStart = 6.dp,
                                                         bottomStart = 6.dp,
                                                         topEnd = 50.dp,
                                                         bottomEnd = 50.dp,
                                                     )
-                                                else -> RoundedCornerShape(6.dp)
+                                                }
+
+                                                else -> {
+                                                    RoundedCornerShape(6.dp)
+                                                }
                                             }
                                         SegmentedButton(
                                             selected = isSelected,
@@ -314,8 +320,14 @@ fun SettingsScreen(
                                                     uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
                                                     uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                                    disabledUncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                                    disabledUncheckedThumbColor =
+                                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                                            alpha = 0.6f,
+                                                        ),
+                                                    disabledUncheckedTrackColor =
+                                                        MaterialTheme.colorScheme.surfaceVariant.copy(
+                                                            alpha = 0.5f,
+                                                        ),
                                                     disabledUncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                                                 ),
                                             modifier = Modifier.testTag("toggle_blur"),
@@ -422,7 +434,9 @@ fun SettingsScreen(
                                         }
                                     } else {
                                         Text(
-                                            text = "Ativado automaticamente no Android 12+. Pausa apenas se a memória ou a bateria estiverem realmente baixas.",
+                                            text =
+                                                "Ativado automaticamente no Android 12+. Pausa apenas se a memória " +
+                                                    "ou a bateria estiverem realmente baixas.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -649,7 +663,10 @@ fun SettingsScreen(
                                 }
 
                                 when (releaseState) {
-                                    ReleaseUiState.Idle -> Unit
+                                    ReleaseUiState.Idle -> {
+                                        Unit
+                                    }
+
                                     ReleaseUiState.Loading -> {
                                         Text(
                                             text = "Consultando GitHub Releases…",
@@ -657,6 +674,7 @@ fun SettingsScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
+
                                     is ReleaseUiState.Info -> {
                                         StatusBanner(
                                             iconRes = R.drawable.solar_check_circle_outline,
@@ -665,6 +683,7 @@ fun SettingsScreen(
                                             contentColor = updatesOnContainer,
                                         )
                                     }
+
                                     is ReleaseUiState.Error -> {
                                         StatusBanner(
                                             iconRes = R.drawable.solar_error_outline,
@@ -673,6 +692,7 @@ fun SettingsScreen(
                                             contentColor = MaterialTheme.colorScheme.onErrorContainer,
                                         )
                                     }
+
                                     is ReleaseUiState.Loaded -> {
                                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                             releaseState.releases.forEach { release ->

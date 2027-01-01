@@ -189,7 +189,9 @@ fun ApiKeysSubscreen(
                                         )
                                     }
                                     Text(
-                                        text = "As chaves são criptografadas com AES-GCM usando o Android Keystore e excluídas do backup automático. Nenhuma chamada de rede é feita nesta etapa.",
+                                        text =
+                                            "As chaves são criptografadas com AES-GCM usando o Android Keystore " +
+                                                "e excluídas do backup automático. Nenhuma chamada de rede é feita nesta etapa.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )

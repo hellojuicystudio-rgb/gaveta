@@ -131,7 +131,7 @@ class DefaultStorageRepository(
             canImport = true,
         )
 
-    private fun safSourceId(treeUri: Uri): SourceId = SourceId("saf:${treeUri}")
+    private fun safSourceId(treeUri: Uri): SourceId = SourceId("saf:$treeUri")
 
     private fun isValidName(raw: String): Boolean {
         val trimmed = raw.trim()
@@ -251,7 +251,8 @@ class DefaultStorageRepository(
         val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return "Pasta SAF"
         val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocId)
         return try {
-            resolver.query(docUri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
+            resolver
+                .query(docUri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
                 ?.use { if (it.moveToFirst()) it.getString(0) else null }
                 ?.takeUnless { it.isBlank() }
                 ?: "Pasta SAF"
@@ -341,13 +342,13 @@ class DefaultStorageRepository(
                     val dir = resolvePrivateFile(parentId) ?: return@withContext GavetaResult.Failure(StorageError.NotFound)
                     if (!dir.exists() || !dir.isDirectory) return@withContext GavetaResult.Failure(StorageError.NotFound)
                     val children =
-                        dir.listFiles()
+                        dir
+                            .listFiles()
                             .orEmpty()
                             .map {
                                 currentCoroutineContext().ensureActive()
                                 toPrivateItem(it)
-                            }
-                            .sortedWith(compareBy<FileItem> { it.type != FileItemType.DIRECTORY }.thenBy { it.name.lowercase() })
+                            }.sortedWith(compareBy<FileItem> { it.type != FileItemType.DIRECTORY }.thenBy { it.name.lowercase() })
                     return@withContext GavetaResult.Success(children)
                 }
 
@@ -423,7 +424,10 @@ class DefaultStorageRepository(
                         }
                     }
                 }
-                is GavetaResult.Failure -> partial = true
+
+                is GavetaResult.Failure -> {
+                    partial = true
+                }
             }
         }
         if (queue.isNotEmpty()) partial = true
@@ -591,8 +595,7 @@ class DefaultStorageRepository(
                     compareByDescending<IndexedFileItem> { it.item.modifiedAt != null }
                         .thenByDescending { it.item.modifiedAt }
                         .thenBy { it.item.name.lowercase() },
-                )
-                .take(limit)
+                ).take(limit)
         }
 
     override suspend fun getCategoryCounts(): List<CategoryCount> =
@@ -721,8 +724,7 @@ class DefaultStorageRepository(
                         compareByDescending<IndexedFileItem> { it.item.modifiedAt != null }
                             .thenByDescending { it.item.modifiedAt }
                             .thenBy { it.item.name.lowercase() },
-                    )
-                    .take(recentLimit)
+                    ).take(recentLimit)
 
             val categoryUsages =
                 chartCategories.map { cat ->
@@ -1063,7 +1065,10 @@ class DefaultStorageRepository(
         withContext(ioDispatcher) {
             // Rule: always copy, verify SHA-256 at destination, and only then delete source.
             when (val copyRes = copyItem(item, targetSourceId, targetParentId)) {
-                is GavetaResult.Failure -> copyRes
+                is GavetaResult.Failure -> {
+                    copyRes
+                }
+
                 is GavetaResult.Success -> {
                     val deleted = deleteSingle(item)
                     if (!deleted) {
@@ -1225,7 +1230,10 @@ class DefaultStorageRepository(
                             result["${sourceId.value}|${folderId.value}"] = previewFiles
                         }
                     }
-                    is GavetaResult.Failure -> Unit
+
+                    is GavetaResult.Failure -> {
+                        Unit
+                    }
                 }
             }
             result

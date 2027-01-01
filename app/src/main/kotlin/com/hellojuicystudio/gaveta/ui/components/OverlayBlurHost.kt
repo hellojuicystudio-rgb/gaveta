@@ -126,8 +126,7 @@ fun OverlayBlurHost(
                             blurRadiusPx,
                             blurRadiusPx,
                             Shader.TileMode.CLAMP,
-                        )
-                        .asComposeRenderEffect()
+                        ).asComposeRenderEffect()
                 } else {
                     null
                 }

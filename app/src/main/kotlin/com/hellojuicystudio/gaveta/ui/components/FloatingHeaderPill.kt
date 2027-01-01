@@ -103,8 +103,7 @@ fun Modifier.backdropBlurSource(
         .onGloballyPositioned { coordinates ->
             state.sourceRootOffset = coordinates.positionInRoot()
             state.sourceScreenOffset = coordinates.positionOnScreen()
-        }
-        .drawWithContent {
+        }.drawWithContent {
             if (size.width > 0f && size.height > 0f) {
                 state.graphicsLayer.record {
                     this@drawWithContent.drawContent()
@@ -151,8 +150,7 @@ fun FloatingPillBackdrop(
                             blurRadiusPx,
                             blurRadiusPx,
                             Shader.TileMode.CLAMP,
-                        )
-                        .asComposeRenderEffect()
+                        ).asComposeRenderEffect()
                 } else {
                     null
                 }
@@ -176,8 +174,7 @@ fun FloatingPillBackdrop(
                                 clip = true
                                 this.shape = shape
                                 renderEffect = composeRenderEffect
-                            }
-                            .drawWithContent {
+                            }.drawWithContent {
                                 drawRect(color = fallbackCanvasColor)
                                 val layer = blurState.graphicsLayer
                                 if (layer.size.width > 0 && layer.size.height > 0) {
@@ -229,8 +226,7 @@ fun FloatingHeaderPill(
                     top = FloatingHeaderTopMargin,
                     start = FloatingHeaderHorizontalMargin,
                     end = FloatingHeaderHorizontalMargin,
-                )
-                .height(FloatingHeaderHeight),
+                ).height(FloatingHeaderHeight),
     ) {
         FloatingPillBackdrop(
             blurState = blurState,

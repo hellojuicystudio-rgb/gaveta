@@ -139,16 +139,25 @@ private fun parseNoteLines(
     }
     return rawBody.split('\n').map { raw ->
         when {
-            raw.startsWith("- [x] ") || raw.startsWith("- [X] ") ->
+            raw.startsWith("- [x] ") || raw.startsWith("- [X] ") -> {
                 NoteLine(id = nextId(), text = raw.removeRange(0, 6), isChecklist = true, checked = true)
-            raw.startsWith("- [ ] ") ->
+            }
+
+            raw.startsWith("- [ ] ") -> {
                 NoteLine(id = nextId(), text = raw.removeRange(0, 6), isChecklist = true, checked = false)
-            raw.startsWith("[x] ") || raw.startsWith("[X] ") ->
+            }
+
+            raw.startsWith("[x] ") || raw.startsWith("[X] ") -> {
                 NoteLine(id = nextId(), text = raw.removeRange(0, 4), isChecklist = true, checked = true)
-            raw.startsWith("[ ] ") ->
+            }
+
+            raw.startsWith("[ ] ") -> {
                 NoteLine(id = nextId(), text = raw.removeRange(0, 4), isChecklist = true, checked = false)
-            else ->
+            }
+
+            else -> {
                 NoteLine(id = nextId(), text = raw)
+            }
         }
     }
 }
@@ -243,6 +252,7 @@ fun NoteEditorSheet(
     val editorSessionKey = editingNote?.key ?: "new_note_${initialNoteType?.name ?: "default"}"
 
     var nextLineId by remember(editorSessionKey) { mutableStateOf(1L) }
+
     fun allocId(): Long = nextLineId++
 
     val effectiveDraft =
@@ -272,7 +282,14 @@ fun NoteEditorSheet(
         } else {
             effectiveDraft?.title?.takeIf { it.isNotBlank() } ?: initialBaseName
         }
-    val initialTxtBody = if (initialType == NoteFileType.TXT) editingNote?.editorBody ?: effectiveDraft?.body.orEmpty() else initialRawContent
+    val initialTxtBody =
+        if (initialType ==
+            NoteFileType.TXT
+        ) {
+            editingNote?.editorBody ?: effectiveDraft?.body.orEmpty()
+        } else {
+            initialRawContent
+        }
 
     var noteType by remember(editorSessionKey) { mutableStateOf(initialType) }
     var fileName by remember(editorSessionKey) { mutableStateOf(initialBaseName) }
@@ -350,9 +367,14 @@ fun NoteEditorSheet(
         derivedStateOf {
             sanitizeTitleForFileName(
                 rawTitle = noteTitle,
-                fallback = fileName.ifBlank {
-                    editingNote?.indexedItem?.item?.name?.let { NoteFileType.stripKnownExtension(it) } ?: "Nota"
-                },
+                fallback =
+                    fileName.ifBlank {
+                        editingNote
+                            ?.indexedItem
+                            ?.item
+                            ?.name
+                            ?.let { NoteFileType.stripKnownExtension(it) } ?: "Nota"
+                    },
             )
         }
     }
@@ -526,706 +548,712 @@ fun NoteEditorSheet(
         LocalMenuBackdropState provides blurState,
         LocalMenuBlurEnabled provides blurEnabled,
     ) {
-    Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(editorCanvas)
-                .graphicsLayer {
-                    alpha = entryAlpha
-                    translationY = entryOffsetPx
-                },
-    ) {
-        Column(
+        Box(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+                    .background(editorCanvas)
+                    .graphicsLayer {
+                        alpha = entryAlpha
+                        translationY = entryOffsetPx
+                    },
         ) {
-            // Identical vertical order for all 3 types:
-            // (floating header) -> date -> type selector & file name with extension -> body
-            LazyColumn(
+            Column(
                 modifier =
                     Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .backdropBlurSource(blurState, blurEnabled),
-                contentPadding =
-                    PaddingValues(
-                        start = 20.dp,
-                        end = 20.dp,
-                        top = headerClearance,
-                        bottom = 16.dp,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
             ) {
-                // Unified body start: prominent title -> discreet type selector + preview toggle (MD/HTML) -> content
-                item(key = "note_title_and_type") {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 8.dp),
-                        ) {
-                            if (noteTitle.isEmpty()) {
-                                Text(
-                                    text = "Título",
-                                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = onPillMuted.copy(alpha = 0.55f),
-                                )
-                            }
-                            BasicTextField(
-                                value = noteTitle,
-                                onValueChange = {
-                                    pushUndo()
-                                    noteTitle = it.replace("\n", "")
-                                },
-                                singleLine = true,
-                                textStyle =
-                                    MaterialTheme.typography.headlineMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = onPill,
-                                    ),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .testTag("note_title_field"),
-                            )
-                        }
-
-                        // Discreet type selector row inside the note body, never competing with title
-                        Row(
+                // Identical vertical order for all 3 types:
+                // (floating header) -> date -> type selector & file name with extension -> body
+                LazyColumn(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .backdropBlurSource(blurState, blurEnabled),
+                    contentPadding =
+                        PaddingValues(
+                            start = 20.dp,
+                            end = 20.dp,
+                            top = headerClearance,
+                            bottom = 16.dp,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    // Unified body start: prominent title -> discreet type selector + preview toggle (MD/HTML) -> content
+                    item(key = "note_title_and_type") {
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            NoteTypeSelectorPill(
-                                selectedType = noteType,
-                                onSelectType = ::switchNoteType,
-                            )
-                            AnimatedVisibility(
-                                visible = noteType == NoteFileType.MD || noteType == NoteFileType.HTML,
-                                enter = fadeIn(tween(if (animationsEnabled) 180 else REDUCED_MOTION_FADE_MS)),
-                                exit = fadeOut(tween(if (animationsEnabled) 140 else REDUCED_MOTION_FADE_MS)),
-                            ) {
-                                FilledTonalButton(
-                                    onClick = { isPreviewMode = !isPreviewMode },
-                                    shape = CircleShape,
-                                    colors =
-                                        ButtonDefaults.filledTonalButtonColors(
-                                            containerColor =
-                                                if (isPreviewMode) {
-                                                    MaterialTheme.colorScheme.primaryContainer
-                                                } else {
-                                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                                },
-                                            contentColor =
-                                                if (isPreviewMode) {
-                                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurface
-                                                },
-                                        ),
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                                    modifier =
-                                        Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("note_preview_toggle"),
-                                ) {
-                                    Icon(
-                                        imageVector = if (isPreviewMode) Icons.Rounded.Edit else Icons.Rounded.Visibility,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = if (isPreviewMode) "Editar" else "Visualizar",
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
-                                }
-                            }
-                        }
-
-                        AnimatedVisibility(
-                            visible = showTxtFormatWarning && noteType == NoteFileType.TXT,
-                            enter = fadeIn(tween(if (animationsEnabled) 180 else REDUCED_MOTION_FADE_MS)),
-                            exit = fadeOut(tween(if (animationsEnabled) 140 else REDUCED_MOTION_FADE_MS)),
-                        ) {
-                            Row(
+                            Box(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 2.dp, start = 2.dp, end = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        .padding(top = 8.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Info,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = "Ao mudar para .txt, a formatação deixa de ser exibida, mas o conteúdo não é perdido.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = onPillMuted,
-                                    modifier = Modifier.testTag("note_txt_format_warning"),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Body content switches cleanly with fade-only transition under reduced motion
-                item(key = "note_body_area") {
-                    AnimatedContent(
-                        targetState = noteType to isPreviewMode,
-                        transitionSpec = {
-                            fadeIn(tween(if (animationsEnabled) 200 else REDUCED_MOTION_FADE_MS)) togetherWith
-                                fadeOut(tween(if (animationsEnabled) 160 else REDUCED_MOTION_FADE_MS))
-                        },
-                        label = "note_mode_body_transition",
-                    ) { (activeType, previewing) ->
-                        when {
-                            activeType == NoteFileType.TXT -> {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-
-                                    lines.forEachIndexed { index, line ->
-                                        NoteEditorLineRow(
-                                            line = line,
-                                            showPlaceholder = lines.size == 1 && line.text.isEmpty() && !line.isChecklist,
-                                            animationsEnabled = animationsEnabled,
-                                            onToggleCheck = {
-                                                pushUndo()
-                                                lines[index] = line.copy(checked = !line.checked)
-                                            },
-                                            onTextChange = { updated ->
-                                                if (updated.contains('\n')) {
-                                                    val parts = updated.split('\n', limit = 2)
-                                                    pushUndo()
-                                                    if (line.isChecklist && parts[0].isBlank()) {
-                                                        lines[index] = line.copy(text = parts[1], isChecklist = false, checked = false)
-                                                    } else {
-                                                        lines[index] = line.copy(text = parts[0])
-                                                        lines.add(
-                                                            index + 1,
-                                                            NoteLine(
-                                                                id = allocId(),
-                                                                text = parts[1],
-                                                                isChecklist = line.isChecklist,
-                                                                checked = false,
-                                                            ),
-                                                        )
-                                                    }
-                                                } else {
-                                                    lines[index] = line.copy(text = updated)
-                                                }
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                            activeType == NoteFileType.MD && previewing -> {
-                                Surface(
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    tonalElevation = 0.dp,
-                                    shadowElevation = 0.dp,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    MarkdownPreviewContent(
-                                        markdown = richBody.text,
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(16.dp)
-                                                .testTag("note_markdown_preview"),
+                                if (noteTitle.isEmpty()) {
+                                    Text(
+                                        text = "Título",
+                                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = onPillMuted.copy(alpha = 0.55f),
                                     )
                                 }
-                            }
-                            activeType == NoteFileType.MD -> {
-                                Box(
+                                BasicTextField(
+                                    value = noteTitle,
+                                    onValueChange = {
+                                        pushUndo()
+                                        noteTitle = it.replace("\n", "")
+                                    },
+                                    singleLine = true,
+                                    textStyle =
+                                        MaterialTheme.typography.headlineMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            color = onPill,
+                                        ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
-                                            .padding(top = 6.dp)
-                                            .heightIn(min = 240.dp),
+                                            .testTag("note_title_field"),
+                                )
+                            }
+
+                            // Discreet type selector row inside the note body, never competing with title
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                NoteTypeSelectorPill(
+                                    selectedType = noteType,
+                                    onSelectType = ::switchNoteType,
+                                )
+                                AnimatedVisibility(
+                                    visible = noteType == NoteFileType.MD || noteType == NoteFileType.HTML,
+                                    enter = fadeIn(tween(if (animationsEnabled) 180 else REDUCED_MOTION_FADE_MS)),
+                                    exit = fadeOut(tween(if (animationsEnabled) 140 else REDUCED_MOTION_FADE_MS)),
                                 ) {
-                                    if (richBody.text.isEmpty()) {
+                                    FilledTonalButton(
+                                        onClick = { isPreviewMode = !isPreviewMode },
+                                        shape = CircleShape,
+                                        colors =
+                                            ButtonDefaults.filledTonalButtonColors(
+                                                containerColor =
+                                                    if (isPreviewMode) {
+                                                        MaterialTheme.colorScheme.primaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                                    },
+                                                contentColor =
+                                                    if (isPreviewMode) {
+                                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    },
+                                            ),
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                        modifier =
+                                            Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("note_preview_toggle"),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isPreviewMode) Icons.Rounded.Edit else Icons.Rounded.Visibility,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = "# Título em Markdown\n\nEscreva com **negrito**, *itálico*, listas ou checklists (- [ ]).",
-                                            style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
-                                            color = onPillMuted.copy(alpha = 0.6f),
+                                            text = if (isPreviewMode) "Editar" else "Visualizar",
+                                            style = MaterialTheme.typography.labelLarge,
                                         )
                                     }
-                                    BasicTextField(
+                                }
+                            }
+
+                            AnimatedVisibility(
+                                visible = showTxtFormatWarning && noteType == NoteFileType.TXT,
+                                enter = fadeIn(tween(if (animationsEnabled) 180 else REDUCED_MOTION_FADE_MS)),
+                                exit = fadeOut(tween(if (animationsEnabled) 140 else REDUCED_MOTION_FADE_MS)),
+                            ) {
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 2.dp, start = 2.dp, end = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Info,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = "Ao mudar para .txt, a formatação deixa de ser exibida, mas o conteúdo não é perdido.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = onPillMuted,
+                                        modifier = Modifier.testTag("note_txt_format_warning"),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Body content switches cleanly with fade-only transition under reduced motion
+                    item(key = "note_body_area") {
+                        AnimatedContent(
+                            targetState = noteType to isPreviewMode,
+                            transitionSpec = {
+                                fadeIn(tween(if (animationsEnabled) 200 else REDUCED_MOTION_FADE_MS)) togetherWith
+                                    fadeOut(tween(if (animationsEnabled) 160 else REDUCED_MOTION_FADE_MS))
+                            },
+                            label = "note_mode_body_transition",
+                        ) { (activeType, previewing) ->
+                            when {
+                                activeType == NoteFileType.TXT -> {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        lines.forEachIndexed { index, line ->
+                                            NoteEditorLineRow(
+                                                line = line,
+                                                showPlaceholder = lines.size == 1 && line.text.isEmpty() && !line.isChecklist,
+                                                animationsEnabled = animationsEnabled,
+                                                onToggleCheck = {
+                                                    pushUndo()
+                                                    lines[index] = line.copy(checked = !line.checked)
+                                                },
+                                                onTextChange = { updated ->
+                                                    if (updated.contains('\n')) {
+                                                        val parts = updated.split('\n', limit = 2)
+                                                        pushUndo()
+                                                        if (line.isChecklist && parts[0].isBlank()) {
+                                                            lines[index] = line.copy(text = parts[1], isChecklist = false, checked = false)
+                                                        } else {
+                                                            lines[index] = line.copy(text = parts[0])
+                                                            lines.add(
+                                                                index + 1,
+                                                                NoteLine(
+                                                                    id = allocId(),
+                                                                    text = parts[1],
+                                                                    isChecklist = line.isChecklist,
+                                                                    checked = false,
+                                                                ),
+                                                            )
+                                                        }
+                                                    } else {
+                                                        lines[index] = line.copy(text = updated)
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+
+                                activeType == NoteFileType.MD && previewing -> {
+                                    Surface(
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        tonalElevation = 0.dp,
+                                        shadowElevation = 0.dp,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        MarkdownPreviewContent(
+                                            markdown = richBody.text,
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(16.dp)
+                                                    .testTag("note_markdown_preview"),
+                                        )
+                                    }
+                                }
+
+                                activeType == NoteFileType.MD -> {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 6.dp)
+                                                .heightIn(min = 240.dp),
+                                    ) {
+                                        if (richBody.text.isEmpty()) {
+                                            Text(
+                                                text =
+                                                    "# Título em Markdown\n\nEscreva com **negrito**, " +
+                                                        "*itálico*, listas ou checklists (- [ ]).",
+                                                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
+                                                color = onPillMuted.copy(alpha = 0.6f),
+                                            )
+                                        }
+                                        BasicTextField(
+                                            value = richBody,
+                                            onValueChange = { next ->
+                                                if (next.text != richBody.text) pushUndo()
+                                                richBody = next
+                                            },
+                                            textStyle =
+                                                MaterialTheme.typography.bodyLarge.copy(
+                                                    lineHeight = 24.sp,
+                                                    color = onPill,
+                                                ),
+                                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 240.dp)
+                                                    .testTag("note_markdown_editor_field"),
+                                        )
+                                    }
+                                }
+
+                                activeType == NoteFileType.HTML && previewing -> {
+                                    SandboxedHtmlPreview(
+                                        html = richBody.text,
+                                        jsEnabled = htmlJsEnabled,
+                                        onToggleJs = { htmlJsEnabled = it },
+                                        modifier = Modifier.padding(top = 6.dp),
+                                    )
+                                }
+
+                                else -> {
+                                    HtmlCodeEditorField(
                                         value = richBody,
                                         onValueChange = { next ->
                                             if (next.text != richBody.text) pushUndo()
                                             richBody = next
                                         },
-                                        textStyle =
-                                            MaterialTheme.typography.bodyLarge.copy(
-                                                lineHeight = 24.sp,
-                                                color = onPill,
-                                            ),
-                                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(min = 240.dp)
-                                                .testTag("note_markdown_editor_field"),
+                                        modifier = Modifier.padding(top = 6.dp),
                                     )
                                 }
-                            }
-                            activeType == NoteFileType.HTML && previewing -> {
-                                SandboxedHtmlPreview(
-                                    html = richBody.text,
-                                    jsEnabled = htmlJsEnabled,
-                                    onToggleJs = { htmlJsEnabled = it },
-                                    modifier = Modifier.padding(top = 6.dp),
-                                )
-                            }
-                            else -> {
-                                HtmlCodeEditorField(
-                                    value = richBody,
-                                    onValueChange = { next ->
-                                        if (next.text != richBody.text) pushUndo()
-                                        richBody = next
-                                    },
-                                    modifier = Modifier.padding(top = 6.dp),
-                                )
                             }
                         }
                     }
                 }
-            }
 
-            // Character counter strictly anchored at the base of the body above the action bar
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .background(editorCanvas)
-                        .padding(horizontal = 20.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = "$charCount caracteres • $byteCount bytes",
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                    color = onPillMuted,
-                )
-                AnimatedVisibility(
-                    visible = showSavedBadge,
-                    enter = fadeIn(tween(if (animationsEnabled) 180 else REDUCED_MOTION_FADE_MS)),
-                    exit = fadeOut(tween(if (animationsEnabled) 240 else REDUCED_MOTION_FADE_MS)),
+                // Character counter strictly anchored at the base of the body above the action bar
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .background(editorCanvas)
+                            .padding(horizontal = 20.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "Salvo agora",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        text = "$charCount caracteres • $byteCount bytes",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        color = onPillMuted,
                     )
-                }
-            }
-
-            // Bottom action bar adapts strictly to the active note type + rides above keyboard
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(FloatingHeaderHeight),
-                ) {
-                    FloatingPillBackdrop(
-                        blurState = blurState,
-                        blurEnabled = blurEnabled,
-                        fallbackCanvasColor = editorCanvas,
-                        shape = CircleShape,
-                        overlayColor = pillBlurTint,
-                        solidFallbackColor = pillSolidSurface,
-                    )
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    AnimatedVisibility(
+                        visible = showSavedBadge,
+                        enter = fadeIn(tween(if (animationsEnabled) 180 else REDUCED_MOTION_FADE_MS)),
+                        exit = fadeOut(tween(if (animationsEnabled) 240 else REDUCED_MOTION_FADE_MS)),
                     ) {
-                        when (noteType) {
-                            NoteFileType.TXT -> {
-                                IconButton(
-                                    onClick = {
-                                        pushUndo()
-                                        val lastIdx = lines.lastIndex
-                                        if (lastIdx >= 0 && lines[lastIdx].text.isBlank()) {
-                                            lines[lastIdx] =
-                                                lines[lastIdx].copy(
-                                                    isChecklist = !lines[lastIdx].isChecklist,
-                                                    checked = false,
-                                                )
-                                        } else {
-                                            lines.add(NoteLine(id = allocId(), text = "", isChecklist = true, checked = false))
-                                        }
-                                    },
-                                    modifier = Modifier.testTag("note_tool_checklist"),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.solar_check_square_outline),
-                                        contentDescription = "Checklist",
-                                        tint = onPill,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        pushUndo()
-                                        val lastIdx = lines.lastIndex
-                                        if (lastIdx >= 0) {
-                                            lines[lastIdx] = lines[lastIdx].copy(text = "  ${lines[lastIdx].text}")
-                                        }
-                                    },
-                                    modifier = Modifier.testTag("note_tool_indent"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.FormatIndentIncrease,
-                                        contentDescription = "Indentar",
-                                        tint = onPill,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        pushUndo()
-                                        val marker =
-                                            LocalDateTime
-                                                .now()
-                                                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
-                                        lines.add(NoteLine(id = allocId(), text = "[$marker] "))
-                                    },
-                                    modifier = Modifier.testTag("note_tool_timestamp"),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.solar_calendar_outline),
-                                        contentDescription = "Inserir marcação de data",
-                                        tint = onPill,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                            }
-                            NoteFileType.MD -> {
-                                IconButton(
-                                    onClick = {
-                                        pushUndo()
-                                        isPreviewMode = false
-                                        richBody = wrapSelectionWith(richBody, "**", "**", "texto")
-                                    },
-                                    modifier = Modifier.testTag("note_md_bold"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.FormatBold,
-                                        contentDescription = "Negrito",
-                                        tint = onPill,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        pushUndo()
-                                        isPreviewMode = false
-                                        richBody = wrapSelectionWith(richBody, "*", "*", "texto")
-                                    },
-                                    modifier = Modifier.testTag("note_md_italic"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.FormatItalic,
-                                        contentDescription = "Itálico",
-                                        tint = onPill,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        pushUndo()
-                                        isPreviewMode = false
-                                        richBody = insertLinePrefix(richBody, "# ")
-                                    },
-                                    modifier = Modifier.testTag("note_md_heading"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Title,
-                                        contentDescription = "Título",
-                                        tint = onPill,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        pushUndo()
-                                        isPreviewMode = false
-                                        richBody = insertLinePrefix(richBody, "- ")
-                                    },
-                                    modifier = Modifier.testTag("note_md_list"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted,
-                                        contentDescription = "Lista",
-                                        tint = onPill,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        pushUndo()
-                                        isPreviewMode = false
-                                        richBody = insertLinePrefix(richBody, "- [ ] ")
-                                    },
-                                    modifier = Modifier.testTag("note_md_checklist"),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.solar_check_square_outline),
-                                        contentDescription = "Checklist",
-                                        tint = onPill,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                            }
-                            NoteFileType.HTML -> {
-                                IconButton(
-                                    onClick = {
-                                        pushUndo()
-                                        isPreviewMode = false
-                                        richBody = insertAtCursor(richBody, "<div>", cursorOffsetFromEnd = 0)
-                                    },
-                                    modifier = Modifier.testTag("note_html_open_tag"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Code,
-                                        contentDescription = "Abrir tag HTML",
-                                        tint = onPill,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        pushUndo()
-                                        isPreviewMode = false
-                                        richBody = insertAtCursor(richBody, "</div>", cursorOffsetFromEnd = 0)
-                                    },
-                                    modifier = Modifier.testTag("note_html_close_tag"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.DataObject,
-                                        contentDescription = "Fechar tag HTML",
-                                        tint = onPill,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        pushUndo()
-                                        isPreviewMode = false
-                                        richBody = insertAtCursor(richBody, "  ")
-                                    },
-                                    modifier = Modifier.testTag("note_html_indent"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.FormatIndentIncrease,
-                                        contentDescription = "Indentar",
-                                        tint = onPill,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        pushUndo()
-                                        isPreviewMode = false
-                                        val formatted = formatHtmlCode(richBody.text)
-                                        richBody = TextFieldValue(formatted, TextRange(formatted.length))
-                                    },
-                                    modifier = Modifier.testTag("note_html_format"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.AutoFixHigh,
-                                        contentDescription = "Formatar HTML",
-                                        tint = onPill,
-                                        modifier = Modifier.size(21.dp),
-                                    )
-                                }
-                            }
-                        }
-
-                        Box {
-                            IconButton(
-                                onClick = { overflowExpanded = true },
-                                modifier = Modifier.testTag("note_editor_more"),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.solar_more_vertical_outline),
-                                    contentDescription = "Mais opções",
-                                    tint = onPill,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                            ExpressiveDropdownMenu(
-                                expanded = overflowExpanded,
-                                onDismissRequest = { overflowExpanded = false },
-                            ) {
-                                ExpressiveDropdownMenuItem(
-                                    text = "Nova nota vazia",
-                                    iconRes = R.drawable.solar_file_add_outline,
-                                    onClick = {
-                                        overflowExpanded = false
-                                        pushUndo()
-                                        fileName = ""
-                                        noteTitle = ""
-                                        lines.clear()
-                                        lines.add(NoteLine(id = allocId(), text = ""))
-                                        richBody = TextFieldValue("")
-                                        isPreviewMode = false
-                                        htmlJsEnabled = false
-                                        showTxtFormatWarning = false
-                                    },
-                                    testTag = "note_menu_clear",
-                                )
-                                ExpressiveDropdownMenuItem(
-                                    text = "Descartar rascunho",
-                                    iconRes = R.drawable.solar_trash_outline,
-                                    destructive = true,
-                                    onClick = {
-                                        overflowExpanded = false
-                                        onClearDraft()
-                                        onDismiss()
-                                    },
-                                    testTag = "note_menu_discard_draft",
-                                )
-                            }
-                        }
+                        Text(
+                            text = "Salvo agora",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
 
-                FloatingActionButton(
-                    onClick = {
-                        pushUndo()
-                        if (noteType == NoteFileType.TXT) {
-                            val inheritChecklist = lines.lastOrNull()?.isChecklist == true
-                            lines.add(NoteLine(id = allocId(), text = "", isChecklist = inheritChecklist, checked = false))
-                        } else {
-                            isPreviewMode = false
-                            richBody = insertAtCursor(richBody, "\n")
-                        }
-                    },
-                    shape = RoundedCornerShape(18.dp),
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+                // Bottom action bar adapts strictly to the active note type + rides above keyboard
+                Row(
                     modifier =
                         Modifier
-                            .size(FloatingHeaderHeight)
-                            .neutralFloatingShadow(cornerRadius = 18.dp)
-                            .testTag("note_add_line_fab"),
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .height(FloatingHeaderHeight),
+                    ) {
+                        FloatingPillBackdrop(
+                            blurState = blurState,
+                            blurEnabled = blurEnabled,
+                            fallbackCanvasColor = editorCanvas,
+                            shape = CircleShape,
+                            overlayColor = pillBlurTint,
+                            solidFallbackColor = pillSolidSurface,
+                        )
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                        ) {
+                            when (noteType) {
+                                NoteFileType.TXT -> {
+                                    IconButton(
+                                        onClick = {
+                                            pushUndo()
+                                            val lastIdx = lines.lastIndex
+                                            if (lastIdx >= 0 && lines[lastIdx].text.isBlank()) {
+                                                lines[lastIdx] =
+                                                    lines[lastIdx].copy(
+                                                        isChecklist = !lines[lastIdx].isChecklist,
+                                                        checked = false,
+                                                    )
+                                            } else {
+                                                lines.add(NoteLine(id = allocId(), text = "", isChecklist = true, checked = false))
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("note_tool_checklist"),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.solar_check_square_outline),
+                                            contentDescription = "Checklist",
+                                            tint = onPill,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            pushUndo()
+                                            val lastIdx = lines.lastIndex
+                                            if (lastIdx >= 0) {
+                                                lines[lastIdx] = lines[lastIdx].copy(text = "  ${lines[lastIdx].text}")
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("note_tool_indent"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.FormatIndentIncrease,
+                                            contentDescription = "Indentar",
+                                            tint = onPill,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            pushUndo()
+                                            val marker =
+                                                LocalDateTime
+                                                    .now()
+                                                    .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
+                                            lines.add(NoteLine(id = allocId(), text = "[$marker] "))
+                                        },
+                                        modifier = Modifier.testTag("note_tool_timestamp"),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.solar_calendar_outline),
+                                            contentDescription = "Inserir marcação de data",
+                                            tint = onPill,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                }
+
+                                NoteFileType.MD -> {
+                                    IconButton(
+                                        onClick = {
+                                            pushUndo()
+                                            isPreviewMode = false
+                                            richBody = wrapSelectionWith(richBody, "**", "**", "texto")
+                                        },
+                                        modifier = Modifier.testTag("note_md_bold"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.FormatBold,
+                                            contentDescription = "Negrito",
+                                            tint = onPill,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            pushUndo()
+                                            isPreviewMode = false
+                                            richBody = wrapSelectionWith(richBody, "*", "*", "texto")
+                                        },
+                                        modifier = Modifier.testTag("note_md_italic"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.FormatItalic,
+                                            contentDescription = "Itálico",
+                                            tint = onPill,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            pushUndo()
+                                            isPreviewMode = false
+                                            richBody = insertLinePrefix(richBody, "# ")
+                                        },
+                                        modifier = Modifier.testTag("note_md_heading"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Title,
+                                            contentDescription = "Título",
+                                            tint = onPill,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            pushUndo()
+                                            isPreviewMode = false
+                                            richBody = insertLinePrefix(richBody, "- ")
+                                        },
+                                        modifier = Modifier.testTag("note_md_list"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted,
+                                            contentDescription = "Lista",
+                                            tint = onPill,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            pushUndo()
+                                            isPreviewMode = false
+                                            richBody = insertLinePrefix(richBody, "- [ ] ")
+                                        },
+                                        modifier = Modifier.testTag("note_md_checklist"),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.solar_check_square_outline),
+                                            contentDescription = "Checklist",
+                                            tint = onPill,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                }
+
+                                NoteFileType.HTML -> {
+                                    IconButton(
+                                        onClick = {
+                                            pushUndo()
+                                            isPreviewMode = false
+                                            richBody = insertAtCursor(richBody, "<div>", cursorOffsetFromEnd = 0)
+                                        },
+                                        modifier = Modifier.testTag("note_html_open_tag"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Code,
+                                            contentDescription = "Abrir tag HTML",
+                                            tint = onPill,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            pushUndo()
+                                            isPreviewMode = false
+                                            richBody = insertAtCursor(richBody, "</div>", cursorOffsetFromEnd = 0)
+                                        },
+                                        modifier = Modifier.testTag("note_html_close_tag"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DataObject,
+                                            contentDescription = "Fechar tag HTML",
+                                            tint = onPill,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            pushUndo()
+                                            isPreviewMode = false
+                                            richBody = insertAtCursor(richBody, "  ")
+                                        },
+                                        modifier = Modifier.testTag("note_html_indent"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.FormatIndentIncrease,
+                                            contentDescription = "Indentar",
+                                            tint = onPill,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            pushUndo()
+                                            isPreviewMode = false
+                                            val formatted = formatHtmlCode(richBody.text)
+                                            richBody = TextFieldValue(formatted, TextRange(formatted.length))
+                                        },
+                                        modifier = Modifier.testTag("note_html_format"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AutoFixHigh,
+                                            contentDescription = "Formatar HTML",
+                                            tint = onPill,
+                                            modifier = Modifier.size(21.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                            Box {
+                                IconButton(
+                                    onClick = { overflowExpanded = true },
+                                    modifier = Modifier.testTag("note_editor_more"),
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.solar_more_vertical_outline),
+                                        contentDescription = "Mais opções",
+                                        tint = onPill,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                                ExpressiveDropdownMenu(
+                                    expanded = overflowExpanded,
+                                    onDismissRequest = { overflowExpanded = false },
+                                ) {
+                                    ExpressiveDropdownMenuItem(
+                                        text = "Nova nota vazia",
+                                        iconRes = R.drawable.solar_file_add_outline,
+                                        onClick = {
+                                            overflowExpanded = false
+                                            pushUndo()
+                                            fileName = ""
+                                            noteTitle = ""
+                                            lines.clear()
+                                            lines.add(NoteLine(id = allocId(), text = ""))
+                                            richBody = TextFieldValue("")
+                                            isPreviewMode = false
+                                            htmlJsEnabled = false
+                                            showTxtFormatWarning = false
+                                        },
+                                        testTag = "note_menu_clear",
+                                    )
+                                    ExpressiveDropdownMenuItem(
+                                        text = "Descartar rascunho",
+                                        iconRes = R.drawable.solar_trash_outline,
+                                        destructive = true,
+                                        onClick = {
+                                            overflowExpanded = false
+                                            onClearDraft()
+                                            onDismiss()
+                                        },
+                                        testTag = "note_menu_discard_draft",
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    FloatingActionButton(
+                        onClick = {
+                            pushUndo()
+                            if (noteType == NoteFileType.TXT) {
+                                val inheritChecklist = lines.lastOrNull()?.isChecklist == true
+                                lines.add(NoteLine(id = allocId(), text = "", isChecklist = inheritChecklist, checked = false))
+                            } else {
+                                isPreviewMode = false
+                                richBody = insertAtCursor(richBody, "\n")
+                            }
+                        },
+                        shape = RoundedCornerShape(18.dp),
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+                        modifier =
+                            Modifier
+                                .size(FloatingHeaderHeight)
+                                .neutralFloatingShadow(cornerRadius = 18.dp)
+                                .testTag("note_add_line_fab"),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.solar_add_outline),
+                            contentDescription = "Novo item",
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+            }
+
+            // Top bar buttons floating above canvas with zero container strip behind them and neutral shadows
+            Row(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(
+                            top = FloatingHeaderTopMargin,
+                            start = FloatingHeaderHorizontalMargin,
+                            end = FloatingHeaderHorizontalMargin,
+                        ).height(FloatingHeaderHeight),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                GavetaBackButton(
+                    onClick = { requestClose() },
+                    contentDescription = stringResource(R.string.files_back),
+                    animationsEnabled = animationsEnabled,
+                    modifier = Modifier.testTag("note_editor_back"),
+                )
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                GavetaHeaderTonalIconButton(
+                    onClick = { if (undoStack.isNotEmpty()) applyUndo() },
+                    animationsEnabled = animationsEnabled,
+                    modifier = Modifier.testTag("note_editor_undo"),
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.solar_add_outline),
-                        contentDescription = "Novo item",
-                        modifier = Modifier.size(24.dp),
+                        imageVector = Icons.AutoMirrored.Rounded.Undo,
+                        contentDescription = "Desfazer",
+                        tint = if (undoStack.isNotEmpty()) onPill else onPillMuted.copy(alpha = 0.45f),
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+
+                GavetaHeaderTonalIconButton(
+                    onClick = { shareNote() },
+                    animationsEnabled = animationsEnabled,
+                    modifier = Modifier.testTag("note_editor_share"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = stringResource(R.string.action_share),
+                        tint = onPill,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+
+                Button(
+                    onClick = { attemptSave() },
+                    enabled = isFileNameValid,
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            disabledContainerColor = onPillMuted.copy(alpha = 0.18f),
+                            disabledContentColor = onPillMuted,
+                        ),
+                    modifier =
+                        Modifier
+                            .heightIn(min = 48.dp)
+                            .neutralFloatingShadow(isCircle = true)
+                            .testTag("note_save_button"),
+                ) {
+                    Text(
+                        text = "Salvar",
+                        style = MaterialTheme.typography.labelLarge,
                     )
                 }
             }
         }
-
-        // Top bar buttons floating above canvas with zero container strip behind them and neutral shadows
-        Row(
-            modifier =
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(
-                        top = FloatingHeaderTopMargin,
-                        start = FloatingHeaderHorizontalMargin,
-                        end = FloatingHeaderHorizontalMargin,
-                    )
-                    .height(FloatingHeaderHeight),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            GavetaBackButton(
-                onClick = { requestClose() },
-                contentDescription = stringResource(R.string.files_back),
-                animationsEnabled = animationsEnabled,
-                modifier = Modifier.testTag("note_editor_back"),
-            )
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            GavetaHeaderTonalIconButton(
-                onClick = { if (undoStack.isNotEmpty()) applyUndo() },
-                animationsEnabled = animationsEnabled,
-                modifier = Modifier.testTag("note_editor_undo"),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Undo,
-                    contentDescription = "Desfazer",
-                    tint = if (undoStack.isNotEmpty()) onPill else onPillMuted.copy(alpha = 0.45f),
-                    modifier = Modifier.size(21.dp),
-                )
-            }
-
-            GavetaHeaderTonalIconButton(
-                onClick = { shareNote() },
-                animationsEnabled = animationsEnabled,
-                modifier = Modifier.testTag("note_editor_share"),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Share,
-                    contentDescription = stringResource(R.string.action_share),
-                    tint = onPill,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-
-            Button(
-                onClick = { attemptSave() },
-                enabled = isFileNameValid,
-                shape = CircleShape,
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = onPillMuted.copy(alpha = 0.18f),
-                        disabledContentColor = onPillMuted,
-                    ),
-                modifier =
-                    Modifier
-                        .heightIn(min = 48.dp)
-                        .neutralFloatingShadow(isCircle = true)
-                        .testTag("note_save_button"),
-            ) {
-                Text(
-                    text = "Salvar",
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        }
-    }
     }
 
     // Confirmation sheet for unsaved changes

@@ -67,9 +67,10 @@ fun rememberHeaderCollapseFraction(
     collapseThresholdDp: Dp = 96.dp,
 ): Float {
     val density = LocalDensity.current
-    val thresholdPx = remember(density, collapseThresholdDp) {
-        with(density) { collapseThresholdDp.toPx() }.coerceAtLeast(1f)
-    }
+    val thresholdPx =
+        remember(density, collapseThresholdDp) {
+            with(density) { collapseThresholdDp.toPx() }.coerceAtLeast(1f)
+        }
     val fraction by remember(listState, thresholdPx) {
         derivedStateOf {
             if (listState.firstVisibleItemIndex > 0) {
@@ -197,7 +198,10 @@ fun GavetaHeaderTonalIconButton(
             ) {
                 Text(
                     text = if (badgeCount > 9) "9+" else badgeCount.toString(),
-                    style = MaterialTheme.typography.labelSmall.tabularBold().copy(fontSize = 10.sp),
+                    style =
+                        MaterialTheme.typography.labelSmall
+                            .tabularBold()
+                            .copy(fontSize = 10.sp),
                     color = MaterialTheme.colorScheme.onPrimary,
                     maxLines = 1,
                 )
