@@ -4,7 +4,10 @@ package com.hellojuicystudio.gaveta.data
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.os.StatFs
+import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import com.hellojuicystudio.gaveta.core.model.FileId
@@ -119,6 +122,36 @@ class DefaultStorageRepository(
     private val resolver = appContext.contentResolver
     private val privateRoot: File = File(appContext.filesDir, "gaveta_root").apply { mkdirs() }
     private val privateSourceId = SourceId("app-private")
+    private val allFilesSourceId = SourceId("all-files")
+
+    /**
+     * Raiz em disco de uma fonte baseada em caminho (`java.io.File`):
+     * espaço privado do app ou um volume do armazenamento compartilhado
+     * (acesso a todos os arquivos). `null` para fontes SAF.
+     */
+    private fun fileRootFor(sourceId: SourceId): File? =
+        when {
+            sourceId == privateSourceId -> privateRoot
+            sourceId == allFilesSourceId -> Environment.getExternalStorageDirectory()
+            sourceId.value.startsWith("all-files:") -> File(sourceId.value.removePrefix("all-files:"))
+            else -> null
+        }
+
+    /** Volumes do armazenamento compartilhado visíveis sem root. */
+    private fun sharedStorageVolumes(): List<Pair<SourceId, File>> {
+        val primary = Environment.getExternalStorageDirectory()
+        val volumes = mutableListOf(allFilesSourceId to primary)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val storageManager = appContext.getSystemService(StorageManager::class.java)
+            storageManager?.storageVolumes.orEmpty().forEach { volume ->
+                val dir = volume.directory ?: return@forEach
+                if (dir.canonicalPath != primary.canonicalPath) {
+                    volumes += SourceId("all-files:${dir.absolutePath}") to dir
+                }
+            }
+        }
+        return volumes
+    }
 
     private val fullCapabilities =
         SourceCapabilities(
@@ -138,11 +171,14 @@ class DefaultStorageRepository(
         return trimmed.isNotEmpty() && !trimmed.contains('/') && !trimmed.contains('\\') && trimmed != "." && trimmed != ".."
     }
 
-    private fun resolvePrivateFile(fileId: FileId?): File? {
-        if (fileId == null) return privateRoot
-        val relative = fileId.value
-        val candidate = File(privateRoot, relative).canonicalFile
-        val rootCanonical = privateRoot.canonicalFile
+    private fun resolveFile(
+        sourceId: SourceId,
+        fileId: FileId?,
+    ): File? {
+        val root = fileRootFor(sourceId) ?: return null
+        if (fileId == null || fileId.value == ".") return root
+        val candidate = File(root, fileId.value).canonicalFile
+        val rootCanonical = root.canonicalFile
         return if (candidate.path == rootCanonical.path || candidate.path.startsWith(rootCanonical.path + File.separator)) {
             candidate
         } else {
@@ -150,21 +186,27 @@ class DefaultStorageRepository(
         }
     }
 
-    private fun privateFileId(file: File): FileId {
-        val rootCanonical = privateRoot.canonicalFile
+    private fun fileIdFor(
+        sourceId: SourceId,
+        file: File,
+    ): FileId {
+        val rootCanonical = (fileRootFor(sourceId) ?: privateRoot).canonicalFile
         val rel = file.canonicalFile.relativeTo(rootCanonical).path
         return FileId(if (rel.isEmpty()) "." else rel)
     }
 
-    private fun toPrivateItem(file: File): FileItem {
-        val rootCanonical = privateRoot.canonicalFile
+    private fun toFileItem(
+        sourceId: SourceId,
+        file: File,
+    ): FileItem {
+        val rootCanonical = (fileRootFor(sourceId) ?: privateRoot).canonicalFile
         val canonical = file.canonicalFile
         val parentFile = canonical.parentFile
         val parentId =
             if (parentFile == null || parentFile.path == rootCanonical.path) {
                 null
             } else {
-                privateFileId(parentFile)
+                fileIdFor(sourceId, parentFile)
             }
         val type =
             when {
@@ -174,8 +216,8 @@ class DefaultStorageRepository(
             }
         val mime = if (type == FileItemType.FILE) guessMimeType(canonical.name) else null
         return FileItem(
-            sourceId = privateSourceId,
-            fileId = privateFileId(canonical),
+            sourceId = sourceId,
+            fileId = fileIdFor(sourceId, canonical),
             parentId = parentId,
             name = canonical.name,
             type = type,
@@ -264,6 +306,20 @@ class DefaultStorageRepository(
     override suspend fun getSources(): List<StorageSource> =
         withContext(ioDispatcher) {
             val sources = mutableListOf<StorageSource>()
+            val hasAllFilesAccess = AllFilesAccess.hasAccess(appContext)
+            for ((volumeSourceId, volumeRoot) in sharedStorageVolumes()) {
+                currentCoroutineContext().ensureActive()
+                val isPrimary = volumeSourceId == allFilesSourceId
+                sources +=
+                    StorageSource(
+                        sourceId = volumeSourceId,
+                        label = if (isPrimary) "Todos os arquivos" else "Cartão / volume (${volumeRoot.name})",
+                        kind = SourceKind.ALL_FILES,
+                        rootFileId = ".",
+                        capabilities = if (hasAllFilesAccess) fullCapabilities else emptyCapabilities(),
+                        isAccessible = hasAllFilesAccess && volumeRoot.exists() && volumeRoot.canRead(),
+                    )
+            }
             sources +=
                 StorageSource(
                     sourceId = privateSourceId,
@@ -338,8 +394,11 @@ class DefaultStorageRepository(
     ): GavetaResult<List<FileItem>> =
         withContext(ioDispatcher) {
             try {
-                if (sourceId == privateSourceId) {
-                    val dir = resolvePrivateFile(parentId) ?: return@withContext GavetaResult.Failure(StorageError.NotFound)
+                if (fileRootFor(sourceId) != null) {
+                    if (sourceId != privateSourceId && !AllFilesAccess.hasAccess(appContext)) {
+                        return@withContext GavetaResult.Failure(StorageError.PermissionRevoked)
+                    }
+                    val dir = resolveFile(sourceId, parentId) ?: return@withContext GavetaResult.Failure(StorageError.NotFound)
                     if (!dir.exists() || !dir.isDirectory) return@withContext GavetaResult.Failure(StorageError.NotFound)
                     val children =
                         dir
@@ -347,7 +406,7 @@ class DefaultStorageRepository(
                             .orEmpty()
                             .map {
                                 currentCoroutineContext().ensureActive()
-                                toPrivateItem(it)
+                                toFileItem(sourceId, it)
                             }.sortedWith(compareBy<FileItem> { it.type != FileItemType.DIRECTORY }.thenBy { it.name.lowercase() })
                     return@withContext GavetaResult.Success(children)
                 }
@@ -402,7 +461,7 @@ class DefaultStorageRepository(
 
     private suspend fun collectAllFiles(
         source: StorageSource,
-        maxItems: Int = 500,
+        maxItems: Int = if (source.kind == SourceKind.ALL_FILES) 5000 else 500,
     ): Pair<List<FileItem>, Boolean> {
         val collected = mutableListOf<FileItem>()
         val queue = ArrayDeque<FileId?>()
@@ -777,12 +836,12 @@ class DefaultStorageRepository(
             if (!isValidName(name)) return@withContext GavetaResult.Failure(StorageError.InvalidName)
             val cleanName = name.trim()
             try {
-                if (sourceId == privateSourceId) {
-                    val parent = resolvePrivateFile(parentId) ?: return@withContext GavetaResult.Failure(StorageError.NotFound)
+                if (fileRootFor(sourceId) != null) {
+                    val parent = resolveFile(sourceId, parentId) ?: return@withContext GavetaResult.Failure(StorageError.NotFound)
                     val target = File(parent, cleanName)
                     if (target.exists()) return@withContext GavetaResult.Failure(StorageError.AlreadyExists)
                     if (!target.mkdir()) return@withContext GavetaResult.Failure(StorageError.IoFailure)
-                    return@withContext GavetaResult.Success(toPrivateItem(target))
+                    return@withContext GavetaResult.Success(toFileItem(sourceId, target))
                 }
                 val treeUri = parseSafTreeUri(sourceId) ?: return@withContext GavetaResult.Failure(StorageError.NotFound)
                 val parentDocId = parentId?.value ?: DocumentsContract.getTreeDocumentId(treeUri)
@@ -835,14 +894,14 @@ class DefaultStorageRepository(
                     else -> "text/plain"
                 }
             try {
-                if (sourceId == privateSourceId) {
-                    val parent = resolvePrivateFile(parentId) ?: return@withContext GavetaResult.Failure(StorageError.NotFound)
+                if (fileRootFor(sourceId) != null) {
+                    val parent = resolveFile(sourceId, parentId) ?: return@withContext GavetaResult.Failure(StorageError.NotFound)
                     val target = File(parent, cleanName)
                     if (target.exists() && !overwrite) {
                         return@withContext GavetaResult.Failure(StorageError.AlreadyExists)
                     }
                     target.writeText(content, Charsets.UTF_8)
-                    return@withContext GavetaResult.Success(toPrivateItem(target))
+                    return@withContext GavetaResult.Success(toFileItem(sourceId, target))
                 }
                 val treeUri = parseSafTreeUri(sourceId) ?: return@withContext GavetaResult.Failure(StorageError.NotFound)
                 val parentDocId = parentId?.value ?: DocumentsContract.getTreeDocumentId(treeUri)
@@ -979,14 +1038,14 @@ class DefaultStorageRepository(
             if (!isValidName(newName)) return@withContext GavetaResult.Failure(StorageError.InvalidName)
             val cleanName = newName.trim()
             try {
-                if (item.sourceId == privateSourceId) {
-                    val file = resolvePrivateFile(item.fileId) ?: return@withContext GavetaResult.Failure(StorageError.NotFound)
+                if (fileRootFor(item.sourceId) != null) {
+                    val file = resolveFile(item.sourceId, item.fileId) ?: return@withContext GavetaResult.Failure(StorageError.NotFound)
                     val target = File(file.parentFile, cleanName)
                     if (target.exists() && target.canonicalPath != file.canonicalPath) {
                         return@withContext GavetaResult.Failure(StorageError.AlreadyExists)
                     }
                     if (!file.renameTo(target)) return@withContext GavetaResult.Failure(StorageError.IoFailure)
-                    return@withContext GavetaResult.Success(toPrivateItem(target))
+                    return@withContext GavetaResult.Success(toFileItem(item.sourceId, target))
                 }
                 val treeUri = parseSafTreeUri(item.sourceId) ?: return@withContext GavetaResult.Failure(StorageError.NotFound)
                 val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, item.fileId.value)
@@ -1177,10 +1236,10 @@ class DefaultStorageRepository(
         withContext(ioDispatcher) {
             if (folderIds.isEmpty()) return@withContext emptyMap()
             val result = mutableMapOf<String, Int>()
-            if (sourceId == privateSourceId) {
+            if (fileRootFor(sourceId) != null) {
                 for (folderId in folderIds) {
                     currentCoroutineContext().ensureActive()
-                    val dir = resolvePrivateFile(folderId) ?: continue
+                    val dir = resolveFile(sourceId, folderId) ?: continue
                     if (dir.exists() && dir.isDirectory) {
                         result["${sourceId.value}|${folderId.value}"] = dir.listFiles()?.size ?: 0
                     }
@@ -1244,8 +1303,8 @@ class DefaultStorageRepository(
         parentId: FileId?,
         name: String,
     ): String {
-        if (sourceId != privateSourceId) return name
-        val parent = resolvePrivateFile(parentId) ?: return name
+        if (fileRootFor(sourceId) == null) return name
+        val parent = resolveFile(sourceId, parentId) ?: return name
         if (!File(parent, name).exists()) return name
         val stem = name.substringBeforeLast('.', name)
         val ext = name.substringAfterLast('.', "").let { if (it.isEmpty() || !name.contains('.')) "" else ".$it" }
@@ -1264,11 +1323,11 @@ class DefaultStorageRepository(
         name: String,
         mimeType: String,
     ): FileItem? {
-        if (sourceId == privateSourceId) {
-            val parent = resolvePrivateFile(parentId) ?: return null
+        if (fileRootFor(sourceId) != null) {
+            val parent = resolveFile(sourceId, parentId) ?: return null
             val target = File(parent, uniqueTargetName(sourceId, parentId, name))
             if (!target.createNewFile()) return null
-            return toPrivateItem(target)
+            return toFileItem(sourceId, target)
         }
         val treeUri = parseSafTreeUri(sourceId) ?: return null
         val parentDocId = parentId?.value ?: DocumentsContract.getTreeDocumentId(treeUri)
@@ -1288,14 +1347,16 @@ class DefaultStorageRepository(
     }
 
     private fun refreshItemSize(item: FileItem): FileItem {
-        if (item.sourceId != privateSourceId) return item
-        val file = resolvePrivateFile(item.fileId) ?: return item
-        return toPrivateItem(file)
+        if (fileRootFor(item.sourceId) == null) return item
+        val file = resolveFile(item.sourceId, item.fileId) ?: return item
+        return toFileItem(item.sourceId, file)
     }
 
     private fun deleteSingle(item: FileItem): Boolean {
-        if (item.sourceId == privateSourceId) {
-            val file = resolvePrivateFile(item.fileId) ?: return false
+        if (fileRootFor(item.sourceId) != null) {
+            val file = resolveFile(item.sourceId, item.fileId) ?: return false
+            // Nunca apagar a raiz de um volume.
+            if (file.canonicalPath == fileRootFor(item.sourceId)?.canonicalPath) return false
             return file.deleteRecursively()
         }
         val treeUri = parseSafTreeUri(item.sourceId) ?: return false
@@ -1306,8 +1367,8 @@ class DefaultStorageRepository(
     private fun openInputStream(uri: Uri): InputStream? = resolver.openInputStream(uri)
 
     private fun openItemInputStream(item: FileItem): InputStream? {
-        if (item.sourceId == privateSourceId) {
-            val file = resolvePrivateFile(item.fileId) ?: return null
+        if (fileRootFor(item.sourceId) != null) {
+            val file = resolveFile(item.sourceId, item.fileId) ?: return null
             return if (file.exists() && file.isFile) file.inputStream() else null
         }
         val treeUri = parseSafTreeUri(item.sourceId) ?: return null
@@ -1316,8 +1377,8 @@ class DefaultStorageRepository(
     }
 
     private fun openOutputStream(item: FileItem): OutputStream? {
-        if (item.sourceId == privateSourceId) {
-            val file = resolvePrivateFile(item.fileId) ?: return null
+        if (fileRootFor(item.sourceId) != null) {
+            val file = resolveFile(item.sourceId, item.fileId) ?: return null
             return file.outputStream()
         }
         val treeUri = parseSafTreeUri(item.sourceId) ?: return null

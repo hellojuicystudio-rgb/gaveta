@@ -160,7 +160,7 @@ As fontes oficiais abaixo foram consultadas em **2026-12-28**. Quando uma fonte 
 
 ### Outras escolhas de produto ainda pendentes
 
-- **Acesso a arquivos:** SAF para seleção pelo usuário, MediaStore para leitura de mídia e área privada do app, sem acesso amplo ao armazenamento — aprovado em 2026-12-29.
+- **Acesso a arquivos:** SAF para seleção pelo usuário, MediaStore para leitura de mídia e área privada do app, sem acesso amplo ao armazenamento — aprovado em 2026-12-29. **Superado em 2027-01-01** por decisão do titular após testar no aparelho: acesso a todas as pastas sem root (`MANAGE_EXTERNAL_STORAGE` no Android 11+, permissões clássicas abaixo), SAF como reserva. Trade-off da Play Store em `tommy/decisions.md`.
 - **Fonte:** Inter, sob SIL OFL 1.1, aprovada em 2026-12-29. Distribuir a partir do projeto oficial `rsms/inter` e manter o arquivo upstream `LICENSE.txt`, sem renomeá-lo, em `third_party/inter/LICENSE.txt` quando os arquivos forem incorporados.
 - **Ações rápidas:** semântica de `Limpar` e qualquer proteção que justificaria o nome `Cofre` continuam em aberto.
 - **Atualizador:** política de assinatura/linhagem, rotação/recuperação de chave e confiança independente da release continuam em aberto.

@@ -56,3 +56,15 @@
 4. Chave `gaveta-2` (OpenRouter) criada no Android do Jefferson: cópia ainda
    não confirmada. Nenhuma chave foi embutida no app.
 5. Testes instrumentados/SAF em aparelho real: ainda não executados.
+
+## Rodada 2027-01-01 (noite) — acesso a todas as pastas
+
+- Feedback do titular no aparelho: ter que selecionar pasta via SAF não
+  serve; quer todas as pastas, sem root.
+- Implementado: fonte "Todos os arquivos" (`ALL_FILES`) via `java.io.File`,
+  permissão especial no Android 11+ com tela explicativa e detecção ao
+  voltar das configurações, permissões clássicas no Android 10 e abaixo,
+  volumes secundários (SD) no Android 11+, SAF mantido como reserva.
+- Preview, compartilhamento, busca/categorias e operações de arquivo passam
+  a funcionar também sobre o armazenamento inteiro.
+- Trade-off da Play Store registrado em `tommy/decisions.md`.

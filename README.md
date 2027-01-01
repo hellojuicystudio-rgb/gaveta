@@ -7,16 +7,20 @@ Stack: Kotlin, Jetpack Compose, Material 3 (Expressive) e Coroutines/Flow.
 recursos de Android 12/13+ (blur/RenderEffect, permissões granulares de mídia)
 têm fallback para versões abaixo; nada exige Android 13+.
 
-Acesso a arquivos sem permissão ampla: SAF (pastas escolhidas pelo usuário) +
-MediaStore + área privada do app. Sem `MANAGE_EXTERNAL_STORAGE`, sem conta,
-sem login, sem cartão e sem nenhuma dependência paga — tudo open source
-(ver `CREDITS.md`). Exclusões sempre pedem confirmação explícita.
+Acesso a todas as pastas sem root: no Android 11+ o app pede a permissão
+oficial "Acesso a todos os arquivos" (`MANAGE_EXTERNAL_STORAGE`, concedida
+nas configurações do sistema) e navega o armazenamento inteiro, incluindo
+cartão SD; no Android 10 e abaixo usa as permissões clássicas de
+armazenamento. Quem não quiser conceder pode continuar só com pastas
+escolhidas via SAF, além da área privada do app. Sem conta, sem login, sem
+cartão e sem nenhuma dependência paga — tudo open source (ver `CREDITS.md`).
+Exclusões sempre pedem confirmação explícita.
 
 Distribuição: GitHub Releases. Licença: GPL-3.0-only (ver `LICENSE`).
 
 ## Estado atual
 
-A `main` contém o app Android completo em `:app` (navegação por origens SAF,
+A `main` contém o app Android completo em `:app` (navegação pelo armazenamento inteiro e por origens SAF,
 categorias, busca, notas, configurações, temas claro/escuro, dock Material 3
 Expressive) e o módulo puro `:core:model` com testes unitários. O assistente
 de IA embutido é um placeholder local: não faz chamadas de rede e não exige
