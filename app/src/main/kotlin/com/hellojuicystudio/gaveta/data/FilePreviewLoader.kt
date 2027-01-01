@@ -632,7 +632,6 @@ class DefaultFilePreviewLoader(
         }
     }
 
-
     private fun parseSafTreeUri(sourceId: SourceId): Uri? {
         if (!sourceId.value.startsWith("saf:")) return null
         return runCatching { Uri.parse(sourceId.value.removePrefix("saf:")) }.getOrNull()

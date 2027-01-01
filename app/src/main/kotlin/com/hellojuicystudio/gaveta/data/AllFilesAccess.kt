@@ -32,14 +32,20 @@ object AllFilesAccess {
     val legacyRuntimePermissions: Array<String>
         get() =
             when {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> emptyArray()
-                Build.VERSION.SDK_INT <= Build.VERSION_CODES.P ->
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                    emptyArray()
+                }
+
+                Build.VERSION.SDK_INT <= Build.VERSION_CODES.P -> {
                     arrayOf(
                         Manifest.permission.READ_EXTERNAL_STORAGE,
                         Manifest.permission.WRITE_EXTERNAL_STORAGE,
                     )
+                }
 
-                else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+                else -> {
+                    arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+                }
             }
 
     fun hasAccess(context: Context): Boolean =
