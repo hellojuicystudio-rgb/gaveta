@@ -8,11 +8,14 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import com.hellojuicystudio.gaveta.data.AiAgentPreferenceStore
+import com.hellojuicystudio.gaveta.data.ApiKeyStore
 import com.hellojuicystudio.gaveta.data.BlurCompatibilityManager
 import com.hellojuicystudio.gaveta.data.DefaultFilePreviewLoader
 import com.hellojuicystudio.gaveta.data.DefaultStorageRepository
 import com.hellojuicystudio.gaveta.data.GitHubReleaseRepository
 import com.hellojuicystudio.gaveta.data.NoteDraftStore
+import com.hellojuicystudio.gaveta.data.PlaceholderAiAgentRepository
 import com.hellojuicystudio.gaveta.data.ThemePreferenceStore
 import com.hellojuicystudio.gaveta.ui.GavetaApp
 import com.hellojuicystudio.gaveta.ui.GavetaViewModel
@@ -27,6 +30,9 @@ class MainActivity : ComponentActivity() {
             blurManager = BlurCompatibilityManager(applicationContext),
             draftStore = NoteDraftStore(applicationContext),
             themeStore = ThemePreferenceStore(applicationContext),
+            aiPreferenceStore = AiAgentPreferenceStore(applicationContext),
+            aiAgentRepository = PlaceholderAiAgentRepository(),
+            apiKeyStore = ApiKeyStore(applicationContext, Dispatchers.IO),
         )
     }
 

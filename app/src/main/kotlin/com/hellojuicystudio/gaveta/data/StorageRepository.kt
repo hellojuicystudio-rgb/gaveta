@@ -103,6 +103,12 @@ interface StorageRepository {
         sourceId: SourceId,
         folderIds: List<FileId>,
     ): Map<String, Int>
+
+    suspend fun listFolderPreviewItems(
+        sourceId: SourceId,
+        folderIds: List<FileId>,
+        maxPerFolder: Int = 3,
+    ): Map<String, List<FileItem>> = emptyMap()
 }
 
 class DefaultStorageRepository(
@@ -181,7 +187,9 @@ class DefaultStorageRepository(
 
     private fun guessMimeType(name: String): String? =
         when (name.substringAfterLast('.', "").lowercase()) {
-            "txt", "md", "log" -> "text/plain"
+            "txt", "log" -> "text/plain"
+            "md" -> "text/markdown"
+            "html", "htm" -> "text/html"
             "json" -> "application/json"
             "pdf" -> "application/pdf"
             "jpg", "jpeg" -> "image/jpeg"
@@ -1191,6 +1199,33 @@ class DefaultStorageRepository(
                     }
                 if (count != null) {
                     result["${sourceId.value}|${folderId.value}"] = count
+                }
+            }
+            result
+        }
+
+    override suspend fun listFolderPreviewItems(
+        sourceId: SourceId,
+        folderIds: List<FileId>,
+        maxPerFolder: Int,
+    ): Map<String, List<FileItem>> =
+        withContext(ioDispatcher) {
+            if (folderIds.isEmpty()) return@withContext emptyMap()
+            val result = mutableMapOf<String, List<FileItem>>()
+            for (folderId in folderIds) {
+                currentCoroutineContext().ensureActive()
+                when (val res = listChildren(sourceId, folderId)) {
+                    is GavetaResult.Success -> {
+                        val previewFiles =
+                            res.data
+                                .filter { it.type == FileItemType.FILE }
+                                .sortedByDescending { it.modifiedAt ?: Instant.EPOCH }
+                                .take(maxPerFolder)
+                        if (previewFiles.isNotEmpty()) {
+                            result["${sourceId.value}|${folderId.value}"] = previewFiles
+                        }
+                    }
+                    is GavetaResult.Failure -> Unit
                 }
             }
             result

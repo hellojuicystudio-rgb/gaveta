@@ -30,8 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,14 +67,14 @@ private val PinnedCardShape = RoundedCornerShape(24.dp)
 private val PinnedPreviewTopShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 private val MonthlyGroupShape = RoundedCornerShape(28.dp)
 private val MonthlyThumbnailShape = RoundedCornerShape(12.dp)
-private val FabShape = RoundedCornerShape(16.dp)
 
 private const val NEUTRAL_SHADOW_ALPHA = 0.18f
+private val NEUTRAL_SHADOW_ELEVATION = 6.dp
 private val NEUTRAL_SHADOW_BLUR_RADIUS = 12.dp
 private val NEUTRAL_SHADOW_OFFSET_Y = 2.dp
 
 /**
- * Pure neutral drop shadow (black 18%, 12dp blur radius, 2dp vertical offset).
+ * Pure neutral drop shadow (black 18%, 6dp elevation token, 12dp blur radius, 2dp vertical offset).
  * Never emits colored ambient/spot shadows.
  */
 fun Modifier.neutralFloatingShadow(
@@ -192,41 +190,6 @@ fun NotesFloatingCircleButton(
                     modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
                 )
             }
-        }
-    }
-}
-
-/**
- * Tonal FloatingActionButton for creating a new note, anchored above the black dock with
- * the exact same neutral shadow as the top floating circular buttons (zero colored shadow).
- */
-@Composable
-fun NotesNeutralTonalFab(
-    onClick: () -> Unit,
-    animationsEnabled: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    Box(
-        modifier =
-            modifier
-                .expressivePressScale(interactionSource, animationsEnabled)
-                .neutralFloatingShadow(cornerRadius = 16.dp),
-    ) {
-        FloatingActionButton(
-            onClick = onClick,
-            interactionSource = interactionSource,
-            shape = FabShape,
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
-            modifier = Modifier.testTag("notes_fab_new_note"),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.solar_add_outline),
-                contentDescription = "Nova nota",
-                modifier = Modifier.size(24.dp),
-            )
         }
     }
 }

@@ -67,6 +67,19 @@ interface FilePreviewLoader {
         maxChars: Int = 8192,
     ): String? = null
 
+    suspend fun loadFullImage(
+        item: FileItem,
+        maxDimPx: Int = 1800,
+    ): Bitmap? = null
+
+    suspend fun loadPdfPageCount(item: FileItem): Int = 0
+
+    suspend fun loadPdfPage(
+        item: FileItem,
+        pageIndex: Int,
+        maxDimPx: Int = 1440,
+    ): Bitmap? = null
+
     fun resolveShareUri(item: FileItem): ShareableFile?
 }
 
@@ -214,6 +227,69 @@ class DefaultFilePreviewLoader(
         }
     }
 
+    override suspend fun loadFullImage(
+        item: FileItem,
+        maxDimPx: Int,
+    ): Bitmap? =
+        withContext(ioDispatcher) {
+            currentCoroutineContext().ensureActive()
+            try {
+                decodeImageThumbnail(item, maxDimPx.coerceIn(512, 2400))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+    override suspend fun loadPdfPageCount(item: FileItem): Int =
+        withContext(ioDispatcher) {
+            currentCoroutineContext().ensureActive()
+            try {
+                val pfd = openParcelFileDescriptor(item) ?: return@withContext 0
+                pfd.use { descriptor ->
+                    PdfRenderer(descriptor).use { renderer -> renderer.pageCount }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                0
+            }
+        }
+
+    override suspend fun loadPdfPage(
+        item: FileItem,
+        pageIndex: Int,
+        maxDimPx: Int,
+    ): Bitmap? =
+        withContext(ioDispatcher) {
+            currentCoroutineContext().ensureActive()
+            try {
+                val pfd = openParcelFileDescriptor(item) ?: return@withContext null
+                pfd.use { descriptor ->
+                    PdfRenderer(descriptor).use { renderer ->
+                        if (renderer.pageCount <= 0) return@withContext null
+                        val safeIdx = pageIndex.coerceIn(0, renderer.pageCount - 1)
+                        renderer.openPage(safeIdx).use { page ->
+                            val maxDim = maxOf(page.width, page.height).coerceAtLeast(1)
+                            val scale = maxDimPx.coerceIn(320, 2000).toFloat() / maxDim.toFloat()
+                            val outW = (page.width * scale).toInt().coerceAtLeast(1)
+                            val outH = (page.height * scale).toInt().coerceAtLeast(1)
+                            val bitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+                            val canvas = Canvas(bitmap)
+                            canvas.drawColor(Color.rgb(241, 243, 247))
+                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            bitmap
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
     override fun resolveShareUri(item: FileItem): ShareableFile? {
         if (item.type != FileItemType.FILE) return null
         val mime = item.mimeType?.takeIf { it.isNotBlank() } ?: guessMimeType(item.name) ?: "*/*"
@@ -333,7 +409,7 @@ class DefaultFilePreviewLoader(
                     val outH = (page.height * scale).toInt().coerceAtLeast(1)
                     val bitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
                     val canvas = Canvas(bitmap)
-                    canvas.drawColor(Color.WHITE)
+                    canvas.drawColor(Color.rgb(241, 243, 247))
                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                     bitmap
                 }
@@ -542,7 +618,9 @@ class DefaultFilePreviewLoader(
 
     private fun guessMimeType(name: String): String? =
         when (name.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
-            "txt", "md", "log" -> "text/plain"
+            "txt", "log" -> "text/plain"
+            "md" -> "text/markdown"
+            "html", "htm" -> "text/html"
             "json" -> "application/json"
             "csv" -> "text/csv"
             "xml" -> "application/xml"

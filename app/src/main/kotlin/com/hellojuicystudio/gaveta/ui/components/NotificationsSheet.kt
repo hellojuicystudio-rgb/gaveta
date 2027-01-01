@@ -115,7 +115,7 @@ private fun notificationVisual(
                 containerColor = if (isDark) GavetaCategoryZipContainerDark else GavetaCategoryZipContainerLight,
                 onContainerColor = if (isDark) GavetaCategoryOnZipContainerDark else GavetaCategoryOnZipContainerLight,
                 badgeColor = if (isDark) GavetaCategoryZipDark else GavetaCategoryZip,
-                onBadgeColor = if (isDark) GavetaCategoryZipOnPrimaryDark else Color.White,
+                onBadgeColor = if (isDark) GavetaCategoryZipOnPrimaryDark else com.hellojuicystudio.gaveta.ui.theme.GavetaSoftWhite,
                 shape = Cookie8Shape,
                 iconRes = R.drawable.solar_storage_outline,
             )

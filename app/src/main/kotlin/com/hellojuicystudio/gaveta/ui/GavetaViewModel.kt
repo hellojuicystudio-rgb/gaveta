@@ -4,6 +4,15 @@ package com.hellojuicystudio.gaveta.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.hellojuicystudio.gaveta.data.AiAgentPreferenceStore
+import com.hellojuicystudio.gaveta.data.AiAgentRepository
+import com.hellojuicystudio.gaveta.data.AiChatMessage
+import com.hellojuicystudio.gaveta.data.AiProposedAction
+import com.hellojuicystudio.gaveta.data.AiWorkspaceSnapshot
+import com.hellojuicystudio.gaveta.data.ApiKeyProvider
+import com.hellojuicystudio.gaveta.data.ApiKeyStore
+import com.hellojuicystudio.gaveta.data.ApiKeyStoreResult
+import com.hellojuicystudio.gaveta.data.ApiKeySummary
 import com.hellojuicystudio.gaveta.data.AppNotification
 import com.hellojuicystudio.gaveta.data.BlurCompatibilityManager
 import com.hellojuicystudio.gaveta.data.BlurSettingsState
@@ -37,6 +46,7 @@ import com.hellojuicystudio.gaveta.core.model.FileItem
 import com.hellojuicystudio.gaveta.core.model.FileItemType
 import com.hellojuicystudio.gaveta.core.model.Release
 import com.hellojuicystudio.gaveta.core.model.SourceId
+import com.hellojuicystudio.gaveta.ui.components.NoteFileType
 import com.hellojuicystudio.gaveta.ui.theme.ThemeMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -51,7 +61,7 @@ import java.time.Instant
 enum class GavetaTab {
     HOME,
     FILES,
-    CHARTS,
+    AI_CHAT,
     SETTINGS,
 }
 
@@ -114,6 +124,7 @@ data class GavetaUiState(
     val searchError: String? = null,
     val items: List<FileItem> = emptyList(),
     val folderChildCounts: Map<String, Int> = emptyMap(),
+    val folderPreviewItems: Map<String, List<FileItem>> = emptyMap(),
     val categoryItems: List<IndexedFileItem> = emptyList(),
     val selectedFileIds: Set<String> = emptySet(),
     val isLoadingFiles: Boolean = false,
@@ -128,7 +139,7 @@ data class GavetaUiState(
     val renameTarget: FileItem? = null,
     val deleteConfirmTargets: List<FileItem> = emptyList(),
     val transferDialog: PendingOperationDialog? = null,
-    val textPreview: TextPreviewState? = null,
+    val viewerItem: FileItem? = null,
     val snackbarMessage: String? = null,
     val isBusy: Boolean = false,
     val isNotificationsSheetOpen: Boolean = false,
@@ -145,12 +156,29 @@ data class GavetaUiState(
     val refreshFailedEvent: Int = 0,
     val blurState: BlurSettingsState = BlurSettingsState(),
     val noteDraft: NoteDraft? = null,
-    val isNotesScreenOpen: Boolean = false,
     val notes: List<NoteSummary> = emptyList(),
     val noteCollections: List<NoteCollectionFolder> = emptyList(),
     val isLoadingNotes: Boolean = false,
     val notesSortOption: NotesSortOption = NotesSortOption.RECENT,
     val editingNote: NoteSummary? = null,
+    val initialNewNoteType: NoteFileType? = null,
+    val aiAgentEnabled: Boolean = false,
+    val isAiPlaceholderMode: Boolean = true,
+    val aiMessages: List<AiChatMessage> = emptyList(),
+    val isAiResponding: Boolean = false,
+    val aiSessions: List<AiChatSession> = emptyList(),
+    val activeAiSessionId: String? = null,
+    val isAiSidebarOpen: Boolean = false,
+    val apiKeys: List<ApiKeySummary> = ApiKeyProvider.entries.map { ApiKeySummary(provider = it) },
+    val isApiKeysScreenOpen: Boolean = false,
+    val apiKeyError: String? = null,
+)
+
+data class AiChatSession(
+    val id: String,
+    val title: String,
+    val messages: List<AiChatMessage>,
+    val updatedAt: Instant = Instant.now(),
 )
 
 data class NoteCollectionFolder(
@@ -165,6 +193,9 @@ class GavetaViewModel(
     private val blurManager: BlurCompatibilityManager,
     private val draftStore: NoteDraftStore,
     private val themeStore: ThemePreferenceStore,
+    private val aiPreferenceStore: AiAgentPreferenceStore,
+    private val aiAgentRepository: AiAgentRepository,
+    private val apiKeyStore: ApiKeyStore,
 ) : ViewModel() {
     private val _uiState =
         MutableStateFlow(
@@ -172,6 +203,8 @@ class GavetaViewModel(
                 themeMode = themeStore.loadThemeMode(),
                 blurState = blurManager.loadInitialState(),
                 noteDraft = draftStore.loadDraft(),
+                aiAgentEnabled = aiPreferenceStore.loadEnabled(),
+                isAiPlaceholderMode = aiAgentRepository.isPlaceholderMode,
             ),
         )
     val uiState: StateFlow<GavetaUiState> = _uiState.asStateFlow()
@@ -206,7 +239,205 @@ class GavetaViewModel(
         _uiState.update { it.copy(noteDraft = null) }
     }
 
+    fun openApiKeysScreen() {
+        _uiState.update { it.copy(isApiKeysScreenOpen = true, apiKeyError = null) }
+        refreshApiKeys()
+    }
+
+    fun closeApiKeysScreen() {
+        _uiState.update { it.copy(isApiKeysScreenOpen = false, apiKeyError = null) }
+    }
+
+    fun clearApiKeyError() {
+        _uiState.update { it.copy(apiKeyError = null) }
+    }
+
+    fun refreshApiKeys() {
+        viewModelScope.launch {
+            when (val res = apiKeyStore.loadSummaries()) {
+                is ApiKeyStoreResult.Success -> {
+                    _uiState.update { it.copy(apiKeys = res.data, apiKeyError = null) }
+                }
+                is ApiKeyStoreResult.Error -> {
+                    _uiState.update { it.copy(apiKeyError = res.message) }
+                }
+            }
+        }
+    }
+
+    fun saveApiKey(
+        provider: ApiKeyProvider,
+        rawKey: String,
+        customName: String,
+    ) {
+        viewModelScope.launch {
+            when (val res = apiKeyStore.saveKey(provider, rawKey, customName)) {
+                is ApiKeyStoreResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            apiKeys = res.data,
+                            apiKeyError = null,
+                            snackbarMessage = "Chave salva de forma protegida.",
+                        )
+                    }
+                }
+                is ApiKeyStoreResult.Error -> {
+                    _uiState.update { it.copy(apiKeyError = res.message) }
+                }
+            }
+        }
+    }
+
+    fun deleteApiKey(provider: ApiKeyProvider) {
+        viewModelScope.launch {
+            when (val res = apiKeyStore.deleteKey(provider)) {
+                is ApiKeyStoreResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            apiKeys = res.data,
+                            apiKeyError = null,
+                            snackbarMessage = "Chave removida deste aparelho.",
+                        )
+                    }
+                }
+                is ApiKeyStoreResult.Error -> {
+                    _uiState.update { it.copy(apiKeyError = res.message) }
+                }
+            }
+        }
+    }
+
+    fun toggleAiAgent(enabled: Boolean) {
+        aiPreferenceStore.saveEnabled(enabled)
+        _uiState.update { state ->
+            state.copy(
+                aiAgentEnabled = enabled,
+                isAiSidebarOpen = if (!enabled) false else state.isAiSidebarOpen,
+                currentTab = if (!enabled && state.currentTab == GavetaTab.AI_CHAT) GavetaTab.HOME else state.currentTab,
+            )
+        }
+    }
+
+    fun openAiSidebar() {
+        if (!_uiState.value.aiAgentEnabled) return
+        _uiState.update { it.copy(isAiSidebarOpen = true) }
+    }
+
+    fun closeAiSidebar() {
+        _uiState.update { it.copy(isAiSidebarOpen = false) }
+    }
+
+    fun startNewAiChat() {
+        _uiState.update {
+            it.copy(
+                activeAiSessionId = null,
+                aiMessages = emptyList(),
+                isAiSidebarOpen = false,
+            )
+        }
+    }
+
+    fun selectAiSession(sessionId: String) {
+        _uiState.update { state ->
+            val session = state.aiSessions.find { it.id == sessionId } ?: return@update state
+            state.copy(
+                activeAiSessionId = session.id,
+                aiMessages = session.messages,
+                isAiSidebarOpen = false,
+            )
+        }
+    }
+
+    fun sendAiMessage(prompt: String) {
+        val trimmed = prompt.trim()
+        if (trimmed.isEmpty() || _uiState.value.isAiResponding) return
+        val userMsg = AiChatMessage(isUser = true, text = trimmed)
+        val now = Instant.now()
+        val sessionId = _uiState.value.activeAiSessionId ?: java.util.UUID.randomUUID().toString()
+        _uiState.update { state ->
+            val updatedMessages = state.aiMessages + userMsg
+            val existingSession = state.aiSessions.find { it.id == sessionId }
+            val sessionTitle =
+                existingSession?.title
+                    ?: buildAiSessionTitle(trimmed)
+            val updatedSession =
+                AiChatSession(
+                    id = sessionId,
+                    title = sessionTitle,
+                    messages = updatedMessages,
+                    updatedAt = now,
+                )
+            val nextSessions =
+                (listOf(updatedSession) + state.aiSessions.filterNot { it.id == sessionId })
+                    .sortedByDescending { it.updatedAt }
+            state.copy(
+                activeAiSessionId = sessionId,
+                aiMessages = updatedMessages,
+                aiSessions = nextSessions,
+                isAiResponding = true,
+            )
+        }
+        viewModelScope.launch {
+            val state = _uiState.value
+            val snapshot =
+                AiWorkspaceSnapshot(
+                    categoryCounts = state.categoryCounts,
+                    recentFiles = state.recentFiles,
+                    suggestions = state.homeSuggestions,
+                    emptyFolderCount = state.emptyFolderCount,
+                )
+            val reply = aiAgentRepository.respond(trimmed, snapshot)
+            val replyAt = Instant.now()
+            _uiState.update { current ->
+                val targetSession = current.aiSessions.find { it.id == sessionId }
+                val updatedSessionMessages =
+                    if (targetSession != null) targetSession.messages + reply else current.aiMessages + reply
+                val updatedSession =
+                    AiChatSession(
+                        id = sessionId,
+                        title = targetSession?.title ?: buildAiSessionTitle(trimmed),
+                        messages = updatedSessionMessages,
+                        updatedAt = replyAt,
+                    )
+                val nextSessions =
+                    (listOf(updatedSession) + current.aiSessions.filterNot { it.id == sessionId })
+                        .sortedByDescending { it.updatedAt }
+                current.copy(
+                    aiMessages =
+                        if (current.activeAiSessionId == sessionId) {
+                            updatedSessionMessages
+                        } else {
+                            current.aiMessages
+                        },
+                    aiSessions = nextSessions,
+                    isAiResponding = false,
+                )
+            }
+        }
+    }
+
+    private fun buildAiSessionTitle(prompt: String): String {
+        val singleLine = prompt.replace(Regex("\\s+"), " ").trim()
+        return if (singleLine.length <= 44) singleLine else singleLine.take(43).trimEnd() + "…"
+    }
+
+    fun applyAiAction(action: AiProposedAction) {
+        when (action) {
+            is AiProposedAction.OpenCategory -> openCategory(action.category)
+            is AiProposedAction.CreateFolder -> createFolder(action.folderName)
+            is AiProposedAction.OpenSuggestion -> {
+                val match = _uiState.value.homeSuggestions.find { it.kind == action.kind }
+                if (match != null) {
+                    openSuggestion(match)
+                } else {
+                    selectTab(GavetaTab.FILES)
+                }
+            }
+        }
+    }
+
     fun selectTab(tab: GavetaTab) {
+        if (tab == GavetaTab.AI_CHAT && !_uiState.value.aiAgentEnabled) return
         _uiState.update { state ->
             val nextDockState =
                 if (state.dockSheetState == DockSheetState.OPEN) {
@@ -216,10 +447,10 @@ class GavetaViewModel(
                 }
             state.copy(
                 currentTab = tab,
-                isNotesScreenOpen = false,
                 selectedFileIds = emptySet(),
                 dockSheetState = nextDockState,
                 isSearchExpanded = false,
+                isAiSidebarOpen = if (tab != GavetaTab.AI_CHAT) false else state.isAiSidebarOpen,
             )
         }
         when (tab) {
@@ -232,10 +463,7 @@ class GavetaViewModel(
                     if (first != null) openSource(first)
                 }
             }
-            GavetaTab.CHARTS -> {
-                refreshHome()
-                refreshOverview()
-            }
+            GavetaTab.AI_CHAT -> refreshHome()
             GavetaTab.SETTINGS -> Unit
         }
     }
@@ -378,7 +606,7 @@ class GavetaViewModel(
             }
             loadDirectory(source.sourceId, item.fileId)
         } else {
-            openTextPreviewIfReadable(item)
+            openFileViewer(item)
         }
     }
 
@@ -400,31 +628,52 @@ class GavetaViewModel(
         _uiState.update { it.copy(themeMode = mode) }
     }
 
-    fun openNotesScreen() {
-        _uiState.update {
-            it.copy(
-                currentTab = GavetaTab.FILES,
-                isNotesScreenOpen = true,
-                activeCategory = null,
-                activeSuggestion = null,
-                selectedFileIds = emptySet(),
-                dockSheetState =
-                    if (it.dockSheetState == DockSheetState.OPEN) {
-                        DockSheetState.CLOSING
-                    } else {
-                        it.dockSheetState
-                    },
-            )
-        }
-        refreshNotes()
+    fun openFileViewer(item: FileItem) {
+        recordLastOpened(item)
+        _uiState.update { it.copy(viewerItem = item, isSearchExpanded = false) }
     }
 
-    fun closeNotesScreen() {
-        _uiState.update {
-            it.copy(
-                isNotesScreenOpen = false,
-                selectedFileIds = emptySet(),
-            )
+    fun closeFileViewer() {
+        _uiState.update { it.copy(viewerItem = null) }
+    }
+
+    fun editFileFromViewer(item: FileItem) {
+        val source = _uiState.value.sources.find { it.sourceId == item.sourceId }
+        val sourceLabel = source?.label ?: "Espaço do app"
+        val capabilities =
+            source?.capabilities
+                ?: com.hellojuicystudio.gaveta.data.SourceCapabilities(
+                    canCreateFolder = true,
+                    canCreateFile = true,
+                    canRename = true,
+                    canCopy = true,
+                    canMove = true,
+                    canDelete = true,
+                    canImport = true,
+                )
+        viewModelScope.launch {
+            val raw =
+                when (val res = storageRepository.readTextPreview(item, maxChars = 65536)) {
+                    is GavetaResult.Success -> res.data
+                    is GavetaResult.Failure -> ""
+                }
+            val summary =
+                buildNoteSummary(
+                    IndexedFileItem(
+                        item = item,
+                        sourceLabel = sourceLabel,
+                        capabilities = capabilities,
+                    ),
+                    raw,
+                )
+            _uiState.update {
+                it.copy(
+                    viewerItem = null,
+                    editingNote = summary,
+                    initialNewNoteType = null,
+                    showNewNoteDialog = true,
+                )
+            }
         }
     }
 
@@ -443,6 +692,7 @@ class GavetaViewModel(
             state.copy(
                 dockSheetState = nextDock,
                 editingNote = note,
+                initialNewNoteType = null,
                 showNewNoteDialog = true,
             )
         }
@@ -504,32 +754,7 @@ class GavetaViewModel(
         }
     }
 
-    fun openFolderFromNotes(folder: FileItem) {
-        val state = _uiState.value
-        val source = state.sources.find { it.sourceId == folder.sourceId } ?: return
-        searchJob?.cancel()
-        _uiState.update {
-            it.copy(
-                currentTab = GavetaTab.FILES,
-                isNotesScreenOpen = false,
-                activeCategory = null,
-                activeSuggestion = null,
-                activeSource = source,
-                breadcrumbs =
-                    listOf(
-                        BreadcrumbEntry(null, source.label),
-                        BreadcrumbEntry(folder.fileId.value, folder.name),
-                    ),
-                selectedFileIds = emptySet(),
-                browserError = null,
-                searchQuery = "",
-                searchResults = emptyList(),
-                isSearching = false,
-                searchError = null,
-            )
-        }
-        loadDirectory(source.sourceId, folder.fileId)
-    }
+
 
     fun consumeSnackbar() {
         _uiState.update { it.copy(snackbarMessage = null) }
@@ -588,6 +813,7 @@ class GavetaViewModel(
 
                     var refreshedItems = current.items
                     var refreshedChildCounts = current.folderChildCounts
+                    var refreshedPreviewItems = current.folderPreviewItems
                     var refreshedCategoryItems = current.categoryItems
                     var refreshedSuggestion = current.activeSuggestion
                     var browserError: String? = null
@@ -625,6 +851,13 @@ class GavetaViewModel(
                                             } else {
                                                 emptyMap()
                                             }
+                                        refreshedPreviewItems =
+                                            if (folderIds.isNotEmpty()) {
+                                                storageRepository
+                                                    .listFolderPreviewItems(updatedActive.sourceId, folderIds, maxPerFolder = 3)
+                                            } else {
+                                                emptyMap()
+                                            }
                                     }
                                     is GavetaResult.Failure -> {
                                         browserError = res.error.toPortugueseMessage()
@@ -650,6 +883,7 @@ class GavetaViewModel(
                                 activeSuggestion = refreshedSuggestion,
                                 items = refreshedItems,
                                 folderChildCounts = refreshedChildCounts,
+                                folderPreviewItems = refreshedPreviewItems,
                                 categoryItems = refreshedCategoryItems,
                                 browserError = if (current.currentTab == GavetaTab.FILES) browserError else state.browserError,
                                 isRefreshing = false,
@@ -697,12 +931,12 @@ class GavetaViewModel(
 
     fun openLastOpenedFile() {
         val last = _uiState.value.lastOpenedFile ?: return
-        openTextPreviewIfReadable(last.item)
+        openFileViewer(last.item)
     }
 
     fun openRecentFile(indexed: IndexedFileItem) {
         recordLastOpened(indexed.item, indexed.sourceLabel)
-        openTextPreviewIfReadable(indexed.item)
+        openFileViewer(indexed.item)
     }
 
     private fun recordLastOpened(
@@ -842,7 +1076,7 @@ class GavetaViewModel(
             }
             loadDirectory(source.sourceId, item.fileId)
         } else {
-            openTextPreviewIfReadable(item)
+            openFileViewer(item)
         }
     }
 
@@ -863,7 +1097,6 @@ class GavetaViewModel(
         _uiState.update { state ->
             val visible =
                 when {
-                    state.isNotesScreenOpen -> state.notes.map { it.indexedItem.item }
                     state.searchQuery.isNotBlank() -> state.searchResults.map { it.item }
                     state.activeSuggestion != null || state.activeCategory != null -> state.categoryItems.map { it.item }
                     else -> state.items
@@ -880,7 +1113,6 @@ class GavetaViewModel(
         val state = _uiState.value
         val sourceList =
             when {
-                state.isNotesScreenOpen -> state.notes.map { it.indexedItem.item }
                 state.searchQuery.isNotBlank() -> state.searchResults.map { it.item }
                 state.activeSuggestion != null || state.activeCategory != null -> state.categoryItems.map { it.item }
                 else -> state.items
@@ -931,6 +1163,14 @@ class GavetaViewModel(
 
     fun navigateBackInBrowser(): Boolean {
         val state = _uiState.value
+        if (state.isApiKeysScreenOpen) {
+            closeApiKeysScreen()
+            return true
+        }
+        if (state.isAiSidebarOpen) {
+            closeAiSidebar()
+            return true
+        }
         if (state.dockSheetState == DockSheetState.OPEN) {
             requestCloseDockSheet()
             return true
@@ -946,8 +1186,8 @@ class GavetaViewModel(
             closeSearch()
             return true
         }
-        if (state.isNotesScreenOpen) {
-            closeNotesScreen()
+        if (state.viewerItem != null) {
+            closeFileViewer()
             return true
         }
         if (state.activeSuggestion != null) {
@@ -972,10 +1212,6 @@ class GavetaViewModel(
     fun refreshCurrentView() {
         val state = _uiState.value
         refreshNotes()
-        if (state.isNotesScreenOpen) {
-            refreshHome()
-            return
-        }
         if (state.searchQuery.isNotBlank()) {
             onSearchQueryChange(state.searchQuery)
         } else if (state.activeSuggestion != null) {
@@ -1019,15 +1255,19 @@ class GavetaViewModel(
                             .map { it.fileId }
                     if (folderIds.isNotEmpty()) {
                         val counts = storageRepository.countDirectChildren(sourceId, folderIds)
+                        val previews = storageRepository.listFolderPreviewItems(sourceId, folderIds, maxPerFolder = 3)
                         _uiState.update { state ->
                             if (state.activeSource?.sourceId == sourceId) {
-                                state.copy(folderChildCounts = counts)
+                                state.copy(
+                                    folderChildCounts = counts,
+                                    folderPreviewItems = previews,
+                                )
                             } else {
                                 state
                             }
                         }
                     } else {
-                        _uiState.update { it.copy(folderChildCounts = emptyMap()) }
+                        _uiState.update { it.copy(folderChildCounts = emptyMap(), folderPreviewItems = emptyMap()) }
                     }
                 }
                 is GavetaResult.Failure -> {
@@ -1035,6 +1275,7 @@ class GavetaViewModel(
                         it.copy(
                             items = emptyList(),
                             folderChildCounts = emptyMap(),
+                            folderPreviewItems = emptyMap(),
                             isLoadingFiles = false,
                             browserError = res.error.toPortugueseMessage(),
                         )
@@ -1102,7 +1343,7 @@ class GavetaViewModel(
 
     fun dismissNewFolderDialog() = _uiState.update { it.copy(showNewFolderDialog = false) }
 
-    fun openNewNoteDialog() =
+    fun openNewNoteDialog(initialType: NoteFileType? = null) =
         _uiState.update { state ->
             val nextDock =
                 if (state.dockSheetState == DockSheetState.OPEN) {
@@ -1113,6 +1354,7 @@ class GavetaViewModel(
             state.copy(
                 dockSheetState = nextDock,
                 editingNote = null,
+                initialNewNoteType = initialType,
                 showNewNoteDialog = true,
                 noteDraft = draftStore.loadDraft(),
             )
@@ -1123,6 +1365,7 @@ class GavetaViewModel(
             it.copy(
                 showNewNoteDialog = false,
                 editingNote = null,
+                initialNewNoteType = null,
             )
         }
 
@@ -1148,8 +1391,6 @@ class GavetaViewModel(
     }
 
     fun dismissTransfer() = _uiState.update { it.copy(transferDialog = null) }
-
-    fun dismissTextPreview() = _uiState.update { it.copy(textPreview = null) }
 
     fun createFolder(name: String) {
         val state = _uiState.value
@@ -1191,14 +1432,20 @@ class GavetaViewModel(
         val parentId =
             if (editing != null) {
                 editing.indexedItem.item.parentId
-            } else if (state.isNotesScreenOpen || state.activeCategory != null) {
+            } else if (state.activeCategory != null) {
                 null
             } else {
                 state.breadcrumbs.lastOrNull()?.fileId?.let(::FileId)
             }
-        val stayedInNotes = state.isNotesScreenOpen
         viewModelScope.launch {
-            _uiState.update { it.copy(showNewNoteDialog = false, editingNote = null, isBusy = true) }
+            _uiState.update {
+                it.copy(
+                    showNewNoteDialog = false,
+                    editingNote = null,
+                    initialNewNoteType = null,
+                    isBusy = true,
+                )
+            }
             when (
                 val res =
                     storageRepository.createTextFile(
@@ -1217,13 +1464,11 @@ class GavetaViewModel(
                             noteDraft = if (editing == null) null else it.noteDraft,
                             snackbarMessage =
                                 when {
-                                    editing != null -> "Nota salva."
+                                    editing != null -> "Arquivo salvo."
                                     overwrite -> "Arquivo substituído."
-                                    else -> "Nota criada."
+                                    else -> "Arquivo criado."
                                 },
                             currentTab = GavetaTab.FILES,
-                            isNotesScreenOpen = stayedInNotes,
-                            activeCategory = if (stayedInNotes) null else it.activeCategory,
                         )
                     }
                     refreshCurrentView()
@@ -1394,26 +1639,7 @@ class GavetaViewModel(
         }
     }
 
-    private fun openTextPreviewIfReadable(item: FileItem) {
-        recordLastOpened(item)
-        val mime = item.mimeType.orEmpty()
-        val ext = item.name.substringAfterLast('.', "").lowercase()
-        val isText = mime.startsWith("text/") || mime == "application/json" || ext in setOf("txt", "md", "html", "htm", "json", "log", "csv", "xml")
-        if (!isText) {
-            _uiState.update { it.copy(snackbarMessage = "Pré-visualização disponível apenas para arquivos de texto.") }
-            return
-        }
-        viewModelScope.launch {
-            when (val res = storageRepository.readTextPreview(item)) {
-                is GavetaResult.Success -> {
-                    _uiState.update { it.copy(textPreview = TextPreviewState(item.name, res.data)) }
-                }
-                is GavetaResult.Failure -> {
-                    _uiState.update { it.copy(snackbarMessage = res.error.toPortugueseMessage()) }
-                }
-            }
-        }
-    }
+
 
     fun setIncludePrereleases(include: Boolean) {
         _uiState.update { it.copy(includePrereleases = include) }
@@ -1545,6 +1771,9 @@ class GavetaViewModel(
         private val blurManager: BlurCompatibilityManager,
         private val draftStore: NoteDraftStore,
         private val themeStore: ThemePreferenceStore,
+        private val aiPreferenceStore: AiAgentPreferenceStore,
+        private val aiAgentRepository: AiAgentRepository,
+        private val apiKeyStore: ApiKeyStore,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -1555,6 +1784,9 @@ class GavetaViewModel(
                 blurManager = blurManager,
                 draftStore = draftStore,
                 themeStore = themeStore,
+                aiPreferenceStore = aiPreferenceStore,
+                aiAgentRepository = aiAgentRepository,
+                apiKeyStore = apiKeyStore,
             ) as T
     }
 }

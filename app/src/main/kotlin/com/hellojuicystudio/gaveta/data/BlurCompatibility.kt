@@ -31,18 +31,8 @@ class BlurCompatibilityManager(
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun loadInitialState(): BlurSettingsState {
-        val supported =
-            if (prefs.contains(KEY_SUPPORTED)) {
-                prefs.getBoolean(KEY_SUPPORTED, false)
-            } else {
-                val detected = probeRenderEffectSupport()
-                prefs
-                    .edit()
-                    .putBoolean(KEY_SUPPORTED, detected)
-                    .putBoolean(KEY_USER_ENABLED, detected)
-                    .apply()
-                detected
-            }
+        val supported = probeRenderEffectSupport()
+        prefs.edit().putBoolean(KEY_SUPPORTED, supported).apply()
 
         if (!supported) {
             return BlurSettingsState(
@@ -54,21 +44,16 @@ class BlurCompatibilityManager(
 
         val userEnabled = prefs.getBoolean(KEY_USER_ENABLED, true)
         if (!userEnabled) {
-            val savedNotice = prefs.getString(KEY_AUTO_DISABLED_NOTICE, null)
             return BlurSettingsState(
                 isSupported = true,
                 isEnabled = false,
-                autoDisabledNotice = savedNotice,
+                autoDisabledNotice = null,
             )
         }
 
         val constraintNotice = detectResourceConstraintNotice()
         if (constraintNotice != null) {
-            prefs
-                .edit()
-                .putBoolean(KEY_USER_ENABLED, false)
-                .putString(KEY_AUTO_DISABLED_NOTICE, constraintNotice)
-                .apply()
+            // Do not overwrite userEnabled so blur resumes automatically once resources recover.
             return BlurSettingsState(
                 isSupported = true,
                 isEnabled = false,
@@ -76,6 +61,7 @@ class BlurCompatibilityManager(
             )
         }
 
+        prefs.edit().remove(KEY_AUTO_DISABLED_NOTICE).apply()
         return BlurSettingsState(
             isSupported = true,
             isEnabled = true,
@@ -84,18 +70,15 @@ class BlurCompatibilityManager(
     }
 
     fun setUserEnabled(enabled: Boolean): BlurSettingsState {
-        val supported = prefs.getBoolean(KEY_SUPPORTED, probeRenderEffectSupport())
+        val supported = probeRenderEffectSupport()
+        prefs.edit().putBoolean(KEY_SUPPORTED, supported).apply()
         if (!supported) {
             return BlurSettingsState(isSupported = false, isEnabled = false)
         }
+        prefs.edit().putBoolean(KEY_USER_ENABLED, enabled).apply()
         if (enabled) {
             val constraintNotice = detectResourceConstraintNotice()
             if (constraintNotice != null) {
-                prefs
-                    .edit()
-                    .putBoolean(KEY_USER_ENABLED, false)
-                    .putString(KEY_AUTO_DISABLED_NOTICE, constraintNotice)
-                    .apply()
                 return BlurSettingsState(
                     isSupported = true,
                     isEnabled = false,
@@ -103,11 +86,7 @@ class BlurCompatibilityManager(
                 )
             }
         }
-        prefs
-            .edit()
-            .putBoolean(KEY_USER_ENABLED, enabled)
-            .remove(KEY_AUTO_DISABLED_NOTICE)
-            .apply()
+        prefs.edit().remove(KEY_AUTO_DISABLED_NOTICE).apply()
         return BlurSettingsState(
             isSupported = true,
             isEnabled = enabled,
@@ -116,26 +95,25 @@ class BlurCompatibilityManager(
     }
 
     fun onLowMemoryTrim(): BlurSettingsState {
-        val supported = prefs.getBoolean(KEY_SUPPORTED, false)
+        val supported = probeRenderEffectSupport()
         if (!supported) return BlurSettingsState(isSupported = false, isEnabled = false)
-        val wasEnabled = prefs.getBoolean(KEY_USER_ENABLED, false)
-        if (!wasEnabled) {
+        val userEnabled = prefs.getBoolean(KEY_USER_ENABLED, true)
+        if (!userEnabled) {
             return BlurSettingsState(
                 isSupported = true,
                 isEnabled = false,
-                autoDisabledNotice = prefs.getString(KEY_AUTO_DISABLED_NOTICE, null),
+                autoDisabledNotice = null,
             )
         }
-        val notice = LOW_MEMORY_NOTICE
-        prefs
-            .edit()
-            .putBoolean(KEY_USER_ENABLED, false)
-            .putString(KEY_AUTO_DISABLED_NOTICE, notice)
-            .apply()
+        val constraintNotice = detectResourceConstraintNotice() ?: return BlurSettingsState(
+            isSupported = true,
+            isEnabled = true,
+            autoDisabledNotice = null,
+        )
         return BlurSettingsState(
             isSupported = true,
             isEnabled = false,
-            autoDisabledNotice = notice,
+            autoDisabledNotice = constraintNotice,
         )
     }
 
@@ -154,7 +132,8 @@ class BlurCompatibilityManager(
         if (am != null) {
             val info = ActivityManager.MemoryInfo()
             am.getMemoryInfo(info)
-            if (info.lowMemory) {
+            val availRatio = if (info.totalMem > 0L) info.availMem.toFloat() / info.totalMem.toFloat() else 1f
+            if (info.lowMemory && availRatio < 0.12f) {
                 return LOW_MEMORY_NOTICE
             }
         }
@@ -171,7 +150,7 @@ class BlurCompatibilityManager(
                     status == BatteryManager.BATTERY_STATUS_FULL
             if (level >= 0 && scale > 0 && !isCharging) {
                 val percent = (level * 100f) / scale.toFloat()
-                if (percent <= 15f) {
+                if (percent <= 10f) {
                     return LOW_BATTERY_NOTICE
                 }
             }
@@ -185,8 +164,8 @@ class BlurCompatibilityManager(
         const val KEY_USER_ENABLED = "blur_user_enabled"
         const val KEY_AUTO_DISABLED_NOTICE = "blur_auto_disabled_notice"
         const val LOW_MEMORY_NOTICE =
-            "Desfoque desativado automaticamente por pouca memória disponível."
+            "Desfoque pausado temporariamente por pouca memória disponível."
         const val LOW_BATTERY_NOTICE =
-            "Desfoque desativado automaticamente por bateria baixa."
+            "Desfoque pausado temporariamente por bateria crítica (≤10%)."
     }
 }

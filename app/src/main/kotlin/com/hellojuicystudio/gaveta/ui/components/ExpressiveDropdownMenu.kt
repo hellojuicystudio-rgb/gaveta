@@ -13,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -56,6 +57,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
@@ -211,6 +213,8 @@ fun ExpressiveDropdownMenu(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     offset: DpOffset = DpOffset(0.dp, 0.dp),
+    minWidth: Dp = 200.dp,
+    maxWidth: Dp = 280.dp,
     transformOrigin: TransformOrigin = TransformOrigin(1f, 0f),
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -263,6 +267,8 @@ fun ExpressiveDropdownMenu(
         modifier = modifier,
     ) {
         ExpressiveMenuSurface(
+            minWidth = minWidth,
+            maxWidth = maxWidth,
             progressProvider = { progress.value },
             transformOrigin = transformOrigin,
             content = content,
@@ -281,6 +287,7 @@ fun ExpressiveDropdownMenuItem(
     @DrawableRes iconRes: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     selected: Boolean = false,
     destructive: Boolean = false,
     enabled: Boolean = true,
@@ -322,13 +329,38 @@ fun ExpressiveDropdownMenuItem(
     ) {
         DropdownMenuItem(
             text = {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    color = if (enabled) contentColor else contentColor.copy(alpha = 0.38f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (subtitle != null) {
+                    val subtitleColor =
+                        if (selected) {
+                            MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.80f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                            color = if (enabled) contentColor else contentColor.copy(alpha = 0.38f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (enabled) subtitleColor else subtitleColor.copy(alpha = 0.38f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                        color = if (enabled) contentColor else contentColor.copy(alpha = 0.38f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             },
             leadingIcon = {
                 Icon(

@@ -123,7 +123,7 @@ fun FilePreviewThumbnail(
                                     Icon(
                                         imageVector = Icons.Rounded.PlayArrow,
                                         contentDescription = null,
-                                        tint = Color.White,
+                                        tint = com.hellojuicystudio.gaveta.ui.theme.GavetaSoftWhite,
                                         modifier = Modifier.size(14.dp),
                                     )
                                 }

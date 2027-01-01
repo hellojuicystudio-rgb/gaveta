@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -155,6 +158,7 @@ fun GavetaHeaderTonalIconButton(
                 modifier =
                     Modifier
                         .size(44.dp)
+                        .neutralFloatingShadow(isCircle = true)
                         .clip(CircleShape)
                         .background(containerColor),
                 contentAlignment = Alignment.Center,
@@ -185,8 +189,36 @@ fun GavetaHeaderTonalIconButton(
 }
 
 /**
- * Standardized collapsible header for Arquivos, Notas, Gráficos, and Ajustes.
- * Collapses smoothly from [GavetaStandardExpandedHeaderHeight] (headlineLarge bold + subtitle)
+ * Standardized back button used across all screens (Arquivos, Documentos, Editor, Visualizador, Chat).
+ * Uses a single consistent icon, neutral floating shadow, and 48dp touch target.
+ */
+@Composable
+fun GavetaBackButton(
+    onClick: () -> Unit,
+    contentDescription: String = "Voltar",
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    iconTint: Color = MaterialTheme.colorScheme.onSurface,
+    animationsEnabled: Boolean = rememberAnimationsEnabled(),
+) {
+    GavetaHeaderTonalIconButton(
+        onClick = onClick,
+        containerColor = containerColor,
+        animationsEnabled = animationsEnabled,
+        modifier = modifier,
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = contentDescription,
+            tint = iconTint,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+/**
+ * Standardized collapsible header for Arquivos, Documentos, Chat, and Ajustes.
+ * Collapses smoothly from [GavetaStandardExpandedHeaderHeight] (headlineLarge or headlineMedium bold + subtitle)
  * to [GavetaCompactHeaderHeight] (single 64dp row with titleLarge bold) with zero text overlap.
  * Under reduced motion, snaps cleanly via a 100ms sequential fade with no vertical slide.
  */
@@ -200,6 +232,7 @@ fun GavetaStandardCollapsibleHeader(
     blurEnabled: Boolean,
     fallbackCanvasColor: Color,
     modifier: Modifier = Modifier,
+    useMediumTitle: Boolean = false,
     leadingAction: (@Composable () -> Unit)? = null,
     trailingActions: (@Composable RowScope.() -> Unit)? = null,
 ) {
@@ -233,6 +266,7 @@ fun GavetaStandardCollapsibleHeader(
                         title = title,
                         subtitle = subtitle,
                         isCompact = compact,
+                        useMediumTitle = useMediumTitle,
                         leadingAction = leadingAction,
                         trailingActions = trailingActions,
                     )
@@ -274,7 +308,12 @@ fun GavetaStandardCollapsibleHeader(
                             ) {
                                 Text(
                                     text = title,
-                                    style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                                    style =
+                                        if (useMediumTitle) {
+                                            MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
+                                        } else {
+                                            MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold)
+                                        },
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -321,6 +360,7 @@ private fun StandardHeaderRowContent(
     title: String,
     subtitle: String?,
     isCompact: Boolean,
+    useMediumTitle: Boolean,
     leadingAction: (@Composable () -> Unit)?,
     trailingActions: (@Composable RowScope.() -> Unit)?,
 ) {
@@ -339,10 +379,10 @@ private fun StandardHeaderRowContent(
             Text(
                 text = title,
                 style =
-                    if (isCompact) {
-                        MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-                    } else {
-                        MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold)
+                    when {
+                        isCompact -> MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                        useMediumTitle -> MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
+                        else -> MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold)
                     },
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,

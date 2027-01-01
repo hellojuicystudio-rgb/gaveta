@@ -25,6 +25,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,6 +44,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -53,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import com.hellojuicystudio.gaveta.BuildConfig
 import com.hellojuicystudio.gaveta.R
 import com.hellojuicystudio.gaveta.core.model.Release
+import com.hellojuicystudio.gaveta.data.ApiKeyProvider
+import com.hellojuicystudio.gaveta.data.ApiKeySummary
 import com.hellojuicystudio.gaveta.data.BlurSettingsState
 import com.hellojuicystudio.gaveta.data.Formatters
 import com.hellojuicystudio.gaveta.ui.ReleaseUiState
@@ -63,6 +70,7 @@ import com.hellojuicystudio.gaveta.ui.components.GavetaStandardCollapsibleHeader
 import com.hellojuicystudio.gaveta.ui.components.GavetaStandardExpandedHeaderHeight
 import com.hellojuicystudio.gaveta.ui.components.OrganicIconBadge
 import com.hellojuicystudio.gaveta.ui.components.backdropBlurSource
+import com.hellojuicystudio.gaveta.ui.components.expressivePressScale
 import com.hellojuicystudio.gaveta.ui.components.rememberAnimationsEnabled
 import com.hellojuicystudio.gaveta.ui.components.rememberBackdropBlurState
 import com.hellojuicystudio.gaveta.ui.components.rememberHeaderCollapseFraction
@@ -97,9 +105,34 @@ fun SettingsScreen(
     onToggleBlur: (Boolean) -> Unit,
     onTogglePrereleases: (Boolean) -> Unit,
     onCheckUpdates: () -> Unit,
+    aiAgentEnabled: Boolean = false,
+    isAiPlaceholderMode: Boolean = true,
+    onToggleAiAgent: (Boolean) -> Unit = {},
+    apiKeys: List<ApiKeySummary> = ApiKeyProvider.entries.map { ApiKeySummary(provider = it) },
+    isApiKeysScreenOpen: Boolean = false,
+    apiKeyError: String? = null,
+    onOpenApiKeys: () -> Unit = {},
+    onCloseApiKeys: () -> Unit = {},
+    onSaveApiKey: (ApiKeyProvider, String, String) -> Unit = { _, _, _ -> },
+    onDeleteApiKey: (ApiKeyProvider) -> Unit = {},
+    onClearApiKeyError: () -> Unit = {},
     blurEnabled: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
+    if (isApiKeysScreenOpen) {
+        ApiKeysSubscreen(
+            apiKeys = apiKeys,
+            errorMessage = apiKeyError,
+            onBack = onCloseApiKeys,
+            onSaveKey = onSaveApiKey,
+            onDeleteKey = onDeleteApiKey,
+            onClearError = onClearApiKeyError,
+            blurEnabled = blurEnabled,
+            modifier = modifier,
+        )
+        return
+    }
+
     val extended = LocalGavetaColors.current
     val isDark = extended.isDark
     val animationsEnabled = rememberAnimationsEnabled()
@@ -284,7 +317,7 @@ fun SettingsScreen(
 
                                     if (!blurState.isSupported) {
                                         Text(
-                                            text = "Disponível no Android 12 ou superior, neste dispositivo o efeito não é suportado.",
+                                            text = "Disponível no Android 12 ou superior. Neste dispositivo o efeito não é suportado.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.testTag("blur_unsupported_notice"),
@@ -305,7 +338,146 @@ fun SettingsScreen(
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                             )
                                         }
+                                    } else {
+                                        Text(
+                                            text = "Ativado automaticamente no Android 12+. Pausa apenas se a memória ou a bateria estiverem realmente baixas.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
+                                }
+                            }
+                        }
+
+                        // 1b. Agente de IA (módulo opcional)
+                        item(key = "settings_ai_agent") {
+                            SettingsSectionCard(
+                                title = "Agente de IA",
+                                iconRes = R.drawable.solar_info_outline,
+                                badgeShape = Flower6Shape,
+                                badgeContainer = MaterialTheme.colorScheme.tertiary,
+                                badgeContent = MaterialTheme.colorScheme.onTertiary,
+                            ) {
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Text(
+                                        text = "Mostrar aba Agentes na dock",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Switch(
+                                        checked = aiAgentEnabled,
+                                        onCheckedChange = onToggleAiAgent,
+                                        colors =
+                                            SwitchDefaults.colors(
+                                                checkedThumbColor = MaterialTheme.colorScheme.onTertiary,
+                                                checkedTrackColor = MaterialTheme.colorScheme.tertiary,
+                                                checkedBorderColor = MaterialTheme.colorScheme.tertiary,
+                                                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                                uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            ),
+                                        modifier = Modifier.testTag("toggle_ai_agent"),
+                                    )
+                                }
+                                Text(
+                                    text =
+                                        if (isAiPlaceholderMode) {
+                                            "Módulo opcional (desativado por padrão). Enquanto o Firebase AI Logic não estiver ativado, a aba Agentes usa prévias locais baseadas nas suas categorias e arquivos recentes."
+                                        } else {
+                                            "Módulo opcional (desativado por padrão). Permite conversar sobre seus arquivos e revisar ações sugeridas antes de aplicar."
+                                        },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        // 1c. Chaves de API (armazenamento local protegido via Keystore)
+                        item(key = "settings_api_keys") {
+                            val configuredCount = apiKeys.count { it.isConfigured }
+                            val interactionSource = remember { MutableInteractionSource() }
+                            Surface(
+                                onClick = onOpenApiKeys,
+                                interactionSource = interactionSource,
+                                shape = SettingsCardShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                tonalElevation = 0.dp,
+                                shadowElevation = 0.dp,
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .expressivePressScale(interactionSource, animationsEnabled)
+                                        .testTag("settings_api_keys_card"),
+                            ) {
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(20.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .size(44.dp)
+                                                .background(
+                                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                                    shape = CircleShape,
+                                                ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Key,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(
+                                            text = "Chaves de API",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Text(
+                                            text = "Armazenadas de forma protegida neste aparelho",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Text(
+                                            text =
+                                                if (configuredCount == 0) {
+                                                    "Nenhuma configurada"
+                                                } else {
+                                                    "$configuredCount de ${apiKeys.size} configurada(s)"
+                                                },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color =
+                                                if (configuredCount > 0) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = "Abrir Chaves de API",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(24.dp),
+                                    )
                                 }
                             }
                         }

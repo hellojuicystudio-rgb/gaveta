@@ -5,6 +5,7 @@ import android.animation.ValueAnimator
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -17,6 +18,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -31,6 +34,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -41,15 +45,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -73,7 +80,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,9 +92,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -93,6 +104,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.hellojuicystudio.gaveta.R
 import com.hellojuicystudio.gaveta.core.model.FileItem
@@ -102,9 +114,45 @@ import com.hellojuicystudio.gaveta.data.Formatters
 import com.hellojuicystudio.gaveta.data.IndexedFileItem
 import com.hellojuicystudio.gaveta.ui.DockSheetState
 import com.hellojuicystudio.gaveta.ui.GavetaTab
+import com.hellojuicystudio.gaveta.ui.theme.GavetaBlueOnPrimaryDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaBlueOnPrimaryLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaBlueOnPrimaryContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaBlueOnPrimaryContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaBluePrimaryContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaBluePrimaryContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaBluePrimaryDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaBluePrimaryLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDoc
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDocContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDocContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDocDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDocOnPrimaryDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryNotesContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryNotesContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryNotesDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryNotesLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryNotesOnPrimaryDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnDocContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnDocContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnNotesContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnNotesContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnVidContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnVidContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryVid
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryVidContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryVidContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryVidDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryVidOnPrimaryDark
 import com.hellojuicystudio.gaveta.ui.theme.GavetaDockBorder
-import com.hellojuicystudio.gaveta.ui.theme.GavetaDockIconInactive
-import com.hellojuicystudio.gaveta.ui.theme.GavetaDockPillWhite
+import com.hellojuicystudio.gaveta.ui.theme.GavetaOnVioletContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaOnVioletContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaSoftWhite
+import com.hellojuicystudio.gaveta.ui.theme.GavetaVioletContainerDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaVioletContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaVioletOnPrimaryDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaVioletOnPrimaryLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaVioletPrimaryDark
+import com.hellojuicystudio.gaveta.ui.theme.GavetaVioletPrimaryLight
 import com.hellojuicystudio.gaveta.ui.theme.LocalGavetaColors
 import kotlin.math.roundToInt
 
@@ -154,6 +202,12 @@ fun GavetaDockContainer(
     onNewNote: () -> Unit,
     onImportFiles: () -> Unit,
     onConnectSaf: () -> Unit,
+    isDocumentsScreenOpen: Boolean = false,
+    aiAgentEnabled: Boolean = false,
+    isAiResponding: Boolean = false,
+    showSearchBarInUpperSlot: Boolean = true,
+    onSendChatMessage: (String) -> Unit = {},
+    onNewNoteWithType: (NoteFileType) -> Unit = { onNewNote() },
     blurEnabled: Boolean = false,
     blurState: BackdropBlurState? = null,
     modifier: Modifier = Modifier,
@@ -199,201 +253,478 @@ fun GavetaDockContainer(
     val isSearchInteractive = dockSheetState == DockSheetState.CLOSED
     val isSheetInteractive = dockSheetState == DockSheetState.OPEN
     val isNavInteractive = dockSheetState == DockSheetState.CLOSED || dockSheetState == DockSheetState.OPEN
+    val hasCreationAction = currentTab == GavetaTab.HOME || currentTab == GavetaTab.FILES
+    val density = LocalDensity.current
+    val dockShiftPx = remember(density) { with(density) { 6.dp.toPx().roundToInt() } }
 
-    Box(
+    val sheetAlpha = ((p - 0.12f) / 0.72f).coerceIn(0f, 1f)
+    val upperSlotHeightFactor = (1f - p).coerceIn(0f, 1f)
+    val navBarBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    BoxWithConstraints(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clip(FixedDockShape),
+                .imePadding(),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        val maxSheetHeight = (maxHeight * 0.70f).coerceAtLeast(240.dp)
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // Standalone action sheet panel rising cleanly above the dock — never contains a navigation dock inside it.
+            if (p > 0.001f) {
+                Layout(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 640.dp)
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 10.dp)
+                            .clipToBounds(),
+                    content = {
+                        Surface(
+                            shape = RoundedCornerShape(28.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .wrapContentHeight()
+                                    .heightIn(max = maxSheetHeight)
+                                    .testTag("create_or_connect_sheet"),
+                        ) {
+                            CreateOrConnectSheetContent(
+                                interactive = isSheetInteractive,
+                                isDocumentsContext = isDocumentsScreenOpen,
+                                isDark = extended.isDark,
+                                animationsEnabled = animationsEnabled,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                showCloseButton = true,
+                                bottomExtraPadding = 16.dp,
+                                navBarBottomPadding = 0.dp,
+                                onCloseSheet = onToggleSheet,
+                                onNewFolder = onNewFolder,
+                                onNewNote = onNewNote,
+                                onNewNoteWithType = onNewNoteWithType,
+                                onImportFiles = onImportFiles,
+                                onConnectSaf = onConnectSaf,
+                            )
+                        }
+                    },
+                ) { measurables, constraints ->
+                    val loose = constraints.copy(minHeight = 0)
+                    val placeable = measurables.first().measure(loose)
+                    val animatedHeight = (placeable.height * p.coerceIn(0f, 1f)).roundToInt().coerceAtLeast(0)
+                    layout(constraints.maxWidth, animatedHeight) {
+                        placeable.placeRelativeWithLayer(
+                            x = 0,
+                            y = animatedHeight - placeable.height,
+                        ) {
+                            alpha = sheetAlpha
+                        }
+                    }
+                }
+            }
+
+            // Main bottom dock bar (always sits outside and below the action sheet).
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(FixedDockShape),
+            ) {
+                FloatingPillBackdrop(
+                    blurState = blurState,
+                    blurEnabled = blurEnabled,
+                    fallbackCanvasColor = extended.dockContainer,
+                    shape = FixedDockShape,
+                    blurRadiusDp = 24.dp,
+                    overlayColor = extended.dockContainer.copy(alpha = if (extended.isDark) 0.78f else 0.74f),
+                    solidFallbackColor = extended.dockContainer,
+                    modifier = Modifier.matchParentSize(),
+                )
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = navBarBottomInset),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 640.dp)
+                                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
+                    ) {
+                        // Upper slot (search + "+", full-width "+", selection bar, or chat composer) collapses while the sheet opens.
+                        if (upperSlotHeightFactor > 0.001f) {
+                            Layout(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clipToBounds(),
+                                content = {
+                                    val upperMode =
+                                        when {
+                                            selectedCount > 0 -> DockUpperMode.SELECTION
+                                            aiAgentEnabled && currentTab == GavetaTab.AI_CHAT -> DockUpperMode.CHAT
+                                            aiAgentEnabled -> DockUpperMode.HIDDEN
+                                            !hasCreationAction -> DockUpperMode.HIDDEN
+                                            !showSearchBarInUpperSlot -> DockUpperMode.ADD_ONLY_FULL
+                                            else -> DockUpperMode.SEARCH_WITH_ADD
+                                        }
+                                    AnimatedContent(
+                                        targetState = upperMode,
+                                        transitionSpec = {
+                                            if (animationsEnabled) {
+                                                (fadeIn(tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing)) +
+                                                    expandVertically(
+                                                        animationSpec = tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing),
+                                                        expandFrom = Alignment.Bottom,
+                                                    )) togetherWith
+                                                    (fadeOut(tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing)) +
+                                                        shrinkVertically(
+                                                            animationSpec = tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing),
+                                                            shrinkTowards = Alignment.Bottom,
+                                                        ))
+                                            } else {
+                                                fadeIn(tween(REDUCED_MOTION_FADE_MS)) togetherWith fadeOut(tween(REDUCED_MOTION_FADE_MS))
+                                            }
+                                        },
+                                        label = "dock_upper_mode",
+                                    ) { mode ->
+                                        when (mode) {
+                                            DockUpperMode.SELECTION ->
+                                                SelectionDockBar(
+                                                    selectedCount = selectedCount,
+                                                    canShare = canShareSelected,
+                                                    canMove = canMoveSelected,
+                                                    dockSurfaceColor = extended.dockSurface,
+                                                    dockBorderColor = extended.dockBorder,
+                                                    contentColor = extended.dockContent,
+                                                    mutedColor = extended.dockContentMuted,
+                                                    accentColor = extended.dockTileAccent,
+                                                    onClearSelection = onClearSelection,
+                                                    onShare = onShareSelected,
+                                                    onMove = onMoveSelected,
+                                                    onDelete = onDeleteSelected,
+                                                )
+                                            DockUpperMode.CHAT ->
+                                                ChatComposerDockSlot(
+                                                    isResponding = isAiResponding,
+                                                    enabled = isSearchInteractive,
+                                                    blurEnabled = blurEnabled,
+                                                    blurState = blurState,
+                                                    isDark = extended.isDark,
+                                                    accentColor = extended.dockTileAccent,
+                                                    dockBorderColor = extended.dockBorder,
+                                                    contentColor = extended.dockContent,
+                                                    mutedColor = extended.dockContentMuted,
+                                                    onSendMessage = onSendChatMessage,
+                                                )
+                                            DockUpperMode.SEARCH_WITH_ADD ->
+                                                ExpandableDockSearchSlot(
+                                                    searchQuery = searchQuery,
+                                                    searchResults = searchResults,
+                                                    isSearching = isSearching,
+                                                    isExpanded = isSearchExpanded && isSearchInteractive,
+                                                    recentSearches = recentSearches,
+                                                    searchError = searchError,
+                                                    enabled = isSearchInteractive,
+                                                    animationsEnabled = animationsEnabled,
+                                                    blurEnabled = blurEnabled,
+                                                    blurState = blurState,
+                                                    isDark = extended.isDark,
+                                                    accentColor = extended.dockTileAccent,
+                                                    dockSurfaceColor = extended.dockSurface,
+                                                    dockBorderColor = extended.dockBorder,
+                                                    contentColor = extended.dockContent,
+                                                    mutedColor = extended.dockContentMuted,
+                                                    onOpenSearch = onOpenSearch,
+                                                    onCloseSearch = onCloseSearch,
+                                                    onSearchQueryChange = onSearchQueryChange,
+                                                    onSubmitSearch = onSubmitSearch,
+                                                    onSelectRecentSearch = onSelectRecentSearch,
+                                                    onClearRecentSearches = onClearRecentSearches,
+                                                    onResultClick = onSearchResultClick,
+                                                    trailingAction = {
+                                                        DockAddActionPill(
+                                                            progress = p,
+                                                            enabled = isNavInteractive && hasCreationAction,
+                                                            fullWidth = false,
+                                                            inDockRow = false,
+                                                            isDark = extended.isDark,
+                                                            dockContainerColor = extended.dockContainer,
+                                                            dockSurfaceColor = extended.dockSurface,
+                                                            dockContentColor = extended.dockContent,
+                                                            dockPillActiveColor = extended.dockPillActive,
+                                                            blurEnabled = blurEnabled,
+                                                            blurState = blurState,
+                                                            testTag = "upper_add_button",
+                                                            onClick = {
+                                                                focusManager.clearFocus()
+                                                                onToggleSheet()
+                                                            },
+                                                        )
+                                                    },
+                                                )
+                                            DockUpperMode.ADD_ONLY_FULL ->
+                                                Box(
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(bottom = 8.dp),
+                                                ) {
+                                                    DockAddActionPill(
+                                                        progress = p,
+                                                        enabled = isNavInteractive && hasCreationAction,
+                                                        fullWidth = true,
+                                                        inDockRow = false,
+                                                        isDark = extended.isDark,
+                                                        dockContainerColor = extended.dockContainer,
+                                                        dockSurfaceColor = extended.dockSurface,
+                                                        dockContentColor = extended.dockContent,
+                                                        dockPillActiveColor = extended.dockPillActive,
+                                                        blurEnabled = blurEnabled,
+                                                        blurState = blurState,
+                                                        testTag = "upper_add_full_button",
+                                                        onClick = {
+                                                            focusManager.clearFocus()
+                                                            onToggleSheet()
+                                                        },
+                                                    )
+                                                }
+                                            DockUpperMode.HIDDEN ->
+                                                Spacer(modifier = Modifier.fillMaxWidth())
+                                        }
+                                    }
+                                },
+                            ) { measurables, constraints ->
+                                val loose = constraints.copy(minHeight = 0)
+                                val placeable = measurables.first().measure(loose)
+                                val animatedHeight = (placeable.height * upperSlotHeightFactor).roundToInt().coerceAtLeast(0)
+                                val upperAlpha = (1f - (p / 0.55f)).coerceIn(0f, 1f)
+                                layout(constraints.maxWidth, animatedHeight) {
+                                    placeable.placeRelativeWithLayer(
+                                        x = 0,
+                                        y = animatedHeight - placeable.height,
+                                    ) {
+                                        alpha = upperAlpha
+                                    }
+                                }
+                            }
+                        }
+
+                // Dynamic Material 3 NavigationBar:
+                // - Agent OFF: 3 items (Home, Arquivos, Configurações)
+                // - Agent ON: 5 positions (Home, Arquivos, "+" central, Agentes, Configurações)
+                AnimatedContent(
+                    targetState = aiAgentEnabled,
+                    transitionSpec = {
+                        if (animationsEnabled) {
+                            (fadeIn(tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing)) +
+                                slideInVertically(tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing)) { dockShiftPx }) togetherWith
+                                (fadeOut(tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing)) +
+                                    slideOutVertically(tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing)) { -dockShiftPx })
+                        } else {
+                            fadeIn(tween(REDUCED_MOTION_FADE_MS)) togetherWith fadeOut(tween(REDUCED_MOTION_FADE_MS))
+                        }
+                    },
+                    label = "dock_nav_layout_transition",
+                ) { agentActive ->
+                    NavigationBar(
+                        containerColor = Color.Transparent,
+                        contentColor = extended.dockContent,
+                        tonalElevation = 0.dp,
+                        windowInsets = WindowInsets(0.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(68.dp),
+                    ) {
+                        DockNavBarItem(
+                            label = stringResource(R.string.nav_home),
+                            outlineRes = R.drawable.solar_home_outline,
+                            boldRes = R.drawable.solar_home_bold,
+                            selected = currentTab == GavetaTab.HOME && p < 0.5f,
+                            enabled = isNavInteractive,
+                            animationsEnabled = animationsEnabled,
+                            contentColor = extended.dockContent,
+                            mutedColor = extended.dockContentMuted,
+                            indicatorColor = extended.dockIndicator,
+                            tag = "nav_home",
+                            onClick = { onSelectTab(GavetaTab.HOME) },
+                        )
+                        DockNavBarItem(
+                            label = stringResource(R.string.nav_files),
+                            outlineRes = R.drawable.solar_folder_outline,
+                            boldRes = R.drawable.solar_folder_bold,
+                            selected = currentTab == GavetaTab.FILES && p < 0.5f,
+                            enabled = isNavInteractive,
+                            animationsEnabled = animationsEnabled,
+                            contentColor = extended.dockContent,
+                            mutedColor = extended.dockContentMuted,
+                            indicatorColor = extended.dockIndicator,
+                            tag = "nav_files",
+                            onClick = { onSelectTab(GavetaTab.FILES) },
+                        )
+
+                        if (agentActive) {
+                            // Centered "+" stays visible for 5-slot symmetry; dimmed/disabled on screens without creation action (e.g. Ajustes).
+                            Box(
+                                modifier = Modifier.weight(1.15f),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                DockAddActionPill(
+                                    progress = p,
+                                    enabled = isNavInteractive && hasCreationAction,
+                                    fullWidth = false,
+                                    inDockRow = true,
+                                    isDark = extended.isDark,
+                                    dockContainerColor = extended.dockContainer,
+                                    dockSurfaceColor = extended.dockSurface,
+                                    dockContentColor = extended.dockContent,
+                                    dockPillActiveColor = extended.dockPillActive,
+                                    blurEnabled = blurEnabled,
+                                    blurState = blurState,
+                                    testTag = "nav_add_button",
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        onToggleSheet()
+                                    },
+                                )
+                            }
+
+                            DockNavBarItem(
+                                label = stringResource(R.string.nav_chat),
+                                outlineRes = R.drawable.solar_info_outline,
+                                boldRes = R.drawable.solar_info_outline,
+                                selected = currentTab == GavetaTab.AI_CHAT && p < 0.5f,
+                                enabled = isNavInteractive,
+                                animationsEnabled = animationsEnabled,
+                                contentColor = extended.dockContent,
+                                mutedColor = extended.dockContentMuted,
+                                indicatorColor = extended.dockIndicator,
+                                tag = "nav_chat",
+                                onClick = { onSelectTab(GavetaTab.AI_CHAT) },
+                            )
+                        }
+
+                        DockNavBarItem(
+                            label = stringResource(R.string.nav_settings),
+                            outlineRes = R.drawable.solar_settings_outline,
+                            boldRes = R.drawable.solar_settings_bold,
+                            selected = currentTab == GavetaTab.SETTINGS && p < 0.5f,
+                            enabled = isNavInteractive,
+                            animationsEnabled = animationsEnabled,
+                            contentColor = extended.dockContent,
+                            mutedColor = extended.dockContentMuted,
+                            indicatorColor = extended.dockIndicator,
+                            tag = "nav_settings",
+                            onClick = { onSelectTab(GavetaTab.SETTINGS) },
+                        )
+                    }
+                }
+            }
+        }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DockAddActionPill(
+    progress: Float,
+    enabled: Boolean,
+    fullWidth: Boolean,
+    inDockRow: Boolean,
+    isDark: Boolean,
+    dockContainerColor: Color,
+    dockSurfaceColor: Color,
+    dockContentColor: Color,
+    dockPillActiveColor: Color,
+    blurEnabled: Boolean,
+    blurState: BackdropBlurState?,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    val safeProgress = progress.coerceIn(0f, 1f)
+    val visualAlpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0.36f,
+        animationSpec = tween(durationMillis = DOCK_ICON_TRANSITION_MS, easing = EmphasizedEasing),
+        label = "dock_add_enabled_alpha",
+    )
+    val restingPillColor = if (isDark) GavetaSoftWhite else dockSurfaceColor
+    val pillColor = lerp(restingPillColor, dockPillActiveColor, safeProgress)
+    val iconTint =
+        lerp(
+            if (isDark) dockContainerColor else dockContentColor,
+            if (isDark) dockContainerColor else GavetaSoftWhite,
+            safeProgress,
+        )
+    val sizeModifier =
+        when {
+            fullWidth -> Modifier.fillMaxWidth().height(54.dp)
+            inDockRow -> Modifier.width(62.dp).height(42.dp)
+            else -> Modifier.size(54.dp)
+        }
+
+    Box(
+        modifier =
+            Modifier
+                .minimumInteractiveComponentSize()
+                .then(sizeModifier)
+                .graphicsLayer { alpha = visualAlpha }
+                .then(if (enabled) Modifier.neutralFloatingShadow(isCircle = true) else Modifier)
+                .clip(CircleShape)
+                .clickable(
+                    enabled = enabled,
+                    onClick = onClick,
+                )
+                .testTag(testTag),
+        contentAlignment = Alignment.Center,
     ) {
         FloatingPillBackdrop(
             blurState = blurState,
             blurEnabled = blurEnabled,
-            fallbackCanvasColor = extended.dockContainer,
-            shape = FixedDockShape,
-            overlayColor = extended.dockContainer.copy(alpha = 0.85f),
-            solidFallbackColor = extended.dockContainer,
+            fallbackCanvasColor = dockContainerColor,
+            shape = CircleShape,
+            blurRadiusDp = 16.dp,
+            overlayColor = pillColor.copy(alpha = if (isDark) 0.92f else 0.86f),
+            solidFallbackColor = pillColor,
             modifier = Modifier.matchParentSize(),
         )
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .imePadding(),
-            contentAlignment = Alignment.TopCenter,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(
+            Icon(
+                painter = painterResource(R.drawable.solar_add_outline),
+                contentDescription =
+                    if (safeProgress >= 0.5f) {
+                        stringResource(R.string.action_close)
+                    } else {
+                        stringResource(R.string.nav_add)
+                    },
+                tint = iconTint,
                 modifier =
                     Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 640.dp)
-                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
-            ) {
-                MorphingUpperSlot(
-                    progress = p,
-                    searchContent = {
-                        AnimatedContent(
-                            targetState = selectedCount > 0,
-                            transitionSpec = {
-                                if (animationsEnabled) {
-                                    (fadeIn(tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing)) +
-                                        expandVertically(
-                                            animationSpec = tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing),
-                                            expandFrom = Alignment.Bottom,
-                                        )) togetherWith
-                                        (fadeOut(tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing)) +
-                                            shrinkVertically(
-                                                animationSpec = tween(EMPHASIZED_DURATION_MS, easing = EmphasizedEasing),
-                                                shrinkTowards = Alignment.Bottom,
-                                            ))
-                                } else {
-                                    fadeIn(tween(REDUCED_MOTION_FADE_MS)) togetherWith fadeOut(tween(REDUCED_MOTION_FADE_MS))
-                                }
-                            },
-                            label = "dock_upper_mode",
-                        ) { isSelecting ->
-                            if (isSelecting) {
-                                SelectionDockBar(
-                                    selectedCount = selectedCount,
-                                    canShare = canShareSelected,
-                                    canMove = canMoveSelected,
-                                    dockSurfaceColor = extended.dockSurface,
-                                    dockBorderColor = extended.dockBorder,
-                                    accentColor = extended.dockTileAccent,
-                                    onClearSelection = onClearSelection,
-                                    onShare = onShareSelected,
-                                    onMove = onMoveSelected,
-                                    onDelete = onDeleteSelected,
-                                )
-                            } else {
-                                ExpandableDockSearchSlot(
-                                    searchQuery = searchQuery,
-                                    searchResults = searchResults,
-                                    isSearching = isSearching,
-                                    isExpanded = isSearchExpanded && isSearchInteractive,
-                                    recentSearches = recentSearches,
-                                    searchError = searchError,
-                                    enabled = isSearchInteractive,
-                                    animationsEnabled = animationsEnabled,
-                                    blurEnabled = blurEnabled,
-                                    blurState = blurState,
-                                    accentColor = extended.dockTileAccent,
-                                    dockSurfaceColor = extended.dockSurface,
-                                    dockBorderColor = extended.dockBorder,
-                                    onOpenSearch = onOpenSearch,
-                                    onCloseSearch = onCloseSearch,
-                                    onSearchQueryChange = onSearchQueryChange,
-                                    onSubmitSearch = onSubmitSearch,
-                                    onSelectRecentSearch = onSelectRecentSearch,
-                                    onClearRecentSearches = onClearRecentSearches,
-                                    onResultClick = onSearchResultClick,
-                                )
-                            }
-                        }
-                    },
-                    sheetContent = {
-                        CreateOrConnectSheetContent(
-                            interactive = isSheetInteractive,
-                            monoAccent = extended.dockTileAccent,
-                            dockSurfaceColor = extended.dockSurface,
-                            dockBorderColor = extended.dockBorder,
-                            onNewFolder = onNewFolder,
-                            onNewNote = onNewNote,
-                            onImportFiles = onImportFiles,
-                            onConnectSaf = onConnectSaf,
-                        )
-                    },
+                        .size(24.dp)
+                        .graphicsLayer { rotationZ = 45f * safeProgress },
+            )
+            if (fullWidth) {
+                Text(
+                    text = stringResource(R.string.nav_add),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = iconTint,
+                    maxLines = 1,
                 )
-
-                // Material 3 NavigationBar + NavigationBarItem with centered fixed + / X pill
-                NavigationBar(
-                    containerColor = Color.Transparent,
-                    contentColor = Color.White,
-                    tonalElevation = 0.dp,
-                    windowInsets = WindowInsets(0.dp),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(68.dp),
-                ) {
-                    DockNavBarItem(
-                        label = stringResource(R.string.nav_home),
-                        outlineRes = R.drawable.solar_home_outline,
-                        boldRes = R.drawable.solar_home_bold,
-                        selected = currentTab == GavetaTab.HOME && p < 0.5f,
-                        enabled = isNavInteractive,
-                        animationsEnabled = animationsEnabled,
-                        tag = "nav_home",
-                        onClick = { onSelectTab(GavetaTab.HOME) },
-                    )
-                    DockNavBarItem(
-                        label = stringResource(R.string.nav_files),
-                        outlineRes = R.drawable.solar_folder_outline,
-                        boldRes = R.drawable.solar_folder_bold,
-                        selected = currentTab == GavetaTab.FILES && p < 0.5f,
-                        enabled = isNavInteractive,
-                        animationsEnabled = animationsEnabled,
-                        tag = "nav_files",
-                        onClick = { onSelectTab(GavetaTab.FILES) },
-                    )
-
-                    // Fixed centered + pill rotating 45 deg into X in place
-                    Box(
-                        modifier = Modifier.weight(1.15f),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val pillColor = lerp(GavetaDockPillWhite, extended.dockPillActive, p.coerceIn(0f, 1f))
-                        Box(
-                            modifier =
-                                Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .width(62.dp)
-                                    .height(42.dp)
-                                    .clip(CircleShape)
-                                    .background(pillColor)
-                                    .clickable(enabled = isNavInteractive, onClick = onToggleSheet)
-                                    .testTag("nav_add_button"),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.solar_add_outline),
-                                contentDescription =
-                                    if (p >= 0.5f) {
-                                        stringResource(R.string.action_close)
-                                    } else {
-                                        stringResource(R.string.nav_add)
-                                    },
-                                tint = extended.dockContainer,
-                                modifier =
-                                    Modifier
-                                        .size(24.dp)
-                                        .graphicsLayer { rotationZ = 45f * p },
-                            )
-                        }
-                    }
-
-                    DockNavBarItem(
-                        label = stringResource(R.string.nav_charts),
-                        outlineRes = R.drawable.solar_pie_chart_outline,
-                        boldRes = R.drawable.solar_pie_chart_bold,
-                        selected = currentTab == GavetaTab.CHARTS && p < 0.5f,
-                        enabled = isNavInteractive,
-                        animationsEnabled = animationsEnabled,
-                        tag = "nav_charts",
-                        onClick = { onSelectTab(GavetaTab.CHARTS) },
-                    )
-                    DockNavBarItem(
-                        label = stringResource(R.string.nav_settings),
-                        outlineRes = R.drawable.solar_settings_outline,
-                        boldRes = R.drawable.solar_settings_bold,
-                        selected = currentTab == GavetaTab.SETTINGS && p < 0.5f,
-                        enabled = isNavInteractive,
-                        animationsEnabled = animationsEnabled,
-                        tag = "nav_settings",
-                        onClick = { onSelectTab(GavetaTab.SETTINGS) },
-                    )
-                }
             }
         }
     }
@@ -407,6 +738,9 @@ private fun RowScope.DockNavBarItem(
     selected: Boolean,
     enabled: Boolean,
     animationsEnabled: Boolean,
+    contentColor: Color,
+    mutedColor: Color,
+    indicatorColor: Color,
     tag: String,
     onClick: () -> Unit,
 ) {
@@ -447,11 +781,11 @@ private fun RowScope.DockNavBarItem(
         },
         colors =
             NavigationBarItemDefaults.colors(
-                selectedIconColor = Color.White,
-                unselectedIconColor = GavetaDockIconInactive,
-                selectedTextColor = Color.White,
-                unselectedTextColor = GavetaDockIconInactive,
-                indicatorColor = Color.White.copy(alpha = 0.14f),
+                selectedIconColor = contentColor,
+                unselectedIconColor = mutedColor,
+                selectedTextColor = contentColor,
+                unselectedTextColor = mutedColor,
+                indicatorColor = indicatorColor,
             ),
         modifier = Modifier.testTag(tag),
     )
@@ -504,6 +838,165 @@ private fun MorphingUpperSlot(
     }
 }
 
+private enum class DockUpperMode {
+    SEARCH_WITH_ADD,
+    ADD_ONLY_FULL,
+    SELECTION,
+    CHAT,
+    HIDDEN,
+}
+
+@Composable
+private fun ChatComposerDockSlot(
+    isResponding: Boolean,
+    enabled: Boolean,
+    blurEnabled: Boolean,
+    blurState: BackdropBlurState?,
+    isDark: Boolean,
+    accentColor: Color,
+    dockBorderColor: Color,
+    contentColor: Color,
+    mutedColor: Color,
+    onSendMessage: (String) -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+    var draft by remember { mutableStateOf("") }
+    val canSend = draft.isNotBlank() && !isResponding && enabled
+
+    val pillBg =
+        if (isDark) {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        } else {
+            MaterialTheme.colorScheme.surface
+        }
+
+    fun submit() {
+        val trimmed = draft.trim()
+        if (trimmed.isNotEmpty() && !isResponding && enabled) {
+            draft = ""
+            onSendMessage(trimmed)
+            focusManager.clearFocus()
+        }
+    }
+
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, dockBorderColor.copy(alpha = if (isDark) 0.55f else 0.72f)),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .neutralFloatingShadow(isCircle = true)
+                    .clip(CircleShape)
+                    .testTag("dock_chat_composer"),
+        ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                FloatingPillBackdrop(
+                    blurState = blurState,
+                    blurEnabled = blurEnabled,
+                    fallbackCanvasColor = pillBg,
+                    shape = CircleShape,
+                    blurRadiusDp = 20.dp,
+                    overlayColor = pillBg.copy(alpha = if (isDark) 0.78f else 0.80f),
+                    solidFallbackColor = pillBg,
+                    modifier = Modifier.matchParentSize(),
+                )
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .padding(start = 20.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (draft.isEmpty()) {
+                            Text(
+                                text = "Pergunte sobre seus arquivos…",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = mutedColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        BasicTextField(
+                            value = draft,
+                            onValueChange = { if (enabled) draft = it },
+                            enabled = enabled,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = contentColor),
+                            cursorBrush = SolidColor(accentColor),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                            keyboardActions = KeyboardActions(onSend = { submit() }),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .testTag("ai_chat_input"),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    IconButton(
+                        enabled = canSend,
+                        onClick = { submit() },
+                        modifier =
+                            Modifier
+                                .size(48.dp)
+                                .testTag("ai_chat_send_button"),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(38.dp)
+                                    .neutralFloatingShadow(isCircle = true)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (canSend) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerHighest
+                                        },
+                                    ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (isResponding) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = mutedColor,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.Send,
+                                    contentDescription = "Enviar mensagem",
+                                    tint =
+                                        if (canSend) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            mutedColor
+                                        },
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExpandableDockSearchSlot(
@@ -517,9 +1010,12 @@ private fun ExpandableDockSearchSlot(
     animationsEnabled: Boolean,
     blurEnabled: Boolean,
     blurState: BackdropBlurState?,
+    isDark: Boolean,
     accentColor: Color,
     dockSurfaceColor: Color,
     dockBorderColor: Color,
+    contentColor: Color,
+    mutedColor: Color,
     onOpenSearch: () -> Unit,
     onCloseSearch: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
@@ -527,6 +1023,7 @@ private fun ExpandableDockSearchSlot(
     onSelectRecentSearch: (String) -> Unit,
     onClearRecentSearches: () -> Unit,
     onResultClick: (FileItem) -> Unit,
+    trailingAction: (@Composable () -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
@@ -575,6 +1072,8 @@ private fun ExpandableDockSearchSlot(
                         recentSearches = recentSearches,
                         dockSurfaceColor = dockSurfaceColor,
                         dockBorderColor = dockBorderColor,
+                        contentColor = contentColor,
+                        mutedColor = mutedColor,
                         onSelectRecent = onSelectRecentSearch,
                         onClearRecent = onClearRecentSearches,
                     )
@@ -586,6 +1085,8 @@ private fun ExpandableDockSearchSlot(
                         searchError = searchError,
                         dockSurfaceColor = dockSurfaceColor,
                         dockBorderColor = dockBorderColor,
+                        contentColor = contentColor,
+                        mutedColor = mutedColor,
                         onResultClick = onResultClick,
                     )
                 }
@@ -593,13 +1094,30 @@ private fun ExpandableDockSearchSlot(
         }
 
         val placeholderText = stringResource(R.string.dock_search_placeholder)
+        val searchBg =
+            if (isDark) {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
 
-        // Fixed full-width 56dp pill above the dock (no hide/shrink on scroll)
-        Box(
+        // Redesigned M3 Expressive search pill above the dock — paired beside "+" when agent is off
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+        Surface(
+            shape = CircleShape,
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, dockBorderColor.copy(alpha = if (isDark) 0.55f else 0.72f)),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
             modifier =
                 Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
+                    .weight(1f)
+                    .height(54.dp)
+                    .neutralFloatingShadow(isCircle = true)
                     .clip(CircleShape)
                     .clickable(
                         enabled = enabled && !isExpanded,
@@ -607,24 +1125,25 @@ private fun ExpandableDockSearchSlot(
                     )
                     .testTag("dock_search_bar"),
         ) {
-            FloatingPillBackdrop(
-                blurState = blurState,
-                blurEnabled = blurEnabled,
-                fallbackCanvasColor = dockSurfaceColor,
-                shape = CircleShape,
-                overlayColor = dockSurfaceColor.copy(alpha = 0.85f),
-                solidFallbackColor = dockSurfaceColor,
-                modifier = Modifier.matchParentSize(),
-            )
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .clipToBounds(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                    // Fixed 18dp start offset + 20dp icon = exact center of 56x56dp compact pill and unchanged when expanded
+            Box(modifier = Modifier.fillMaxWidth()) {
+                FloatingPillBackdrop(
+                    blurState = blurState,
+                    blurEnabled = blurEnabled,
+                    fallbackCanvasColor = searchBg,
+                    shape = CircleShape,
+                    blurRadiusDp = 20.dp,
+                    overlayColor = searchBg.copy(alpha = if (isDark) 0.78f else 0.80f),
+                    solidFallbackColor = searchBg,
+                    modifier = Modifier.matchParentSize(),
+                )
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .clipToBounds(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Box(
                         modifier =
                             Modifier
@@ -635,7 +1154,7 @@ private fun ExpandableDockSearchSlot(
                         Icon(
                             painter = painterResource(R.drawable.solar_search_outline),
                             contentDescription = if (isExpanded) null else placeholderText,
-                            tint = if (isExpanded) Color.White else GavetaDockIconInactive,
+                            tint = if (isExpanded) accentColor else mutedColor,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -652,7 +1171,7 @@ private fun ExpandableDockSearchSlot(
                                 Text(
                                     text = placeholderText,
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = GavetaDockIconInactive,
+                                    color = mutedColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -662,7 +1181,7 @@ private fun ExpandableDockSearchSlot(
                                 onValueChange = { if (enabled) onSearchQueryChange(it) },
                                 enabled = enabled,
                                 singleLine = true,
-                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = contentColor),
                                 cursorBrush = SolidColor(accentColor),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                 keyboardActions =
@@ -694,7 +1213,7 @@ private fun ExpandableDockSearchSlot(
                             Icon(
                                 painter = painterResource(R.drawable.solar_close_outline),
                                 contentDescription = stringResource(R.string.action_close),
-                                tint = Color.White,
+                                tint = contentColor,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -702,22 +1221,32 @@ private fun ExpandableDockSearchSlot(
                         Text(
                             text = placeholderText,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = GavetaDockIconInactive,
+                            color = mutedColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 12.dp, end = 18.dp),
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .padding(start = 12.dp, end = 18.dp),
                         )
                     }
                 }
             }
         }
+        if (trailingAction != null && !isExpanded) {
+            trailingAction()
+        }
+        }
     }
+}
 
 @Composable
 private fun RecentSearchesPanel(
     recentSearches: List<String>,
     dockSurfaceColor: Color,
     dockBorderColor: Color,
+    contentColor: Color,
+    mutedColor: Color,
     onSelectRecent: (String) -> Unit,
     onClearRecent: () -> Unit,
 ) {
@@ -736,7 +1265,7 @@ private fun RecentSearchesPanel(
             Text(
                 text = stringResource(R.string.dock_search_recent),
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = GavetaDockIconInactive,
+                color = mutedColor,
             )
             if (recentSearches.isNotEmpty()) {
                 TextButton(
@@ -746,7 +1275,7 @@ private fun RecentSearchesPanel(
                     Text(
                         text = stringResource(R.string.dock_search_clear_recent),
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.9f),
+                        color = contentColor.copy(alpha = 0.9f),
                     )
                 }
             }
@@ -756,7 +1285,7 @@ private fun RecentSearchesPanel(
             Text(
                 text = stringResource(R.string.dock_search_recent_empty),
                 style = MaterialTheme.typography.bodySmall,
-                color = GavetaDockIconInactive.copy(alpha = 0.85f),
+                color = mutedColor.copy(alpha = 0.85f),
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
             )
         } else {
@@ -773,7 +1302,7 @@ private fun RecentSearchesPanel(
                         label = {
                             Text(
                                 text = term,
-                                color = Color.White,
+                                color = contentColor,
                                 maxLines = 1,
                             )
                         },
@@ -781,14 +1310,14 @@ private fun RecentSearchesPanel(
                             Icon(
                                 painter = painterResource(R.drawable.solar_history_outline),
                                 contentDescription = null,
-                                tint = GavetaDockIconInactive,
+                                tint = mutedColor,
                                 modifier = Modifier.size(16.dp),
                             )
                         },
                         colors =
                             AssistChipDefaults.assistChipColors(
                                 containerColor = dockSurfaceColor,
-                                labelColor = Color.White,
+                                labelColor = contentColor,
                             ),
                         border = BorderStroke(1.dp, dockBorderColor.ifUnspecifiedFallback()),
                         shape = CircleShape,
@@ -808,6 +1337,8 @@ private fun LiveSearchResultsPanel(
     searchError: String?,
     dockSurfaceColor: Color,
     dockBorderColor: Color,
+    contentColor: Color,
+    mutedColor: Color,
     onResultClick: (FileItem) -> Unit,
 ) {
     when {
@@ -823,12 +1354,12 @@ private fun LiveSearchResultsPanel(
                 CircularProgressIndicator(
                     modifier = Modifier.size(18.dp),
                     strokeWidth = 2.dp,
-                    color = Color.White,
+                    color = contentColor,
                 )
                 Text(
                     text = "Filtrando…",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = GavetaDockIconInactive,
+                    color = mutedColor,
                 )
             }
         }
@@ -836,7 +1367,7 @@ private fun LiveSearchResultsPanel(
             Text(
                 text = searchError,
                 style = MaterialTheme.typography.bodyMedium,
-                color = GavetaDockIconInactive,
+                color = mutedColor,
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
             )
         }
@@ -852,13 +1383,13 @@ private fun LiveSearchResultsPanel(
                 Icon(
                     painter = painterResource(R.drawable.solar_search_off_outline),
                     contentDescription = null,
-                    tint = GavetaDockIconInactive,
+                    tint = mutedColor,
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
                     text = "Nenhum item encontrado para \"$searchQuery\"",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = GavetaDockIconInactive,
+                    color = mutedColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -919,7 +1450,7 @@ private fun LiveSearchResultsPanel(
                             Icon(
                                 painter = painterResource(iconRes),
                                 contentDescription = null,
-                                tint = Color.White.copy(alpha = 0.9f),
+                                tint = contentColor.copy(alpha = 0.9f),
                                 modifier = Modifier.size(20.dp),
                             )
                             Spacer(modifier = Modifier.width(10.dp))
@@ -927,14 +1458,14 @@ private fun LiveSearchResultsPanel(
                                 Text(
                                     text = item.name,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                    color = Color.White,
+                                    color = contentColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = meta,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = GavetaDockIconInactive,
+                                    color = mutedColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -942,7 +1473,7 @@ private fun LiveSearchResultsPanel(
                             Icon(
                                 painter = painterResource(R.drawable.solar_chevron_right_outline),
                                 contentDescription = null,
-                                tint = GavetaDockIconInactive,
+                                tint = mutedColor,
                                 modifier = Modifier.size(16.dp),
                             )
                         }
@@ -953,97 +1484,321 @@ private fun LiveSearchResultsPanel(
     }
 }
 
+private data class ContextualSheetTileSpec(
+    @DrawableRes val iconRes: Int,
+    val label: String,
+    val subtitle: String,
+    val shape: Shape,
+    val containerColor: Color,
+    val onContainerColor: Color,
+    val badgeColor: Color,
+    val badgeIconColor: Color,
+    val tag: String,
+    val onClick: () -> Unit,
+)
+
 @Composable
 private fun CreateOrConnectSheetContent(
     interactive: Boolean,
-    monoAccent: Color,
-    dockSurfaceColor: Color,
-    dockBorderColor: Color,
+    isDocumentsContext: Boolean,
+    isDark: Boolean,
+    animationsEnabled: Boolean,
+    contentColor: Color,
     onNewFolder: () -> Unit,
     onNewNote: () -> Unit,
+    onNewNoteWithType: (NoteFileType) -> Unit,
     onImportFiles: () -> Unit,
     onConnectSaf: () -> Unit,
+    showCloseButton: Boolean = true,
+    bottomExtraPadding: androidx.compose.ui.unit.Dp = 16.dp,
+    navBarBottomPadding: androidx.compose.ui.unit.Dp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+    onCloseSheet: () -> Unit = {},
 ) {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp, bottom = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.dock_menu_title),
-            style = MaterialTheme.typography.titleLarge,
-            color = Color.White,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-        )
+    val density = LocalDensity.current
+    val slideOffsetPx = remember(density) { with(density) { 6.dp.toPx().roundToInt() } }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            DockActionTile(
+    // Fixed hue-rotated tonal families (no dynamic color, no pure white)
+    val blueContainer = if (isDark) GavetaBluePrimaryContainerDark else GavetaBluePrimaryContainerLight
+    val blueOnContainer = if (isDark) GavetaBlueOnPrimaryContainerDark else GavetaBlueOnPrimaryContainerLight
+    val blueBadge = if (isDark) GavetaBluePrimaryDark else GavetaBluePrimaryLight
+    val blueOnBadge = if (isDark) GavetaBlueOnPrimaryDark else GavetaBlueOnPrimaryLight
+
+    val purpleContainer = if (isDark) GavetaCategoryDocContainerDark else GavetaCategoryDocContainerLight
+    val purpleOnContainer = if (isDark) GavetaCategoryOnDocContainerDark else GavetaCategoryOnDocContainerLight
+    val purpleBadge = if (isDark) GavetaCategoryDocDark else GavetaCategoryDoc
+    val purpleOnBadge = if (isDark) GavetaCategoryDocOnPrimaryDark else GavetaSoftWhite
+
+    val darkBlueContainer = if (isDark) GavetaCategoryVidContainerDark else GavetaCategoryVidContainerLight
+    val darkBlueOnContainer = if (isDark) GavetaCategoryOnVidContainerDark else GavetaCategoryOnVidContainerLight
+    val darkBlueBadge = if (isDark) GavetaCategoryVidDark else GavetaCategoryVid
+    val darkBlueOnBadge = if (isDark) GavetaCategoryVidOnPrimaryDark else GavetaSoftWhite
+
+    val violetContainer = if (isDark) GavetaVioletContainerDark else GavetaVioletContainerLight
+    val violetOnContainer = if (isDark) GavetaOnVioletContainerDark else GavetaOnVioletContainerLight
+    val violetBadge = if (isDark) GavetaVioletPrimaryDark else GavetaVioletPrimaryLight
+    val violetOnBadge = if (isDark) GavetaVioletOnPrimaryDark else GavetaVioletOnPrimaryLight
+
+    val skyBlueContainer = if (isDark) GavetaCategoryNotesContainerDark else GavetaCategoryNotesContainerLight
+    val skyBlueOnContainer = if (isDark) GavetaCategoryOnNotesContainerDark else GavetaCategoryOnNotesContainerLight
+    val skyBlueBadge = if (isDark) GavetaCategoryNotesDark else GavetaCategoryNotesLight
+    val skyBlueOnBadge = if (isDark) GavetaCategoryNotesOnPrimaryDark else GavetaSoftWhite
+
+    val homeTitle = stringResource(R.string.dock_menu_title)
+    val docsTitle = "Criar documento"
+
+    val homeTiles =
+        listOf(
+            ContextualSheetTileSpec(
                 iconRes = R.drawable.solar_folder_add_outline,
                 label = stringResource(R.string.action_create_folder),
                 subtitle = "Na origem atual",
                 shape = Cookie12Shape,
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                onContainerColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                badgeColor = MaterialTheme.colorScheme.primary,
-                badgeIconColor = MaterialTheme.colorScheme.onPrimary,
-                enabled = interactive,
+                containerColor = blueContainer,
+                onContainerColor = blueOnContainer,
+                badgeColor = blueBadge,
+                badgeIconColor = blueOnBadge,
                 tag = "sheet_new_folder",
                 onClick = onNewFolder,
-                modifier = Modifier.weight(1f),
-            )
-            DockActionTile(
+            ),
+            ContextualSheetTileSpec(
                 iconRes = R.drawable.solar_file_add_outline,
                 label = stringResource(R.string.action_create_file),
                 subtitle = "Arquivo .txt",
                 shape = Flower6Shape,
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                onContainerColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                badgeColor = MaterialTheme.colorScheme.secondary,
-                badgeIconColor = MaterialTheme.colorScheme.onSecondary,
-                enabled = interactive,
+                containerColor = darkBlueContainer,
+                onContainerColor = darkBlueOnContainer,
+                badgeColor = darkBlueBadge,
+                badgeIconColor = darkBlueOnBadge,
                 tag = "sheet_new_note",
                 onClick = onNewNote,
-                modifier = Modifier.weight(1f),
-            )
-        }
+            ),
+            ContextualSheetTileSpec(
+                iconRes = R.drawable.solar_upload_outline,
+                label = stringResource(R.string.action_import_files),
+                subtitle = "Verificar SHA-256",
+                shape = Cookie8Shape,
+                containerColor = violetContainer,
+                onContainerColor = violetOnContainer,
+                badgeColor = violetBadge,
+                badgeIconColor = violetOnBadge,
+                tag = "sheet_import_files",
+                onClick = onImportFiles,
+            ),
+            ContextualSheetTileSpec(
+                iconRes = R.drawable.solar_folder_outline,
+                label = "Conectar pasta",
+                subtitle = "Via SAF",
+                shape = Clover4Shape,
+                containerColor = skyBlueContainer,
+                onContainerColor = skyBlueOnContainer,
+                badgeColor = skyBlueBadge,
+                badgeIconColor = skyBlueOnBadge,
+                tag = "sheet_connect_saf",
+                onClick = onConnectSaf,
+            ),
+        )
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            DockActionTile(
+    val docsTiles =
+        listOf(
+            ContextualSheetTileSpec(
+                iconRes = R.drawable.solar_document_outline,
+                label = "Arquivo de texto (.txt)",
+                subtitle = "Texto simples, sem formatação",
+                shape = Cookie12Shape,
+                containerColor = blueContainer,
+                onContainerColor = blueOnContainer,
+                badgeColor = blueBadge,
+                badgeIconColor = blueOnBadge,
+                tag = "sheet_doc_new_txt",
+                onClick = { onNewNoteWithType(NoteFileType.TXT) },
+            ),
+            ContextualSheetTileSpec(
+                iconRes = R.drawable.solar_rename_outline,
+                label = "Markdown (.md)",
+                subtitle = "Títulos, negrito, listas e prévia",
+                shape = Flower6Shape,
+                containerColor = purpleContainer,
+                onContainerColor = purpleOnContainer,
+                badgeColor = purpleBadge,
+                badgeIconColor = purpleOnBadge,
+                tag = "sheet_doc_new_md",
+                onClick = { onNewNoteWithType(NoteFileType.MD) },
+            ),
+            ContextualSheetTileSpec(
+                iconRes = R.drawable.solar_file_outline,
+                label = "HTML (.html)",
+                subtitle = "Editor de código e prévia segura",
+                shape = Cookie8Shape,
+                containerColor = darkBlueContainer,
+                onContainerColor = darkBlueOnContainer,
+                badgeColor = darkBlueBadge,
+                badgeIconColor = darkBlueOnBadge,
+                tag = "sheet_doc_new_html",
+                onClick = { onNewNoteWithType(NoteFileType.HTML) },
+            ),
+            ContextualSheetTileSpec(
+                iconRes = R.drawable.solar_folder_add_outline,
+                label = stringResource(R.string.action_create_folder),
+                subtitle = "Na origem atual",
+                shape = Clover4Shape,
+                containerColor = violetContainer,
+                onContainerColor = violetOnContainer,
+                badgeColor = violetBadge,
+                badgeIconColor = violetOnBadge,
+                tag = "sheet_doc_new_folder",
+                onClick = onNewFolder,
+            ),
+            ContextualSheetTileSpec(
                 iconRes = R.drawable.solar_upload_outline,
                 label = stringResource(R.string.action_import_files),
                 subtitle = "Verificar SHA-256",
                 shape = Cookie12Shape,
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                onContainerColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                badgeColor = MaterialTheme.colorScheme.tertiary,
-                badgeIconColor = MaterialTheme.colorScheme.onTertiary,
-                enabled = interactive,
-                tag = "sheet_import_files",
+                containerColor = skyBlueContainer,
+                onContainerColor = skyBlueOnContainer,
+                badgeColor = skyBlueBadge,
+                badgeIconColor = skyBlueOnBadge,
+                tag = "sheet_doc_import_files",
                 onClick = onImportFiles,
+            ),
+        )
+
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .wrapContentHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = navBarBottomPadding + bottomExtraPadding),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // Centered drag handle
+        Box(
+            modifier =
+                Modifier
+                    .width(36.dp)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f)),
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Title left-aligned with close (X) button right-aligned
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            AnimatedContent(
+                targetState = if (isDocumentsContext) docsTitle else homeTitle,
+                transitionSpec = {
+                    if (animationsEnabled) {
+                        (fadeIn(tween(260, easing = EmphasizedEasing)) +
+                            slideInVertically(tween(260, easing = EmphasizedEasing)) { slideOffsetPx }) togetherWith
+                            (fadeOut(tween(180, easing = EmphasizedEasing)) +
+                                slideOutVertically(tween(180, easing = EmphasizedEasing)) { -slideOffsetPx })
+                    } else {
+                        fadeIn(tween(REDUCED_MOTION_FADE_MS)) togetherWith
+                            fadeOut(tween(REDUCED_MOTION_FADE_MS))
+                    }
+                },
                 modifier = Modifier.weight(1f),
-            )
-            DockActionTile(
-                iconRes = R.drawable.solar_folder_outline,
-                label = stringResource(R.string.action_connect_saf),
-                subtitle = "Via SAF",
-                shape = Flower6Shape,
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                onContainerColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                badgeColor = MaterialTheme.colorScheme.primary,
-                badgeIconColor = MaterialTheme.colorScheme.onPrimary,
+                label = "contextual_sheet_title",
+            ) { titleText ->
+                Text(
+                    text = titleText,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+            if (showCloseButton) {
+                IconButton(
+                    enabled = interactive,
+                    onClick = onCloseSheet,
+                    modifier =
+                        Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(48.dp)
+                            .testTag("sheet_close_button"),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.solar_close_outline),
+                        contentDescription = stringResource(R.string.action_close),
+                        tint = contentColor,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Wrap-content 2-column card grid placed directly below the title (no fixed max-height gap)
+        AnimatedContent(
+            targetState = isDocumentsContext,
+            contentAlignment = Alignment.TopCenter,
+            transitionSpec = {
+                if (animationsEnabled) {
+                    (fadeIn(tween(280, easing = EmphasizedEasing)) +
+                        slideInVertically(tween(280, easing = EmphasizedEasing)) { slideOffsetPx }) togetherWith
+                        (fadeOut(tween(190, easing = EmphasizedEasing)) +
+                            slideOutVertically(tween(190, easing = EmphasizedEasing)) { -slideOffsetPx })
+                } else {
+                    fadeIn(tween(REDUCED_MOTION_FADE_MS)) togetherWith
+                        fadeOut(tween(REDUCED_MOTION_FADE_MS))
+                }.using(SizeTransform(clip = false))
+            },
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight(),
+            label = "contextual_sheet_grid",
+        ) { docsMode ->
+            ContextualTileGrid(
+                tiles = if (docsMode) docsTiles else homeTiles,
                 enabled = interactive,
-                tag = "sheet_connect_saf",
-                onClick = onConnectSaf,
-                modifier = Modifier.weight(1f),
             )
+        }
+    }
+}
+
+@Composable
+private fun ContextualTileGrid(
+    tiles: List<ContextualSheetTileSpec>,
+    enabled: Boolean,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        tiles.chunked(2).forEach { rowTiles ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                rowTiles.forEach { spec ->
+                    DockActionTile(
+                        iconRes = spec.iconRes,
+                        label = spec.label,
+                        subtitle = spec.subtitle,
+                        shape = spec.shape,
+                        containerColor = spec.containerColor,
+                        onContainerColor = spec.onContainerColor,
+                        badgeColor = spec.badgeColor,
+                        badgeIconColor = spec.badgeIconColor,
+                        enabled = enabled,
+                        tag = spec.tag,
+                        onClick = spec.onClick,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (rowTiles.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
         }
     }
 }
@@ -1102,14 +1857,14 @@ private fun DockActionTile(
                     text = label,
                     style = MaterialTheme.typography.titleMedium,
                     color = onContainerColor,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = onContainerColor.copy(alpha = 0.80f),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -1124,6 +1879,8 @@ private fun SelectionDockBar(
     canMove: Boolean,
     dockSurfaceColor: Color,
     dockBorderColor: Color,
+    contentColor: Color,
+    mutedColor: Color,
     accentColor: Color,
     onClearSelection: () -> Unit,
     onShare: () -> Unit,
@@ -1158,7 +1915,7 @@ private fun SelectionDockBar(
         ) {
             IconButton(
                 onClick = onClearSelection,
-                colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White),
+                colors = IconButtonDefaults.iconButtonColors(contentColor = contentColor),
                 modifier =
                     Modifier
                         .size(48.dp)
@@ -1174,7 +1931,7 @@ private fun SelectionDockBar(
             Text(
                 text = countLabel,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = Color.White,
+                color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -1186,7 +1943,7 @@ private fun SelectionDockBar(
                 colors =
                     IconButtonDefaults.iconButtonColors(
                         contentColor = accentColor,
-                        disabledContentColor = GavetaDockIconInactive.copy(alpha = 0.45f),
+                        disabledContentColor = mutedColor.copy(alpha = 0.45f),
                     ),
                 modifier =
                     Modifier
@@ -1205,8 +1962,8 @@ private fun SelectionDockBar(
                 enabled = canMove,
                 colors =
                     IconButtonDefaults.iconButtonColors(
-                        contentColor = Color.White,
-                        disabledContentColor = GavetaDockIconInactive.copy(alpha = 0.45f),
+                        contentColor = contentColor,
+                        disabledContentColor = mutedColor.copy(alpha = 0.45f),
                     ),
                 modifier =
                     Modifier
@@ -1222,7 +1979,7 @@ private fun SelectionDockBar(
 
             IconButton(
                 onClick = onDelete,
-                colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White),
+                colors = IconButtonDefaults.iconButtonColors(contentColor = contentColor),
                 modifier =
                     Modifier
                         .size(48.dp)

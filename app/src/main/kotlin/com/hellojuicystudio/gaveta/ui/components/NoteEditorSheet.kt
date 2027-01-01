@@ -172,6 +172,27 @@ private fun combineTitleAndBody(
         else -> "$title\n$bodyText"
     }
 
+private fun splitTitleAndBody(content: String): Pair<String, String> {
+    if (content.isBlank()) return "" to ""
+    val idx = content.indexOf('\n')
+    return if (idx < 0) content.trim() to "" else content.substring(0, idx).trim() to content.substring(idx + 1)
+}
+
+private fun sanitizeTitleForFileName(
+    rawTitle: String,
+    fallback: String,
+): String {
+    val cleaned =
+        rawTitle
+            .trim()
+            .map { if (it in ReservedFileNameChars) '_' else it }
+            .joinToString("")
+            .trim('.', ' ')
+            .take(64)
+    val base = if (cleaned.isNotBlank() && cleaned != "." && cleaned != "..") cleaned else fallback.trim()
+    return base.ifBlank { "Nota" }
+}
+
 private fun validateFileName(name: String): String? {
     val trimmed = name.trim()
     if (trimmed.isEmpty()) return "Digite um nome para o arquivo."
@@ -213,24 +234,45 @@ fun NoteEditorSheet(
     onClearDraft: () -> Unit,
     onSaveNote: (finalFileName: String, content: String, overwrite: Boolean) -> Unit,
     onDismiss: () -> Unit,
+    initialNoteType: NoteFileType? = null,
 ) {
     val context = LocalContext.current
     val animationsEnabled = rememberAnimationsEnabled()
     val density = LocalDensity.current
     val blurState = rememberBackdropBlurState()
-    val editorSessionKey = editingNote?.key ?: "new_note"
+    val editorSessionKey = editingNote?.key ?: "new_note_${initialNoteType?.name ?: "default"}"
 
     var nextLineId by remember(editorSessionKey) { mutableStateOf(1L) }
     fun allocId(): Long = nextLineId++
 
-    val initialFullName = editingNote?.indexedItem?.item?.name ?: initialDraft?.fileName.orEmpty()
-    val initialType = remember(editorSessionKey) { NoteFileType.fromFileName(initialFullName) }
+    val effectiveDraft =
+        remember(editorSessionKey, initialDraft, editingNote, initialNoteType) {
+            if (editingNote == null && initialNoteType != null) {
+                initialDraft?.takeIf { NoteFileType.fromFileName(it.fileName) == initialNoteType }
+            } else {
+                initialDraft
+            }
+        }
+    val initialFullName = editingNote?.indexedItem?.item?.name ?: effectiveDraft?.fileName.orEmpty()
+    val initialType =
+        remember(editorSessionKey) {
+            if (editingNote != null) {
+                NoteFileType.fromFileName(editingNote.indexedItem.item.name)
+            } else {
+                initialNoteType ?: NoteFileType.fromFileName(effectiveDraft?.fileName.orEmpty())
+            }
+        }
     val initialBaseName = remember(editorSessionKey) { NoteFileType.stripKnownExtension(initialFullName) }
     val initialRawContent =
         editingNote?.rawContent
-            ?: combineTitleAndBody(initialDraft?.title.orEmpty(), initialDraft?.body.orEmpty())
-    val initialTxtTitle = if (initialType == NoteFileType.TXT) editingNote?.editorTitle ?: initialDraft?.title.orEmpty() else ""
-    val initialTxtBody = if (initialType == NoteFileType.TXT) editingNote?.editorBody ?: initialDraft?.body.orEmpty() else initialRawContent
+            ?: combineTitleAndBody(effectiveDraft?.title.orEmpty(), effectiveDraft?.body.orEmpty())
+    val initialTxtTitle =
+        if (initialType == NoteFileType.TXT) {
+            editingNote?.editorTitle ?: effectiveDraft?.title.orEmpty()
+        } else {
+            effectiveDraft?.title?.takeIf { it.isNotBlank() } ?: initialBaseName
+        }
+    val initialTxtBody = if (initialType == NoteFileType.TXT) editingNote?.editorBody ?: effectiveDraft?.body.orEmpty() else initialRawContent
 
     var noteType by remember(editorSessionKey) { mutableStateOf(initialType) }
     var fileName by remember(editorSessionKey) { mutableStateOf(initialBaseName) }
@@ -304,16 +346,21 @@ fun NoteEditorSheet(
             LocalDateTime.now().format(fmt)
         }
 
+    val generatedBaseName by remember(noteTitle, fileName, editingNote) {
+        derivedStateOf {
+            sanitizeTitleForFileName(
+                rawTitle = noteTitle,
+                fallback = fileName.ifBlank {
+                    editingNote?.indexedItem?.item?.name?.let { NoteFileType.stripKnownExtension(it) } ?: "Nota"
+                },
+            )
+        }
+    }
     val existingLower by remember(existingFileNames) {
         derivedStateOf { existingFileNames.map { it.lowercase() }.toSet() }
     }
-    val fileNameError by remember(fileName) {
-        derivedStateOf {
-            if (fileName.isEmpty()) null else validateFileName(fileName)
-        }
-    }
-    val isFileNameValid by remember(fileName) {
-        derivedStateOf { validateFileName(fileName) == null }
+    val isFileNameValid by remember(generatedBaseName) {
+        derivedStateOf { validateFileName(generatedBaseName) == null }
     }
     val fullSerializedContent by remember(noteType) {
         derivedStateOf {
@@ -333,10 +380,9 @@ fun NoteEditorSheet(
     val hasUnsavedChanges by remember(noteType) {
         derivedStateOf {
             noteType != savedSnapshot.noteType ||
-                fileName != savedSnapshot.fileName ||
+                noteTitle != savedSnapshot.title ||
                 if (noteType == NoteFileType.TXT) {
-                    noteTitle != savedSnapshot.title ||
-                        serializeTxtLines(lines) != serializeTxtLines(savedSnapshot.lines)
+                    serializeTxtLines(lines) != serializeTxtLines(savedSnapshot.lines)
                 } else {
                     richBody.text != savedSnapshot.richBody
                 }
@@ -377,10 +423,10 @@ fun NoteEditorSheet(
         showTxtFormatWarning = comingFromFormatted && nextType == NoteFileType.TXT
 
         if (nextType == NoteFileType.TXT) {
-            // Preserve every character inside body lines so zero content is lost
-            noteTitle = ""
+            val (extractedTitle, bodyOnly) = splitTitleAndBody(currentFull)
+            if (noteTitle.isBlank()) noteTitle = extractedTitle
             lines.clear()
-            lines.addAll(parseNoteLines(currentFull) { allocId() })
+            lines.addAll(parseNoteLines(if (noteTitle == extractedTitle) bodyOnly else currentFull) { allocId() })
             isPreviewMode = false
         } else {
             // Moving from .txt or between .md/.html preserves full text verbatim
@@ -405,21 +451,20 @@ fun NoteEditorSheet(
     }
 
     // Auto-draft save every 2 seconds while editing a new note
-    LaunchedEffect(editorSessionKey, noteType, fileName, noteTitle, lines.toList(), richBody.text) {
+    LaunchedEffect(editorSessionKey, noteType, noteTitle, lines.toList(), richBody.text) {
         if (editingNote != null || !hasUnsavedChanges) return@LaunchedEffect
         delay(2000L)
-        val draftName =
-            if (fileName.isNotBlank()) "${NoteFileType.stripKnownExtension(fileName)}${noteType.extension}" else ""
+        val draftName = "$generatedBaseName${noteType.extension}"
         if (noteType == NoteFileType.TXT) {
             onSaveDraft(draftName, noteTitle, serializeTxtLines(lines))
         } else {
-            onSaveDraft(draftName, "", richBody.text)
+            onSaveDraft(draftName, noteTitle, richBody.text)
         }
         triggerSavedNowBadge()
     }
 
     fun requestClose() {
-        if (hasUnsavedChanges && (fileName.isNotBlank() || fullSerializedContent.isNotBlank())) {
+        if (hasUnsavedChanges && (noteTitle.isNotBlank() || fullSerializedContent.isNotBlank())) {
             showDiscardSheet = true
         } else {
             onDismiss()
@@ -427,7 +472,7 @@ fun NoteEditorSheet(
     }
 
     fun attemptSave() {
-        val cleanBase = NoteFileType.stripKnownExtension(fileName.trim())
+        val cleanBase = sanitizeTitleForFileName(noteTitle, fallback = fileName.ifBlank { "Nota" })
         if (validateFileName(cleanBase) != null) return
         val fullName = "$cleanBase${noteType.extension}"
         val isSameAsEditing =
@@ -437,6 +482,7 @@ fun NoteEditorSheet(
             duplicateTargetName = cleanBase
             return
         }
+        fileName = cleanBase
         if (editingNote == null) onClearDraft()
         savedSnapshot =
             NoteUndoSnapshot(
@@ -513,99 +559,59 @@ fun NoteEditorSheet(
                     ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item(key = "note_meta_date") {
-                    Text(
-                        text = formattedDate,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = onPillMuted,
-                        textAlign = TextAlign.Center,
+                // Unified body start: prominent title -> discreet type selector + preview toggle (MD/HTML) -> content
+                item(key = "note_title_and_type") {
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-
-                item(key = "note_file_name") {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Surface(
-                            shape = NoteFileNameShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border =
-                                if (fileNameError != null) {
-                                    BorderStroke(1.dp, MaterialTheme.colorScheme.error)
-                                } else {
-                                    null
-                                },
-                            tonalElevation = 0.dp,
-                            shadowElevation = 0.dp,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 56.dp),
+                                    .padding(top = 8.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                TextField(
-                                    value = fileName,
-                                    onValueChange = { next ->
-                                        pushUndo()
-                                        fileName = NoteFileType.stripKnownExtension(next)
-                                    },
-                                    placeholder = {
-                                        Text(
-                                            text = "Nome do arquivo",
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = onPillMuted,
-                                        )
-                                    },
-                                    singleLine = true,
-                                    isError = fileNameError != null,
-                                    colors =
-                                        TextFieldDefaults.colors(
-                                            focusedContainerColor = Color.Transparent,
-                                            unfocusedContainerColor = Color.Transparent,
-                                            errorContainerColor = Color.Transparent,
-                                            focusedIndicatorColor = Color.Transparent,
-                                            unfocusedIndicatorColor = Color.Transparent,
-                                            errorIndicatorColor = Color.Transparent,
-                                            disabledIndicatorColor = Color.Transparent,
-                                            focusedTextColor = onPill,
-                                            unfocusedTextColor = onPill,
-                                            errorTextColor = onPill,
-                                            cursorColor = MaterialTheme.colorScheme.primary,
-                                        ),
-                                    modifier =
-                                        Modifier
-                                            .weight(1f)
-                                            .testTag("note_name_field"),
-                                )
-                                NoteTypeSelectorPill(
-                                    selectedType = noteType,
-                                    onSelectType = ::switchNoteType,
-                                    modifier = Modifier.padding(start = 4.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                            if (noteTitle.isEmpty()) {
+                                Text(
+                                    text = "Título",
+                                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = onPillMuted.copy(alpha = 0.55f),
                                 )
                             }
-                        }
-                        if (fileNameError != null) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = fileNameError.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(start = 12.dp),
-                            )
-                        }
-                        AnimatedVisibility(
-                            visible = noteType == NoteFileType.MD || noteType == NoteFileType.HTML,
-                            enter = fadeIn(tween(if (animationsEnabled) 180 else REDUCED_MOTION_FADE_MS)),
-                            exit = fadeOut(tween(if (animationsEnabled) 140 else REDUCED_MOTION_FADE_MS)),
-                        ) {
-                            Row(
+                            BasicTextField(
+                                value = noteTitle,
+                                onValueChange = {
+                                    pushUndo()
+                                    noteTitle = it.replace("\n", "")
+                                },
+                                singleLine = true,
+                                textStyle =
+                                    MaterialTheme.typography.headlineMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = onPill,
+                                    ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 8.dp),
-                                horizontalArrangement = Arrangement.End,
+                                        .testTag("note_title_field"),
+                            )
+                        }
+
+                        // Discreet type selector row inside the note body, never competing with title
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            NoteTypeSelectorPill(
+                                selectedType = noteType,
+                                onSelectType = ::switchNoteType,
+                            )
+                            AnimatedVisibility(
+                                visible = noteType == NoteFileType.MD || noteType == NoteFileType.HTML,
+                                enter = fadeIn(tween(if (animationsEnabled) 180 else REDUCED_MOTION_FADE_MS)),
+                                exit = fadeOut(tween(if (animationsEnabled) 140 else REDUCED_MOTION_FADE_MS)),
                             ) {
                                 FilledTonalButton(
                                     onClick = { isPreviewMode = !isPreviewMode },
@@ -644,6 +650,7 @@ fun NoteEditorSheet(
                                 }
                             }
                         }
+
                         AnimatedVisibility(
                             visible = showTxtFormatWarning && noteType == NoteFileType.TXT,
                             enter = fadeIn(tween(if (animationsEnabled) 180 else REDUCED_MOTION_FADE_MS)),
@@ -653,7 +660,7 @@ fun NoteEditorSheet(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 8.dp, start = 6.dp, end = 6.dp),
+                                        .padding(top = 2.dp, start = 2.dp, end = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
@@ -690,38 +697,6 @@ fun NoteEditorSheet(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(top = 6.dp, bottom = 4.dp),
-                                    ) {
-                                        if (noteTitle.isEmpty()) {
-                                            Text(
-                                                text = "Título",
-                                                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-                                                color = onPillMuted.copy(alpha = 0.55f),
-                                            )
-                                        }
-                                        BasicTextField(
-                                            value = noteTitle,
-                                            onValueChange = {
-                                                pushUndo()
-                                                noteTitle = it.replace("\n", "")
-                                            },
-                                            singleLine = true,
-                                            textStyle =
-                                                MaterialTheme.typography.headlineLarge.copy(
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = onPill,
-                                                ),
-                                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .testTag("note_title_field"),
-                                        )
-                                    }
 
                                     lines.forEachIndexed { index, line ->
                                         NoteEditorLineRow(
@@ -1159,8 +1134,12 @@ fun NoteEditorSheet(
                     shape = RoundedCornerShape(18.dp),
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
-                    modifier = Modifier.size(FloatingHeaderHeight).testTag("note_add_line_fab"),
+                    elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+                    modifier =
+                        Modifier
+                            .size(FloatingHeaderHeight)
+                            .neutralFloatingShadow(cornerRadius = 18.dp)
+                            .testTag("note_add_line_fab"),
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.solar_add_outline),
@@ -1171,8 +1150,8 @@ fun NoteEditorSheet(
             }
         }
 
-        // Single floating 56dp header pill following the active theme
-        Box(
+        // Top bar buttons floating above canvas with zero container strip behind them and neutral shadows
+        Row(
             modifier =
                 Modifier
                     .align(Alignment.TopCenter)
@@ -1184,84 +1163,66 @@ fun NoteEditorSheet(
                         end = FloatingHeaderHorizontalMargin,
                     )
                     .height(FloatingHeaderHeight),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            FloatingPillBackdrop(
-                blurState = blurState,
-                blurEnabled = blurEnabled,
-                fallbackCanvasColor = editorCanvas,
-                shape = CircleShape,
-                overlayColor = pillBlurTint,
-                solidFallbackColor = pillSolidSurface,
+            GavetaBackButton(
+                onClick = { requestClose() },
+                contentDescription = stringResource(R.string.files_back),
+                animationsEnabled = animationsEnabled,
+                modifier = Modifier.testTag("note_editor_back"),
             )
-            Row(
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            GavetaHeaderTonalIconButton(
+                onClick = { if (undoStack.isNotEmpty()) applyUndo() },
+                animationsEnabled = animationsEnabled,
+                modifier = Modifier.testTag("note_editor_undo"),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.Undo,
+                    contentDescription = "Desfazer",
+                    tint = if (undoStack.isNotEmpty()) onPill else onPillMuted.copy(alpha = 0.45f),
+                    modifier = Modifier.size(21.dp),
+                )
+            }
+
+            GavetaHeaderTonalIconButton(
+                onClick = { shareNote() },
+                animationsEnabled = animationsEnabled,
+                modifier = Modifier.testTag("note_editor_share"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Share,
+                    contentDescription = stringResource(R.string.action_share),
+                    tint = onPill,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            Button(
+                onClick = { attemptSave() },
+                enabled = isFileNameValid,
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        disabledContainerColor = onPillMuted.copy(alpha = 0.18f),
+                        disabledContentColor = onPillMuted,
+                    ),
                 modifier =
                     Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                        .heightIn(min = 48.dp)
+                        .neutralFloatingShadow(isCircle = true)
+                        .testTag("note_save_button"),
             ) {
-                IconButton(
-                    onClick = { requestClose() },
-                    modifier = Modifier.testTag("note_editor_back"),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.files_back),
-                        tint = onPill,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                IconButton(
-                    onClick = { applyUndo() },
-                    enabled = undoStack.isNotEmpty(),
-                    modifier = Modifier.testTag("note_editor_undo"),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Undo,
-                        contentDescription = "Desfazer",
-                        tint = if (undoStack.isNotEmpty()) onPill else onPillMuted.copy(alpha = 0.45f),
-                        modifier = Modifier.size(21.dp),
-                    )
-                }
-
-                IconButton(
-                    onClick = { shareNote() },
-                    modifier = Modifier.testTag("note_editor_share"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Share,
-                        contentDescription = stringResource(R.string.action_share),
-                        tint = onPill,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-
-                Button(
-                    onClick = { attemptSave() },
-                    enabled = isFileNameValid,
-                    shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            disabledContainerColor = onPillMuted.copy(alpha = 0.18f),
-                            disabledContentColor = onPillMuted,
-                        ),
-                    modifier =
-                        Modifier
-                            .heightIn(min = 48.dp)
-                            .padding(end = 2.dp)
-                            .testTag("note_save_button"),
-                ) {
-                    Text(
-                        text = "Salvar",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
+                Text(
+                    text = "Salvar",
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
     }

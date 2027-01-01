@@ -110,13 +110,7 @@ import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryZipContainerDark
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryZipContainerLight
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryZipDark
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryZipOnPrimaryDark
-import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryNotesContainerDark
-import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryNotesContainerLight
-import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryNotesDark
-import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryNotesLight
-import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryNotesOnPrimaryDark
-import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnNotesContainerDark
-import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryOnNotesContainerLight
+import com.hellojuicystudio.gaveta.ui.theme.GavetaSoftWhite
 import com.hellojuicystudio.gaveta.ui.theme.LocalGavetaColors
 import com.hellojuicystudio.gaveta.ui.theme.rememberAnimatedCardTitleStyle
 import com.hellojuicystudio.gaveta.ui.theme.tabularBold
@@ -136,10 +130,8 @@ private val OverviewCardShape = RoundedCornerShape(28.dp)
 @Composable
 internal fun FilesCategoryGrid(
     countMap: Map<FileCategory, Int>,
-    notesCount: Int,
     activeCategory: FileCategory?,
     onOpenCategory: (FileCategory) -> Unit,
-    onOpenNotes: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -164,105 +156,6 @@ internal fun FilesCategoryGrid(
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }
-        }
-        FilesNotesShortcutCard(
-            notesCount = notesCount,
-            onClick = onOpenNotes,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-@Composable
-private fun FilesNotesShortcutCard(
-    notesCount: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val extended = LocalGavetaColors.current
-    val isDark = extended.isDark
-    val animationsEnabled = rememberAnimationsEnabled()
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val primaryColor = if (isDark) GavetaCategoryNotesDark else GavetaCategoryNotesLight
-    val onPrimaryColor = if (isDark) GavetaCategoryNotesOnPrimaryDark else Color.White
-    val containerColor = if (isDark) GavetaCategoryNotesContainerDark else GavetaCategoryNotesContainerLight
-    val onContainerColor = if (isDark) GavetaCategoryOnNotesContainerDark else GavetaCategoryOnNotesContainerLight
-
-    val countLabel =
-        when (notesCount) {
-            0 -> "Nenhuma nota"
-            1 -> "1 nota"
-            else -> "$notesCount notas"
-        }
-    val titleStyle =
-        rememberAnimatedCardTitleStyle(
-            interactionSource = interactionSource,
-            animationsEnabled = animationsEnabled,
-            baseStyle = MaterialTheme.typography.titleLarge,
-        )
-
-    ElevatedCard(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape = OverviewCardShape,
-        colors = CardDefaults.elevatedCardColors(containerColor = Color.Transparent),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
-        modifier =
-            modifier
-                .expressivePressScale(interactionSource, animationsEnabled)
-                .testTag("files_cat_notes"),
-    ) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .expressiveDepthGradient(
-                        containerColor = containerColor,
-                        primaryColor = primaryColor,
-                        onPrimaryColor = onPrimaryColor,
-                        isDark = isDark,
-                        animationsEnabled = animationsEnabled,
-                        isPressed = isPressed,
-                    )
-                    .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            MorphingCategoryBadge(
-                iconRes = R.drawable.solar_document_outline,
-                containerColor = primaryColor,
-                iconTint = onPrimaryColor,
-                morphedToCircle = isPressed,
-                sizeDp = 44,
-                animationsEnabled = animationsEnabled,
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = "Notas",
-                    style = titleStyle,
-                    color = onContainerColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = countLabel,
-                    style = MaterialTheme.typography.labelLarge.tabularBold(),
-                    color = onContainerColor.copy(alpha = 0.86f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Icon(
-                painter = painterResource(R.drawable.solar_chevron_right_outline),
-                contentDescription = null,
-                tint = onContainerColor.copy(alpha = 0.72f),
-                modifier = Modifier.size(20.dp),
-            )
         }
     }
 }
@@ -509,7 +402,7 @@ internal fun FilesOriginCard(
                     Icon(
                         painter = painterResource(R.drawable.solar_check_circle_outline),
                         contentDescription = "Origem selecionada",
-                        tint = if (extended.isDark) Color.White else rolePrimary,
+                        tint = if (extended.isDark) GavetaSoftWhite else rolePrimary,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -783,7 +676,7 @@ internal fun categoryTonalFamily(
             } else {
                 CategoryTonalFamily(
                     primary = GavetaCategoryDoc,
-                    onPrimary = Color.White,
+                    onPrimary = GavetaSoftWhite,
                     container = GavetaCategoryDocContainerLight,
                     onContainer = GavetaCategoryOnDocContainerLight,
                 )
@@ -800,7 +693,7 @@ internal fun categoryTonalFamily(
             } else {
                 CategoryTonalFamily(
                     primary = GavetaCategoryImg,
-                    onPrimary = Color.White,
+                    onPrimary = GavetaSoftWhite,
                     container = GavetaCategoryImgContainerLight,
                     onContainer = GavetaCategoryOnImgContainerLight,
                 )
@@ -817,7 +710,7 @@ internal fun categoryTonalFamily(
             } else {
                 CategoryTonalFamily(
                     primary = GavetaCategoryVid,
-                    onPrimary = Color.White,
+                    onPrimary = GavetaSoftWhite,
                     container = GavetaCategoryVidContainerLight,
                     onContainer = GavetaCategoryOnVidContainerLight,
                 )
@@ -834,7 +727,7 @@ internal fun categoryTonalFamily(
             } else {
                 CategoryTonalFamily(
                     primary = GavetaCategoryAud,
-                    onPrimary = Color.White,
+                    onPrimary = GavetaSoftWhite,
                     container = GavetaCategoryAudContainerLight,
                     onContainer = GavetaCategoryOnAudContainerLight,
                 )
@@ -851,7 +744,7 @@ internal fun categoryTonalFamily(
             } else {
                 CategoryTonalFamily(
                     primary = GavetaCategoryZip,
-                    onPrimary = Color.White,
+                    onPrimary = GavetaSoftWhite,
                     container = GavetaCategoryZipContainerLight,
                     onContainer = GavetaCategoryOnZipContainerLight,
                 )
@@ -868,7 +761,7 @@ internal fun categoryTonalFamily(
             } else {
                 CategoryTonalFamily(
                     primary = GavetaCategoryApk,
-                    onPrimary = Color.White,
+                    onPrimary = GavetaSoftWhite,
                     container = GavetaCategoryApkContainerLight,
                     onContainer = GavetaCategoryOnApkContainerLight,
                 )

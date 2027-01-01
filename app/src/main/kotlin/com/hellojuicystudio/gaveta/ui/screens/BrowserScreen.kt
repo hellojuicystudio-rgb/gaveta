@@ -93,10 +93,12 @@ import com.hellojuicystudio.gaveta.ui.components.ExpressiveDropdownDivider
 import com.hellojuicystudio.gaveta.ui.components.ExpressiveDropdownMenu
 import com.hellojuicystudio.gaveta.ui.components.ExpressiveDropdownMenuItem
 import com.hellojuicystudio.gaveta.ui.components.ExpressivePullToRefreshBox
+import com.hellojuicystudio.gaveta.ui.components.ExpressivePullToRefreshOverlayIndicator
 import com.hellojuicystudio.gaveta.ui.components.ExpressiveScanLoadingOverlay
 import com.hellojuicystudio.gaveta.ui.components.FilePreviewThumbnail
 import com.hellojuicystudio.gaveta.ui.components.Flower6Shape
 import com.hellojuicystudio.gaveta.ui.components.FolderReferenceCard
+import com.hellojuicystudio.gaveta.ui.components.GavetaBackButton
 import com.hellojuicystudio.gaveta.ui.components.GavetaHeaderTonalIconButton
 import com.hellojuicystudio.gaveta.ui.components.GavetaStandardCollapsibleHeader
 import com.hellojuicystudio.gaveta.ui.components.GavetaStandardExpandedHeaderHeight
@@ -144,7 +146,6 @@ private enum class BrowserViewMode(
 fun BrowserScreen(
     sources: List<StorageSource>,
     categoryCounts: List<CategoryCount>,
-    notesCount: Int,
     overview: StorageOverview?,
     activeSource: StorageSource?,
     activeCategory: FileCategory?,
@@ -152,6 +153,7 @@ fun BrowserScreen(
     breadcrumbs: List<BreadcrumbEntry>,
     items: List<FileItem>,
     folderChildCounts: Map<String, Int>,
+    folderPreviewItems: Map<String, List<FileItem>> = emptyMap(),
     categoryItems: List<IndexedFileItem>,
     selectedFileIds: Set<String>,
     isLoading: Boolean,
@@ -159,7 +161,6 @@ fun BrowserScreen(
     onSelectSource: (StorageSource) -> Unit,
     onOpenOriginDetails: (StorageSource) -> Unit,
     onOpenCategory: (FileCategory) -> Unit,
-    onOpenNotes: () -> Unit,
     onBackToFilesRoot: () -> Unit,
     onConnectSafFolder: () -> Unit,
     onNewFolder: () -> Unit,
@@ -263,11 +264,14 @@ fun BrowserScreen(
                 val headerClearance = statusBarTop + GavetaStandardExpandedHeaderHeight + 16.dp
                 val collapseFraction = rememberHeaderCollapseFraction(listState)
 
+                val pullRefreshState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
                 // Full-width scrolling layer recorded for RenderEffect backdrop blur behind the header
                 ExpressivePullToRefreshBox(
                     isRefreshing = isRefreshing,
                     refreshSucceededEvent = refreshSucceededEvent,
                     onRefresh = onRefresh,
+                    state = pullRefreshState,
+                    showOverlayIndicator = false,
                     animationsEnabled = animationsEnabled,
                     modifier =
                         Modifier
@@ -291,10 +295,8 @@ fun BrowserScreen(
                                 item(key = "category_grid") {
                                     FilesCategoryGrid(
                                         countMap = countMap,
-                                        notesCount = notesCount,
                                         activeCategory = activeCategory,
                                         onOpenCategory = onOpenCategory,
-                                        onOpenNotes = onOpenNotes,
                                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                                     )
                                 }
@@ -547,6 +549,9 @@ fun BrowserScreen(
                                                     item = folder,
                                                     roleIndex = roleIndex,
                                                     childCount = folderChildCounts[key],
+                                                    previewItems = folderPreviewItems[key].orEmpty(),
+                                                    previewLoader = previewLoader,
+                                                    blurEnabled = blurEnabled,
                                                     selected = key in selectedFileIds,
                                                     selectionMode = isSelectionMode,
                                                     onClick = { onItemClick(folder) },
@@ -647,22 +652,17 @@ fun BrowserScreen(
                     blurState = blurState,
                     blurEnabled = blurEnabled,
                     fallbackCanvasColor = extended.headerCanvas,
+                    useMediumTitle = activeCategory == FileCategory.DOCUMENTS,
                     modifier = Modifier.align(Alignment.TopCenter),
                     leadingAction =
                         if (isIndexedListMode && !isSelectionMode) {
                             {
-                                GavetaHeaderTonalIconButton(
+                                GavetaBackButton(
                                     onClick = onBackToFilesRoot,
+                                    contentDescription = stringResource(R.string.files_back),
                                     animationsEnabled = animationsEnabled,
                                     modifier = Modifier.testTag("browser_back_to_root"),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.solar_chevron_right_outline),
-                                        contentDescription = stringResource(R.string.files_back),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = 180f },
-                                    )
-                                }
+                                )
                             }
                         } else {
                             null
@@ -758,6 +758,14 @@ fun BrowserScreen(
                             }
                         }
                     },
+                )
+
+                ExpressivePullToRefreshOverlayIndicator(
+                    state = pullRefreshState,
+                    isRefreshing = isRefreshing,
+                    refreshSucceededEvent = refreshSucceededEvent,
+                    animationsEnabled = animationsEnabled,
+                    modifier = Modifier.align(Alignment.TopCenter),
                 )
             }
         }

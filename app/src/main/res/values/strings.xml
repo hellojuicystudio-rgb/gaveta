@@ -5,6 +5,7 @@
     <string name="nav_files">Arquivos</string>
     <string name="nav_add">Novo</string>
     <string name="nav_charts">Gráficos</string>
+    <string name="nav_chat">Agentes</string>
     <string name="nav_settings">Ajustes</string>
 
     <string name="home_greeting">Olá,</string>

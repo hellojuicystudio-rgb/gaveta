@@ -98,6 +98,7 @@ import com.hellojuicystudio.gaveta.ui.components.Cookie8Shape
 import com.hellojuicystudio.gaveta.ui.components.DynamicGreetingMessage
 import com.hellojuicystudio.gaveta.ui.components.ExpandedHeaderGreetingLines
 import com.hellojuicystudio.gaveta.ui.components.ExpressivePullToRefreshBox
+import com.hellojuicystudio.gaveta.ui.components.ExpressivePullToRefreshOverlayIndicator
 import com.hellojuicystudio.gaveta.ui.components.Flower6Shape
 import com.hellojuicystudio.gaveta.ui.components.GavetaCompactHeaderHeight
 import com.hellojuicystudio.gaveta.ui.components.GavetaHeaderContainer
@@ -379,11 +380,14 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter,
             ) {
+                val pullRefreshState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
                 // Full-width scrolling layer recorded for RenderEffect backdrop blur behind the header container
                 ExpressivePullToRefreshBox(
                     isRefreshing = isRefreshing,
                     refreshSucceededEvent = refreshSucceededEvent,
                     onRefresh = onRefresh,
+                    state = pullRefreshState,
+                    showOverlayIndicator = false,
                     animationsEnabled = animationsEnabled,
                     modifier =
                         Modifier
@@ -652,6 +656,14 @@ fun HomeScreen(
                     messageCount = messages.size,
                     onPauseChanged = { isPaused = it },
                     onOpenNotifications = onOpenNotifications,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+
+                ExpressivePullToRefreshOverlayIndicator(
+                    state = pullRefreshState,
+                    isRefreshing = isRefreshing,
+                    refreshSucceededEvent = refreshSucceededEvent,
+                    animationsEnabled = animationsEnabled,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

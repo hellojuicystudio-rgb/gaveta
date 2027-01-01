@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -22,8 +23,8 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,29 +40,63 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.graphics.shapes.Morph
 import kotlinx.coroutines.delay
 
+val GavetaPullToRefreshThreshold = 120.dp
+
 /**
- * Material 3 Expressive PullToRefreshBox wrapper shared by Home, Arquivos, and Gráficos.
- *
- * - Uses `containerColor = surfaceContainerHigh` (charcoal, no blur/glass/colored shadow).
- * - Renders Material 3 `LoadingIndicator` in `primary` while pulling/refreshing.
- * - On successful completion ([refreshSucceededEvent] increments), morphs from
- *   `Cookie9Sided` to `Circle` with a checkmark and fades out.
- * - Under reduced motion ([animationsEnabled] == false), renders a static circle with no rotation.
+ * Material 3 Expressive PullToRefresh container enforcing a 120.dp threshold and exposing the
+ * indicator layer so callers can place it above collapsible headers.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExpressivePullToRefreshBox(
     isRefreshing: Boolean,
     refreshSucceededEvent: Int,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    state: PullToRefreshState = rememberPullToRefreshState(),
+    showOverlayIndicator: Boolean = true,
     animationsEnabled: Boolean = rememberAnimationsEnabled(),
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val state = rememberPullToRefreshState()
+    Box(
+        modifier =
+            modifier.pullToRefresh(
+                isRefreshing = isRefreshing,
+                state = state,
+                threshold = GavetaPullToRefreshThreshold,
+                onRefresh = onRefresh,
+            ),
+    ) {
+        content()
+        if (showOverlayIndicator) {
+            ExpressivePullToRefreshOverlayIndicator(
+                state = state,
+                isRefreshing = isRefreshing,
+                refreshSucceededEvent = refreshSucceededEvent,
+                animationsEnabled = animationsEnabled,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        }
+    }
+}
+
+/**
+ * Overlay pull-to-refresh indicator placed AFTER headers in the parent Box with high zIndex
+ * so it always renders clearly on top of the header.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ExpressivePullToRefreshOverlayIndicator(
+    state: PullToRefreshState,
+    isRefreshing: Boolean,
+    refreshSucceededEvent: Int,
+    animationsEnabled: Boolean = rememberAnimationsEnabled(),
+    modifier: Modifier = Modifier,
+) {
     var showCompletionCheck by remember { mutableStateOf(false) }
 
     LaunchedEffect(refreshSucceededEvent) {
@@ -78,21 +113,15 @@ fun ExpressivePullToRefreshBox(
         }
     }
 
-    PullToRefreshBox(
-        isRefreshing = isRefreshing,
-        onRefresh = onRefresh,
+    ExpressivePullToRefreshIndicator(
         state = state,
-        modifier = modifier,
-        indicator = {
-            ExpressivePullToRefreshIndicator(
-                state = state,
-                isRefreshing = isRefreshing,
-                showCompletionCheck = showCompletionCheck,
-                animationsEnabled = animationsEnabled,
-                modifier = Alignment.TopCenter.let { Modifier.align(it) },
-            )
-        },
-        content = content,
+        isRefreshing = isRefreshing,
+        showCompletionCheck = showCompletionCheck,
+        animationsEnabled = animationsEnabled,
+        modifier =
+            modifier
+                .zIndex(20f)
+                .statusBarsPadding(),
     )
 }
 
@@ -110,8 +139,8 @@ private fun ExpressivePullToRefreshIndicator(
     val shouldShow = isRefreshing || showCompletionCheck || distanceFraction > 0.02f
     val targetOffsetDp =
         when {
-            isRefreshing || showCompletionCheck -> 12.dp
-            else -> (distanceFraction.coerceIn(0f, 1f) * 60f - 48f).dp
+            isRefreshing || showCompletionCheck -> 16.dp
+            else -> (distanceFraction.coerceIn(0f, 1f) * 72f - 48f).dp
         }
     val offsetPx by animateFloatAsState(
         targetValue = with(density) { targetOffsetDp.toPx() },
@@ -149,14 +178,17 @@ private fun ExpressivePullToRefreshIndicator(
         exit = fadeOut(if (animationsEnabled) tween(280) else snap()),
         modifier =
             modifier
-                .padding(top = 4.dp)
+                .padding(top = 8.dp)
                 .graphicsLayer {
                     translationY = offsetPx
                 }
                 .semantics { contentDescription = indicatorDescription },
     ) {
         Surface(
-            modifier = Modifier.size(48.dp),
+            modifier =
+                Modifier
+                    .size(48.dp)
+                    .neutralFloatingShadow(isCircle = true),
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 0.dp,
