@@ -14,6 +14,7 @@ import android.graphics.pdf.PdfRenderer
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.util.LruCache
@@ -297,8 +298,8 @@ class DefaultFilePreviewLoader(
     override fun resolveShareUri(item: FileItem): ShareableFile? {
         if (item.type != FileItemType.FILE) return null
         val mime = item.mimeType?.takeIf { it.isNotBlank() } ?: guessMimeType(item.name) ?: "*/*"
-        return if (item.sourceId == privateSourceId) {
-            val file = resolvePrivateFile(item.fileId.value) ?: return null
+        return if (fileRootFor(item.sourceId) != null) {
+            val file = resolveItemFile(item) ?: return null
             if (!file.exists() || !file.isFile) return null
             val authority = "${appContext.packageName}.fileprovider"
             val uri = runCatching { FileProvider.getUriForFile(appContext, authority, file) }.getOrNull() ?: return null
@@ -316,8 +317,8 @@ class DefaultFilePreviewLoader(
     ): Bitmap? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val source =
-                if (item.sourceId == privateSourceId) {
-                    val file = resolvePrivateFile(item.fileId.value)?.takeIf { it.exists() && it.isFile } ?: return null
+                if (fileRootFor(item.sourceId) != null) {
+                    val file = resolveItemFile(item)?.takeIf { it.exists() && it.isFile } ?: return null
                     ImageDecoder.createSource(file)
                 } else {
                     val treeUri = parseSafTreeUri(item.sourceId) ?: return null
@@ -356,8 +357,8 @@ class DefaultFilePreviewLoader(
         val retriever = MediaMetadataRetriever()
         return try {
             val attached =
-                if (item.sourceId == privateSourceId) {
-                    val file = resolvePrivateFile(item.fileId.value)
+                if (fileRootFor(item.sourceId) != null) {
+                    val file = resolveItemFile(item)
                     if (file != null && file.exists() && file.isFile) {
                         retriever.setDataSource(file.absolutePath)
                         true
@@ -429,8 +430,8 @@ class DefaultFilePreviewLoader(
         var tempFile: File? = null
         return try {
             val apkFile =
-                if (item.sourceId == privateSourceId) {
-                    resolvePrivateFile(item.fileId.value)?.takeIf { it.exists() && it.isFile }
+                if (fileRootFor(item.sourceId) != null) {
+                    resolveItemFile(item)?.takeIf { it.exists() && it.isFile }
                 } else {
                     val created = File(tempApkDir, "${sha256Hex("${item.sourceId.value}|${item.fileId.value}")}.apk")
                     val copied =
@@ -591,8 +592,8 @@ class DefaultFilePreviewLoader(
     }
 
     private fun openParcelFileDescriptor(item: FileItem): ParcelFileDescriptor? {
-        if (item.sourceId == privateSourceId) {
-            val file = resolvePrivateFile(item.fileId.value) ?: return null
+        if (fileRootFor(item.sourceId) != null) {
+            val file = resolveItemFile(item) ?: return null
             if (!file.exists() || !file.isFile) return null
             return runCatching { ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY) }.getOrNull()
         }
@@ -602,21 +603,35 @@ class DefaultFilePreviewLoader(
     }
 
     private fun openItemInputStream(item: FileItem): InputStream? {
-        if (item.sourceId == privateSourceId) {
-            return resolvePrivateFile(item.fileId.value)?.takeIf { it.exists() && it.isFile }?.inputStream()
+        if (fileRootFor(item.sourceId) != null) {
+            return resolveItemFile(item)?.takeIf { it.exists() && it.isFile }?.inputStream()
         }
         val treeUri = parseSafTreeUri(item.sourceId) ?: return null
         val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, item.fileId.value)
         return resolver.openInputStream(docUri)
     }
 
-    private fun resolvePrivateFile(relative: String): File? {
-        val candidate = File(privateRoot, relative).canonicalFile
-        val rootCanonical = privateRoot.canonicalFile
-        return candidate.takeIf {
-            it.path == rootCanonical.path || it.path.startsWith(rootCanonical.path + File.separator)
+    private fun fileRootFor(sourceId: SourceId): File? =
+        when {
+            sourceId == privateSourceId -> privateRoot
+            sourceId.value == "all-files" -> Environment.getExternalStorageDirectory()
+            sourceId.value.startsWith("all-files:") -> File(sourceId.value.removePrefix("all-files:"))
+            else -> null
+        }
+
+    private fun resolveItemFile(item: FileItem): File? {
+        val root = fileRootFor(item.sourceId) ?: return null
+        val relative = item.fileId.value
+        if (relative == ".") return root
+        val candidate = File(root, relative).canonicalFile
+        val rootCanonical = root.canonicalFile
+        return if (candidate.path == rootCanonical.path || candidate.path.startsWith(rootCanonical.path + File.separator)) {
+            candidate
+        } else {
+            null
         }
     }
+
 
     private fun parseSafTreeUri(sourceId: SourceId): Uri? {
         if (!sourceId.value.startsWith("saf:")) return null

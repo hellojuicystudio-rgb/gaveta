@@ -2,6 +2,7 @@
 package com.hellojuicystudio.gaveta.ui
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -48,6 +49,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -55,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,9 +72,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hellojuicystudio.gaveta.R
 import com.hellojuicystudio.gaveta.core.model.FileItemType
+import com.hellojuicystudio.gaveta.data.AllFilesAccess
 import com.hellojuicystudio.gaveta.data.FileCategory
 import com.hellojuicystudio.gaveta.data.ShareableFile
 import com.hellojuicystudio.gaveta.ui.components.DOCK_EXPAND_DURATION_MS
@@ -120,6 +127,42 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                 viewModel.onSafTreePicked(uri.toString())
             }
         }
+
+    // Acesso a todas as pastas (sem root): fluxo principal do Gaveta.
+    // Android 11+ concede nas configurações; ao voltar, ON_RESUME revalida.
+    var hasAllFilesAccess by remember { mutableStateOf(AllFilesAccess.hasAccess(context)) }
+    var allFilesPromptDismissed by rememberSaveable { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    val granted = AllFilesAccess.hasAccess(context)
+                    if (granted && !hasAllFilesAccess) {
+                        viewModel.refreshAll()
+                    }
+                    hasAllFilesAccess = granted
+                }
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val legacyPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            hasAllFilesAccess = AllFilesAccess.hasAccess(context)
+            if (hasAllFilesAccess) viewModel.refreshAll()
+        }
+    val requestAllFilesAccess = {
+        if (AllFilesAccess.usesSettingsScreen) {
+            try {
+                context.startActivity(AllFilesAccess.appSettingsIntent(context))
+            } catch (_: ActivityNotFoundException) {
+                runCatching { context.startActivity(AllFilesAccess.allFilesSettingsIntent()) }
+            }
+        } else {
+            legacyPermissionLauncher.launch(AllFilesAccess.legacyRuntimePermissions)
+        }
+    }
 
     val importDocsLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -202,6 +245,40 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                 blurEnabled = isBlurEnabled,
                 modifier = Modifier.fillMaxSize(),
                 overlays = {
+                    if (!hasAllFilesAccess && !allFilesPromptDismissed) {
+                        RegisterOverlayBlur(active = true)
+                        AlertDialog(
+                            onDismissRequest = { allFilesPromptDismissed = true },
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            titleContentColor = MaterialTheme.colorScheme.onSurface,
+                            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            title = { Text("Acesso a todos os arquivos") },
+                            text = {
+                                Text(
+                                    "Para enxergar todas as pastas do aparelho sem você precisar " +
+                                        "escolher uma por uma, o Gaveta precisa da permissão " +
+                                        "\"Acesso a todos os arquivos\". Sem root: é a permissão " +
+                                        "oficial do Android para gerenciadores de arquivos, e você " +
+                                        "pode revogar quando quiser nas configurações.\n\n" +
+                                        "Se preferir, continue só com pastas escolhidas (SAF).",
+                                )
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = requestAllFilesAccess,
+                                    modifier = Modifier.testTag("grant_all_files_button"),
+                                ) {
+                                    Text("Permitir acesso total")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { allFilesPromptDismissed = true }) {
+                                    Text("Usar só pastas (SAF)")
+                                }
+                            },
+                        )
+                    }
+
                     if (state.isNotificationsSheetOpen) {
                         NotificationsSheet(
                             notifications = state.notifications,

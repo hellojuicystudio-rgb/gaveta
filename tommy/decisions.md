@@ -92,7 +92,37 @@ Pesquisa que embasou: `tommy/pesquisa.md`. Relatório: `tommy/relatorio.md`.
 ## O que eu não fiz (de propósito)
 
 - Não conectei nenhum provedor de IA pago nem embuti chave alguma.
-- Não adicionei permissão ampla de armazenamento.
+- ~~Não adicionei permissão ampla de armazenamento.~~ (revertido em
+  2027-01-01 a pedido do titular — ver seção abaixo.)
 - Não apaguei branch nem PR sem registro: fechamentos vão com comentário
   explicando a absorção.
 - Não forcei push nem reescrevi histórico.
+
+## Acesso a todas as pastas (2027-01-01, a pedido do titular)
+
+O titular testou o APK e pediu: enxergar todas as pastas sem selecionar uma
+por uma, sem root. Decisão anterior ("sem `MANAGE_EXTERNAL_STORAGE`") foi
+revertida por ele — é o dono do projeto e o caso de uso é exatamente o de um
+gerenciador de arquivos.
+
+- **Android 11+ (API 30+):** `MANAGE_EXTERNAL_STORAGE` com tela explicativa
+  no app, intent `ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION` (fallback
+  `ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION`) e revalidação via
+  `Environment.isExternalStorageManager()` no `ON_RESUME`.
+- **Android 10 e abaixo:** `READ_EXTERNAL_STORAGE` em runtime (e
+  `WRITE_EXTERNAL_STORAGE` até a API 28); `requestLegacyExternalStorage`
+  para a API 29.
+- **Navegação:** fonte `ALL_FILES` via `java.io.File` desde a raiz do volume
+  primário e volumes secundários (SD, API 30+), integrada às operações que
+  já existiam (criar/renomear/copiar/mover com verificação/excluir com
+  confirmação, preview, compartilhar via FileProvider). SAF continua como
+  reserva para quem não conceder; sem a permissão o app funciona como antes.
+- **Trade-off honesto (Play Store):** `MANAGE_EXTERNAL_STORAGE` é permissão
+  restrita na Play — exige declaração de uso e justificativa de gerenciador
+  de arquivos, e pode ser negada na revisão. Para distribuição por GitHub
+  Releases/sideload (canal atual do Gaveta) não há bloqueio. Se um dia for
+  para a Play, preparar a declaração ou voltar ao SAF como padrão.
+- **Segurança:** ids de arquivo continuam relativos à raiz do volume com
+  guarda de caminho canônico (sem escapar da raiz), raiz do volume nunca é
+  apagável, exclusões seguem exigindo confirmação explícita e nada é
+  logado com caminho/nome de arquivo.

@@ -38,6 +38,7 @@ sealed interface StorageError {
 
 enum class SourceKind {
     APP_PRIVATE,
+    ALL_FILES,
     SAF_TREE,
 }
 

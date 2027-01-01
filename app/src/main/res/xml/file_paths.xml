@@ -3,4 +3,11 @@
     <files-path
         name="gaveta_private"
         path="gaveta_root/" />
+    <!-- Compartilhar arquivos do armazenamento inteiro via FileProvider. -->
+    <external-path
+        name="gaveta_external"
+        path="." />
+    <root-path
+        name="gaveta_volumes"
+        path="storage/" />
 </paths>
