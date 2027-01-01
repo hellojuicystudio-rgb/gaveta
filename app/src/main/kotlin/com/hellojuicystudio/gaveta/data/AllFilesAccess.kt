@@ -2,6 +2,7 @@
 package com.hellojuicystudio.gaveta.data
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -48,6 +49,8 @@ object AllFilesAccess {
                 }
             }
 
+    // isExternalStorageManager é API 30+; usesSettingsScreen é exatamente essa guarda.
+    @SuppressLint("NewApi")
     fun hasAccess(context: Context): Boolean =
         if (usesSettingsScreen) {
             Environment.isExternalStorageManager()
@@ -61,13 +64,19 @@ object AllFilesAccess {
      * Intent para a tela "Acesso a todos os arquivos" já focada neste app.
      * Alguns fabricantes não expõem a tela por app; quem chama deve capturar
      * `ActivityNotFoundException` e tentar [allFilesSettingsIntent].
+     * Só chamado quando [usesSettingsScreen] (API 30+).
      */
+    @SuppressLint("NewApi")
     fun appSettingsIntent(context: Context): Intent =
         Intent(
             Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
             Uri.parse("package:${context.packageName}"),
         )
 
-    /** Intent genérica com a lista de apps que podem ter acesso total. */
+    /**
+     * Intent genérica com a lista de apps que podem ter acesso total.
+     * Só chamado quando [usesSettingsScreen] (API 30+).
+     */
+    @SuppressLint("NewApi")
     fun allFilesSettingsIntent(): Intent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
 }
