@@ -220,6 +220,16 @@ class GavetaViewModel(
         _uiState.update { it.copy(blurState = next) }
     }
 
+    fun setBlurIntensity(intensity: Float) {
+        val next = blurManager.setIntensity(intensity)
+        _uiState.update { it.copy(blurState = next) }
+    }
+
+    fun setDockBlurEnabled(enabled: Boolean) {
+        val next = blurManager.setDockBlurEnabled(enabled)
+        _uiState.update { it.copy(blurState = next) }
+    }
+
     fun onLowMemoryTrim() {
         val next = blurManager.onLowMemoryTrim()
         _uiState.update { it.copy(blurState = next) }

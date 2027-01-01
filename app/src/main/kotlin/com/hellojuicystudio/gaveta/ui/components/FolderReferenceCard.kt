@@ -225,8 +225,8 @@ fun FolderReferenceCard(
                         .height(FolderCardBandHeight),
             ) {
                 FloatingPillBackdrop(
-                    blurState = folderBlurState,
-                    blurEnabled = blurEnabled,
+                    blurState = null,
+                    blurEnabled = false,
                     fallbackCanvasColor = palette.bandColor,
                     shape = RectangleShape,
                     blurRadiusDp = 16.dp,

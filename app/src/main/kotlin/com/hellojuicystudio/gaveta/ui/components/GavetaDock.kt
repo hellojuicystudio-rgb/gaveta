@@ -24,8 +24,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -276,13 +279,20 @@ fun GavetaDockContainer(
         ) {
             // Standalone action sheet panel rising cleanly above the dock — never contains a navigation dock inside it.
             if (p > 0.001f) {
+                var dragOffsetY by remember { mutableFloatStateOf(0f) }
+                val dismissThresholdPx = remember(density) { with(density) { 48.dp.toPx() } }
+                LaunchedEffect(dockSheetState) {
+                    if (dockSheetState == DockSheetState.CLOSED || dockSheetState == DockSheetState.CLOSING) {
+                        dragOffsetY = 0f
+                    }
+                }
                 Layout(
                     modifier =
                         Modifier
                             .fillMaxWidth()
                             .widthIn(max = 640.dp)
                             .padding(horizontal = 12.dp)
-                            .padding(bottom = 10.dp)
+                            .padding(bottom = 8.dp)
                             .clipToBounds(),
                     content = {
                         Surface(
@@ -296,6 +306,24 @@ fun GavetaDockContainer(
                                     .fillMaxWidth()
                                     .wrapContentHeight()
                                     .heightIn(max = maxSheetHeight)
+                                    .graphicsLayer { translationY = dragOffsetY.coerceAtLeast(0f) }
+                                    .pointerInput(isSheetInteractive) {
+                                        if (!isSheetInteractive) return@pointerInput
+                                        detectVerticalDragGestures(
+                                            onDragEnd = {
+                                                if (dragOffsetY >= dismissThresholdPx) {
+                                                    dragOffsetY = 0f
+                                                    onToggleSheet()
+                                                } else {
+                                                    dragOffsetY = 0f
+                                                }
+                                            },
+                                            onDragCancel = { dragOffsetY = 0f },
+                                            onVerticalDrag = { _, dragAmount ->
+                                                dragOffsetY = (dragOffsetY + dragAmount).coerceAtLeast(0f)
+                                            },
+                                        )
+                                    }
                                     .testTag("create_or_connect_sheet"),
                         ) {
                             CreateOrConnectSheetContent(
@@ -304,8 +332,8 @@ fun GavetaDockContainer(
                                 isDark = extended.isDark,
                                 animationsEnabled = animationsEnabled,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
-                                showCloseButton = true,
-                                bottomExtraPadding = 16.dp,
+                                showCloseButton = false,
+                                bottomExtraPadding = 12.dp,
                                 navBarBottomPadding = 0.dp,
                                 onCloseSheet = onToggleSheet,
                                 onNewFolder = onNewFolder,
@@ -344,7 +372,7 @@ fun GavetaDockContainer(
                     fallbackCanvasColor = extended.dockContainer,
                     shape = FixedDockShape,
                     blurRadiusDp = 24.dp,
-                    overlayColor = extended.dockContainer.copy(alpha = if (extended.isDark) 0.78f else 0.74f),
+                    overlayColor = extended.dockContainer.copy(alpha = if (extended.isDark) 0.56f else 0.52f),
                     solidFallbackColor = extended.dockContainer,
                     modifier = Modifier.matchParentSize(),
                 )
@@ -360,22 +388,24 @@ fun GavetaDockContainer(
                             Modifier
                                 .fillMaxWidth()
                                 .widthIn(max = 640.dp)
-                                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
+                                .padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
                     ) {
                         // Upper slot (search + "+", full-width "+", selection bar, or chat composer) collapses while the sheet opens.
+                        // Only clip during sheet morph so the light-mode neutral drop shadow is never clipped at rest.
                         if (upperSlotHeightFactor > 0.001f) {
                             Layout(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .clipToBounds(),
+                                        .then(if (p > 0.001f) Modifier.clipToBounds() else Modifier)
+                                        .padding(horizontal = 6.dp, vertical = 8.dp),
                                 content = {
                                     val upperMode =
                                         when {
                                             selectedCount > 0 -> DockUpperMode.SELECTION
                                             aiAgentEnabled && currentTab == GavetaTab.AI_CHAT -> DockUpperMode.CHAT
-                                            aiAgentEnabled -> DockUpperMode.HIDDEN
-                                            !hasCreationAction -> DockUpperMode.HIDDEN
+                                            aiAgentEnabled -> DockUpperMode.SEARCH_ONLY
+                                            !hasCreationAction -> DockUpperMode.SEARCH_ONLY
                                             !showSearchBarInUpperSlot -> DockUpperMode.ADD_ONLY_FULL
                                             else -> DockUpperMode.SEARCH_WITH_ADD
                                         }
@@ -395,7 +425,7 @@ fun GavetaDockContainer(
                                                         ))
                                             } else {
                                                 fadeIn(tween(REDUCED_MOTION_FADE_MS)) togetherWith fadeOut(tween(REDUCED_MOTION_FADE_MS))
-                                            }
+                                            }.using(SizeTransform(clip = false))
                                         },
                                         label = "dock_upper_mode",
                                     ) { mode ->
@@ -474,12 +504,39 @@ fun GavetaDockContainer(
                                                         )
                                                     },
                                                 )
+                                            DockUpperMode.SEARCH_ONLY ->
+                                                ExpandableDockSearchSlot(
+                                                    searchQuery = searchQuery,
+                                                    searchResults = searchResults,
+                                                    isSearching = isSearching,
+                                                    isExpanded = isSearchExpanded && isSearchInteractive,
+                                                    recentSearches = recentSearches,
+                                                    searchError = searchError,
+                                                    enabled = isSearchInteractive,
+                                                    animationsEnabled = animationsEnabled,
+                                                    blurEnabled = blurEnabled,
+                                                    blurState = blurState,
+                                                    isDark = extended.isDark,
+                                                    accentColor = extended.dockTileAccent,
+                                                    dockSurfaceColor = extended.dockSurface,
+                                                    dockBorderColor = extended.dockBorder,
+                                                    contentColor = extended.dockContent,
+                                                    mutedColor = extended.dockContentMuted,
+                                                    onOpenSearch = onOpenSearch,
+                                                    onCloseSearch = onCloseSearch,
+                                                    onSearchQueryChange = onSearchQueryChange,
+                                                    onSubmitSearch = onSubmitSearch,
+                                                    onSelectRecentSearch = onSelectRecentSearch,
+                                                    onClearRecentSearches = onClearRecentSearches,
+                                                    onResultClick = onSearchResultClick,
+                                                    trailingAction = null,
+                                                )
                                             DockUpperMode.ADD_ONLY_FULL ->
                                                 Box(
                                                     modifier =
                                                         Modifier
                                                             .fillMaxWidth()
-                                                            .padding(bottom = 8.dp),
+                                                            .padding(top = 4.dp, bottom = 6.dp),
                                                 ) {
                                                     DockAddActionPill(
                                                         progress = p,
@@ -661,11 +718,12 @@ private fun DockAddActionPill(
         label = "dock_add_enabled_alpha",
     )
     val restingPillColor = if (isDark) GavetaSoftWhite else dockSurfaceColor
-    val pillColor = lerp(restingPillColor, dockPillActiveColor, safeProgress)
+    val expandedPillColor = if (inDockRow) dockSurfaceColor else dockPillActiveColor
+    val pillColor = lerp(restingPillColor, expandedPillColor, safeProgress)
     val iconTint =
         lerp(
             if (isDark) dockContainerColor else dockContentColor,
-            if (isDark) dockContainerColor else GavetaSoftWhite,
+            if (inDockRow) dockContentColor else if (isDark) dockContainerColor else GavetaSoftWhite,
             safeProgress,
         )
     val sizeModifier =
@@ -674,6 +732,8 @@ private fun DockAddActionPill(
             inDockRow -> Modifier.width(62.dp).height(42.dp)
             else -> Modifier.size(54.dp)
         }
+    val shadowCornerRadius = if (inDockRow) 21.dp else 27.dp
+    val isCircularShadow = !fullWidth && !inDockRow
 
     Box(
         modifier =
@@ -681,7 +741,16 @@ private fun DockAddActionPill(
                 .minimumInteractiveComponentSize()
                 .then(sizeModifier)
                 .graphicsLayer { alpha = visualAlpha }
-                .then(if (enabled) Modifier.neutralFloatingShadow(isCircle = true) else Modifier)
+                .then(
+                    if (enabled) {
+                        Modifier.neutralFloatingShadow(
+                            cornerRadius = shadowCornerRadius,
+                            isCircle = isCircularShadow,
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
                 .clip(CircleShape)
                 .clickable(
                     enabled = enabled,
@@ -840,6 +909,7 @@ private fun MorphingUpperSlot(
 
 private enum class DockUpperMode {
     SEARCH_WITH_ADD,
+    SEARCH_ONLY,
     ADD_ONLY_FULL,
     SELECTION,
     CHAT,
@@ -895,7 +965,7 @@ private fun ChatComposerDockSlot(
                 Modifier
                     .fillMaxWidth()
                     .height(54.dp)
-                    .neutralFloatingShadow(isCircle = true)
+                    .neutralFloatingShadow(cornerRadius = 27.dp, isCircle = false)
                     .clip(CircleShape)
                     .testTag("dock_chat_composer"),
         ) {
@@ -1117,7 +1187,7 @@ private fun ExpandableDockSearchSlot(
                 Modifier
                     .weight(1f)
                     .height(54.dp)
-                    .neutralFloatingShadow(isCircle = true)
+                    .neutralFloatingShadow(cornerRadius = 27.dp, isCircle = false)
                     .clip(CircleShape)
                     .clickable(
                         enabled = enabled && !isExpanded,
@@ -1132,7 +1202,7 @@ private fun ExpandableDockSearchSlot(
                     fallbackCanvasColor = searchBg,
                     shape = CircleShape,
                     blurRadiusDp = 20.dp,
-                    overlayColor = searchBg.copy(alpha = if (isDark) 0.78f else 0.80f),
+                    overlayColor = searchBg.copy(alpha = if (isDark) 0.60f else 0.62f),
                     solidFallbackColor = searchBg,
                     modifier = Modifier.matchParentSize(),
                 )
@@ -1668,7 +1738,7 @@ private fun CreateOrConnectSheetContent(
                 .fillMaxWidth()
                 .wrapContentHeight()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = navBarBottomPadding + bottomExtraPadding),
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = navBarBottomPadding + bottomExtraPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Centered drag handle
@@ -1681,13 +1751,13 @@ private fun CreateOrConnectSheetContent(
                     .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f)),
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // Title left-aligned with close (X) button right-aligned
+        // Left-aligned contextual title (dismisses via scrim tap, drag down, or back)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.Start,
         ) {
             AnimatedContent(
                 targetState = if (isDocumentsContext) docsTitle else homeTitle,
@@ -1702,7 +1772,7 @@ private fun CreateOrConnectSheetContent(
                             fadeOut(tween(REDUCED_MOTION_FADE_MS))
                     }
                 },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 label = "contextual_sheet_title",
             ) { titleText ->
                 Text(
@@ -1714,27 +1784,9 @@ private fun CreateOrConnectSheetContent(
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
-            if (showCloseButton) {
-                IconButton(
-                    enabled = interactive,
-                    onClick = onCloseSheet,
-                    modifier =
-                        Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(48.dp)
-                            .testTag("sheet_close_button"),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.solar_close_outline),
-                        contentDescription = stringResource(R.string.action_close),
-                        tint = contentColor,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         // Wrap-content 2-column card grid placed directly below the title (no fixed max-height gap)
         AnimatedContent(
@@ -1841,16 +1893,16 @@ private fun DockActionTile(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(14.dp),
             horizontalAlignment = Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             OrganicIconBadge(
                 iconRes = iconRes,
                 shape = shape,
                 containerColor = badgeColor,
                 iconTint = badgeIconColor,
-                sizeDp = 48,
+                sizeDp = 44,
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(

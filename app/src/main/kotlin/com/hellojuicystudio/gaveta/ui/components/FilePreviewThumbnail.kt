@@ -60,10 +60,20 @@ fun FilePreviewThumbnail(
     fallbackContainerColor: Color,
     fallbackIconTint: Color,
     size: Dp = 52.dp,
+    fillContainer: Boolean = false,
+    cornerRadius: Dp = 12.dp,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
-    val targetPx = remember(size, density) { with(density) { (size * 1.6f).roundToPx() }.coerceIn(96, 256) }
+    val previewShape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val targetPx =
+        remember(size, fillContainer, density) {
+            if (fillContainer) {
+                with(density) { 180.dp.roundToPx() }.coerceIn(256, 512)
+            } else {
+                with(density) { (size * 1.6f).roundToPx() }.coerceIn(96, 256)
+            }
+        }
     val kind = remember(item.sourceId, item.fileId, item.name, item.mimeType) { previewLoader.previewKindFor(item) }
     val cacheIdentity = remember(item.sourceId, item.fileId, item.modifiedAt, item.sizeBytes, targetPx) {
         Triple(item.sourceId.value, item.fileId.value, "${item.modifiedAt?.toEpochMilli() ?: 0L}_${item.sizeBytes ?: -1L}_$targetPx")
@@ -79,8 +89,9 @@ fun FilePreviewThumbnail(
         }
     }
 
+    val boxSizeModifier = if (fillContainer) Modifier.fillMaxSize() else Modifier.size(size)
     Box(
-        modifier = modifier.size(size),
+        modifier = modifier.then(boxSizeModifier),
         contentAlignment = Alignment.Center,
     ) {
         when (kind) {
@@ -101,7 +112,7 @@ fun FilePreviewThumbnail(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .clip(PreviewShape)
+                                    .clip(previewShape)
                                     .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                         ) {
                             Image(
@@ -135,6 +146,7 @@ fun FilePreviewThumbnail(
                             iconRes = fallbackIconRes,
                             iconTint = fallbackIconTint.copy(alpha = 0.55f),
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            shape = previewShape,
                         )
                     }
                     else -> {
@@ -286,12 +298,13 @@ private fun PreviewPlaceholder(
     @DrawableRes iconRes: Int,
     iconTint: Color,
     containerColor: Color,
+    shape: Shape = PreviewShape,
 ) {
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
-                .clip(PreviewShape)
+                .clip(shape)
                 .background(containerColor),
         contentAlignment = Alignment.Center,
     ) {

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -79,6 +80,7 @@ import com.hellojuicystudio.gaveta.core.model.FileItemType
 import com.hellojuicystudio.gaveta.data.BreadcrumbEntry
 import com.hellojuicystudio.gaveta.data.CategoryCount
 import com.hellojuicystudio.gaveta.data.FileCategory
+import com.hellojuicystudio.gaveta.data.FilePreviewKind
 import com.hellojuicystudio.gaveta.data.FilePreviewLoader
 import com.hellojuicystudio.gaveta.data.Formatters
 import com.hellojuicystudio.gaveta.data.HomeSuggestion
@@ -192,7 +194,8 @@ fun BrowserScreen(
 
     val isSelectionMode = selectedFileIds.isNotEmpty()
     val isIndexedListMode = activeCategory != null || activeSuggestion != null
-    val isRootOverview = !isIndexedListMode && !isSelectionMode
+    val isFolderPage = !isIndexedListMode && !isSelectionMode && breadcrumbs.size > 1
+    val isRootOverview = !isIndexedListMode && !isSelectionMode && !isFolderPage
 
     val countMap = remember(categoryCounts) { categoryCounts.associate { it.category to it.count } }
     val volumeBySource = remember(overview) { overview?.volumes?.associateBy { it.sourceId }.orEmpty() }
@@ -230,6 +233,7 @@ fun BrowserScreen(
             isSelectionMode -> "${selectedFileIds.size} selecionado(s)"
             activeSuggestion != null -> activeSuggestion.title
             activeCategory != null -> stringResource(filesCategoryVisual(activeCategory, extended.isDark).labelRes)
+            isFolderPage -> breadcrumbs.last().label
             else -> stringResource(R.string.files_title)
         }
     val headerSubtitle =
@@ -237,6 +241,13 @@ fun BrowserScreen(
             isSelectionMode -> "Toque para ajustar seleção"
             activeSuggestion != null -> "Sugestão • ${activeSuggestion.metricText}"
             activeCategory != null -> "Resultados em todas as origens"
+            isFolderPage ->
+                when {
+                    isLoading -> null
+                    sortedItems.isEmpty() -> "Pasta vazia"
+                    sortedItems.size == 1 -> "1 item"
+                    else -> "${sortedItems.size} itens"
+                }
             else -> usedSpaceSubtitle
         }
 
@@ -346,8 +357,8 @@ fun BrowserScreen(
                             }
                         }
 
-                        // 3. Selected source folder/file section header
-                        if (!isIndexedListMode) {
+                        // 3. Selected source folder/file section header (hidden on indexed lists and dedicated folder pages)
+                        if (!isIndexedListMode && !isFolderPage) {
                             item(key = "folder_section_header") {
                                 Row(
                                     modifier =
@@ -652,13 +663,19 @@ fun BrowserScreen(
                     blurState = blurState,
                     blurEnabled = blurEnabled,
                     fallbackCanvasColor = extended.headerCanvas,
-                    useMediumTitle = activeCategory == FileCategory.DOCUMENTS,
+                    useMediumTitle = activeCategory == FileCategory.DOCUMENTS || isFolderPage,
                     modifier = Modifier.align(Alignment.TopCenter),
                     leadingAction =
-                        if (isIndexedListMode && !isSelectionMode) {
+                        if ((isIndexedListMode || isFolderPage) && !isSelectionMode) {
                             {
                                 GavetaBackButton(
-                                    onClick = onBackToFilesRoot,
+                                    onClick = {
+                                        if (isFolderPage) {
+                                            onBreadcrumbClick(breadcrumbs.lastIndex - 1)
+                                        } else {
+                                            onBackToFilesRoot()
+                                        }
+                                    },
                                     contentDescription = stringResource(R.string.files_back),
                                     animationsEnabled = animationsEnabled,
                                     modifier = Modifier.testTag("browser_back_to_root"),
@@ -1186,6 +1203,165 @@ private fun ExpressiveBrowserGridItem(
                 )
             },
         )
+        return
+    }
+
+    val previewKind = remember(item.sourceId, item.fileId, item.name, item.mimeType) {
+        previewLoader.previewKindFor(item)
+    }
+    val isVisualMedia =
+        !isDirectory && (previewKind == FilePreviewKind.IMAGE || previewKind == FilePreviewKind.VIDEO)
+
+    if (isVisualMedia) {
+        Column(
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .expressivePressScale(interactionSource, animationsEnabled)
+                    .combinedClickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick,
+                        onLongClick = onLongClick,
+                    )
+                    .testTag("file_grid_${item.fileId.value}"),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            ) {
+                FilePreviewThumbnail(
+                    item = item,
+                    previewLoader = previewLoader,
+                    fallbackIconRes = catVisual.iconRes,
+                    fallbackShape = Flower6Shape,
+                    fallbackContainerColor = catVisual.containerColor,
+                    fallbackIconTint = catVisual.onContainerColor,
+                    size = 64.dp,
+                    fillContainer = true,
+                    cornerRadius = 20.dp,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                if (selectionMode) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(10.dp)
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.88f)
+                                    },
+                                )
+                                .border(
+                                    width = 1.5.dp,
+                                    color =
+                                        if (selected) {
+                                            MaterialTheme.colorScheme.surface
+                                        } else {
+                                            MaterialTheme.colorScheme.outline
+                                        },
+                                    shape = CircleShape,
+                                ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (selected) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = "Selecionado",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.name,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Box {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.solar_more_vertical_outline),
+                            contentDescription = stringResource(R.string.files_item_options),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    ExpressiveDropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        ExpressiveDropdownMenuItem(
+                            text = stringResource(R.string.action_rename),
+                            iconRes = R.drawable.solar_rename_outline,
+                            onClick = {
+                                menuExpanded = false
+                                onRename()
+                            },
+                        )
+                        ExpressiveDropdownMenuItem(
+                            text = stringResource(R.string.action_copy),
+                            iconRes = R.drawable.solar_copy_outline,
+                            onClick = {
+                                menuExpanded = false
+                                onCopy()
+                            },
+                        )
+                        ExpressiveDropdownMenuItem(
+                            text = stringResource(R.string.action_move),
+                            iconRes = R.drawable.solar_move_outline,
+                            onClick = {
+                                menuExpanded = false
+                                onMove()
+                            },
+                        )
+                        ExpressiveDropdownDivider()
+                        ExpressiveDropdownMenuItem(
+                            text = stringResource(R.string.action_delete),
+                            iconRes = R.drawable.solar_trash_outline,
+                            destructive = true,
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            },
+                        )
+                    }
+                }
+            }
+        }
         return
     }
 

@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -64,7 +65,7 @@ import androidx.compose.ui.window.PopupProperties
 
 private const val MENU_OPEN_DURATION_MS = 200
 private const val MENU_CLOSE_DURATION_MS = 150
-private const val MENU_BLUR_OVERLAY_ALPHA = 0.85f
+private const val MENU_BLUR_OVERLAY_ALPHA = 0.72f
 private val MENU_BLUR_RADIUS = 20.dp
 
 private val MenuEmphasizedDecelerateEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
@@ -96,6 +97,7 @@ internal fun ExpressiveMenuSurface(
     val animationsEnabled = rememberAnimationsEnabled()
     val blurState = LocalMenuBackdropState.current
     val blurEnabled = LocalMenuBlurEnabled.current
+    val blurIntensity = LocalBlurIntensity.current
     val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val useBackdropBlur = blurEnabled && supportsBlur && blurState != null
 
@@ -106,16 +108,23 @@ internal fun ExpressiveMenuSurface(
             return@LaunchedEffect
         }
         val layer = blurState.graphicsLayer
-        backdropBitmap =
+        var attempts = 0
+        var captured: ImageBitmap? = null
+        while (captured == null && attempts < 3) {
             if (layer.size.width > 0 && layer.size.height > 0) {
-                runCatching { layer.toImageBitmap() }.getOrNull()
-            } else {
-                null
+                captured = runCatching { layer.toImageBitmap() }.getOrNull()
             }
+            if (captured == null) {
+                withFrameNanos { }
+            }
+            attempts++
+        }
+        backdropBitmap = captured
     }
 
     val density = LocalDensity.current
-    val blurRadiusPx = remember(density) { with(density) { MENU_BLUR_RADIUS.toPx() } }
+    val effectiveRadiusDp = remember(blurIntensity) { scaleBlurRadiusDp(MENU_BLUR_RADIUS, blurIntensity) }
+    val blurRadiusPx = remember(density, effectiveRadiusDp) { with(density) { effectiveRadiusDp.toPx() } }
     val composeRenderEffect =
         remember(supportsBlur, blurRadiusPx) {
             if (supportsBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

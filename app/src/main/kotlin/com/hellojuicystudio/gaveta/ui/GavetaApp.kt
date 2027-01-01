@@ -52,6 +52,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -75,6 +77,7 @@ import com.hellojuicystudio.gaveta.ui.components.DOCK_EXPAND_DURATION_MS
 import com.hellojuicystudio.gaveta.ui.components.DockEaseOutEasing
 import com.hellojuicystudio.gaveta.ui.components.EmphasizedEasing
 import com.hellojuicystudio.gaveta.ui.components.GavetaDockContainer
+import com.hellojuicystudio.gaveta.ui.components.LocalBlurIntensity
 import com.hellojuicystudio.gaveta.ui.components.LocalMenuBackdropState
 import com.hellojuicystudio.gaveta.ui.components.LocalMenuBlurEnabled
 import com.hellojuicystudio.gaveta.ui.components.NoteEditorSheet
@@ -193,6 +196,7 @@ fun GavetaApp(viewModel: GavetaViewModel) {
         CompositionLocalProvider(
             LocalMenuBackdropState provides dockBlurState,
             LocalMenuBlurEnabled provides isBlurEnabled,
+            LocalBlurIntensity provides state.blurState.intensity,
         ) {
         OverlayBlurHost(
             blurEnabled = isBlurEnabled,
@@ -344,9 +348,10 @@ fun GavetaApp(viewModel: GavetaViewModel) {
             },
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-            // Vertical Column ensures main content, scrim, and bottom Dock/Sheet never overlap.
-            // As the Dock shrinks or the Sheet expands, the weight(1f) content area rises/lowers seamlessly.
-            Column(
+            // Layered Box lets screen content extend physically behind the translucent/blurred Dock.
+            val density = LocalDensity.current
+            var dockHeightPx by remember { mutableIntStateOf(0) }
+            Box(
                 modifier =
                     Modifier
                         .fillMaxSize()
@@ -355,8 +360,7 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                 Box(
                     modifier =
                         Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
+                            .fillMaxSize()
                             .backdropBlurSource(dockBlurState, isBlurEnabled),
                 ) {
                 val transitionOffsetPx = with(LocalDensity.current) { 8.dp.roundToPx() }
@@ -456,6 +460,8 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                                 releaseState = state.releaseState,
                                 onSelectTheme = viewModel::setThemeMode,
                                 onToggleBlur = viewModel::setBlurEnabled,
+                                onBlurIntensityChange = viewModel::setBlurIntensity,
+                                onToggleDockBlur = viewModel::setDockBlurEnabled,
                                 onTogglePrereleases = viewModel::setIncludePrereleases,
                                 onCheckUpdates = viewModel::checkUpdates,
                                 aiAgentEnabled = state.aiAgentEnabled,
@@ -519,7 +525,11 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                     modifier =
                         Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                bottom = with(density) { dockHeightPx.toDp() } + 12.dp,
+                            ),
                 ) { data ->
                     Snackbar(
                         snackbarData = data,
@@ -531,7 +541,7 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                 }
             }
 
-            // Unified Dock container: persistent nav row + compact/shrinking/expanded search + selection bar + action sheet
+            // Unified Dock container overlaid at bottom so real content scrolls behind its blurred glass layer
             val selectedItemsList = remember(state.selectedFileIds, state.items, state.categoryItems, state.searchResults, state.searchQuery) {
                 viewModel.selectedItems()
             }
@@ -585,8 +595,16 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                 isAiResponding = state.isAiResponding,
                 onSendChatMessage = viewModel::sendAiMessage,
                 onNewNoteWithType = { viewModel.openNewNoteDialog(it) },
-                blurEnabled = isBlurEnabled,
+                blurEnabled = isBlurEnabled && state.blurState.dockBlurEnabled,
                 blurState = dockBlurState,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .onSizeChanged { size ->
+                            if (state.dockSheetState == DockSheetState.CLOSED) {
+                                dockHeightPx = size.height
+                            }
+                        },
             )
         }
 

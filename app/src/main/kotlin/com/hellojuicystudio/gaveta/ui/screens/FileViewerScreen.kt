@@ -152,6 +152,121 @@ fun FileViewerScreen(
 
     BackHandler { onBack() }
 
+    if (viewerMode == ViewerContentMode.HTML && !showRawSource) {
+        Box(
+            modifier =
+                modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surfaceContainer),
+        ) {
+            if (isLoading && textContent == null) {
+                CircularProgressIndicator(
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            } else {
+                SandboxedHtmlPreview(
+                    html = textContent.orEmpty(),
+                    jsEnabled = false,
+                    onToggleJs = { },
+                    showSecurityBanner = false,
+                    fullScreen = true,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            // Minimal floating overlay: back button (left) + 3-dots menu (right)
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                GavetaBackButton(
+                    onClick = onBack,
+                    contentDescription = stringResource(R.string.files_back),
+                    animationsEnabled = animationsEnabled,
+                    modifier = Modifier.testTag("viewer_back_button"),
+                )
+
+                Box {
+                    GavetaHeaderTonalIconButton(
+                        onClick = { menuExpanded = true },
+                        animationsEnabled = animationsEnabled,
+                        modifier = Modifier.testTag("viewer_more_menu"),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.solar_more_vertical_outline),
+                            contentDescription = stringResource(R.string.files_item_options),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    ExpressiveDropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        ExpressiveDropdownMenuItem(
+                            text = "Ver código",
+                            iconRes = R.drawable.solar_file_outline,
+                            onClick = {
+                                menuExpanded = false
+                                showRawSource = true
+                            },
+                            testTag = "viewer_menu_toggle_source",
+                        )
+                        if (onEdit != null) {
+                            ExpressiveDropdownMenuItem(
+                                text = "Editar arquivo",
+                                iconRes = R.drawable.solar_rename_outline,
+                                onClick = {
+                                    menuExpanded = false
+                                    onEdit()
+                                },
+                                testTag = "viewer_menu_edit",
+                            )
+                        }
+                        ExpressiveDropdownDivider()
+                        ExpressiveDropdownMenuItem(
+                            text = stringResource(R.string.action_share),
+                            iconRes = R.drawable.solar_upload_outline,
+                            onClick = {
+                                menuExpanded = false
+                                onShare()
+                            },
+                            testTag = "viewer_menu_share",
+                        )
+                        ExpressiveDropdownMenuItem(
+                            text = stringResource(R.string.action_rename),
+                            iconRes = R.drawable.solar_rename_outline,
+                            onClick = {
+                                menuExpanded = false
+                                onRename()
+                            },
+                            testTag = "viewer_menu_rename",
+                        )
+                        ExpressiveDropdownDivider()
+                        ExpressiveDropdownMenuItem(
+                            text = stringResource(R.string.action_delete),
+                            iconRes = R.drawable.solar_trash_outline,
+                            destructive = true,
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            },
+                            testTag = "viewer_menu_delete",
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+
     Column(
         modifier =
             modifier
@@ -160,7 +275,7 @@ fun FileViewerScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding(),
     ) {
-        // Dedicated viewer header: standardized back button, filename, 3-dots menu
+        // Dedicated viewer header: standardized back button, filename (hidden for HTML), 3-dots menu
         Row(
             modifier =
                 Modifier
@@ -178,21 +293,25 @@ fun FileViewerScreen(
                 modifier = Modifier.testTag("viewer_back_button"),
             )
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.name,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "${Formatters.formatBytes(item.sizeBytes)} • ${Formatters.formatTimestamp(item.modifiedAt)}",
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            if (viewerMode != ViewerContentMode.HTML) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.name,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${Formatters.formatBytes(item.sizeBytes)} • ${Formatters.formatTimestamp(item.modifiedAt)}",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
             }
 
             Box {
@@ -212,6 +331,17 @@ fun FileViewerScreen(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
                 ) {
+                    if (viewerMode == ViewerContentMode.HTML) {
+                        ExpressiveDropdownMenuItem(
+                            text = if (showRawSource) "Prévia" else "Ver código",
+                            iconRes = R.drawable.solar_file_outline,
+                            onClick = {
+                                menuExpanded = false
+                                showRawSource = !showRawSource
+                            },
+                            testTag = "viewer_menu_toggle_source",
+                        )
+                    }
                     if (onEdit != null) {
                         ExpressiveDropdownMenuItem(
                             text = "Editar arquivo",
@@ -256,8 +386,8 @@ fun FileViewerScreen(
             }
         }
 
-        // Toggle rendered/source for Markdown & HTML
-        if ((viewerMode == ViewerContentMode.MARKDOWN || viewerMode == ViewerContentMode.HTML) && textContent != null) {
+        // Toggle rendered/source for Markdown only (HTML controls live inside the top 3-dots menu)
+        if (viewerMode == ViewerContentMode.MARKDOWN && textContent != null) {
             Row(
                 modifier =
                     Modifier

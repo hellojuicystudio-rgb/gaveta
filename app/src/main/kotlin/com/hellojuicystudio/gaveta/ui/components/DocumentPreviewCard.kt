@@ -11,9 +11,11 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,8 +65,9 @@ import com.hellojuicystudio.gaveta.data.HtmlThumbnailCache
 import com.hellojuicystudio.gaveta.ui.theme.LocalGavetaColors
 
 private val DocCardShape = RoundedCornerShape(24.dp)
-private val DocPreviewSlotShape = RoundedCornerShape(16.dp)
+private val DocPreviewTopShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 val DocumentPreviewAreaHeight = 120.dp
+private const val DOC_PREVIEW_ASPECT_RATIO = 1.18f
 
 /**
  * Document card with real type-specific preview inside a fixed 120.dp area:
@@ -149,13 +152,9 @@ fun DocumentPreviewCard(
                 .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
     ) {
         Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            // Fixed 120.dp real preview slot (never jumps height while loading)
+            // Full-width top preview with consistent aspect ratio and zero side clipping
             NoteRealPreviewBox(
                 item = item,
                 noteType = noteType,
@@ -163,15 +162,19 @@ fun DocumentPreviewCard(
                 isLoadingContent = isLoadingContent,
                 previewBg = previewBg,
                 animationsEnabled = animationsEnabled,
-                shape = DocPreviewSlotShape,
+                shape = DocPreviewTopShape,
                 height = DocumentPreviewAreaHeight,
+                aspectRatio = DOC_PREVIEW_ASPECT_RATIO,
                 showFormatPill = true,
                 compactThumbnail = false,
             )
 
             // Header row: titleMedium + labelMedium date + optional footer badge + 3-dots IconButton
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(
@@ -263,68 +266,83 @@ internal fun NoteRealPreviewBox(
     shape: RoundedCornerShape,
     height: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
+    aspectRatio: Float? = null,
     showFormatPill: Boolean = true,
     compactThumbnail: Boolean = false,
 ) {
-    val context = LocalContext.current
-    val density = LocalDensity.current
-    val isDark = LocalGavetaColors.current.isDark
-    val bgArgb = remember(previewBg) { previewBg.toArgb() }
-    val thumbWidthPx =
-        remember(density, compactThumbnail) {
-            with(density) { (if (compactThumbnail) 64.dp else 320.dp).roundToPx() }.coerceIn(96, 560)
-        }
-    val thumbHeightPx =
-        remember(density, height) {
-            with(density) { height.roundToPx() }.coerceIn(96, 360)
-        }
-
-    var htmlBitmap by remember(item.sourceId, item.fileId, item.modifiedAt, item.sizeBytes, isDark, thumbWidthPx, thumbHeightPx) {
-        mutableStateOf<Bitmap?>(
-            if (noteType == NoteFileType.HTML) {
-                HtmlThumbnailCache.peekMemory(item, thumbWidthPx, thumbHeightPx, isDark)
-            } else {
-                null
-            },
-        )
-    }
-    var htmlAttempted by remember(item.sourceId, item.fileId, item.modifiedAt, item.sizeBytes, isDark, thumbWidthPx, thumbHeightPx) {
-        mutableStateOf(htmlBitmap != null)
-    }
-
-    LaunchedEffect(noteType, item.sourceId, item.fileId, item.modifiedAt, item.sizeBytes, rawContent, isDark, thumbWidthPx, thumbHeightPx) {
-        if (noteType == NoteFileType.HTML && !rawContent.isNullOrBlank() && !htmlAttempted) {
-            htmlBitmap =
-                HtmlThumbnailCache.getOrRender(
-                    context = context,
-                    item = item,
-                    htmlContent = rawContent,
-                    widthPx = thumbWidthPx,
-                    heightPx = thumbHeightPx,
-                    backgroundArgb = bgArgb,
-                    isDark = isDark,
-                )
-            htmlAttempted = true
-        }
-    }
-
-    val previewStateKey =
+    val sizeModifier =
         when {
-            isLoadingContent -> "loading"
-            noteType == NoteFileType.HTML && htmlBitmap != null -> "html_ready"
-            noteType == NoteFileType.HTML && !htmlAttempted && !rawContent.isNullOrBlank() -> "loading"
-            rawContent.isNullOrBlank() -> "empty"
-            noteType == NoteFileType.MD -> "md_ready"
-            else -> "txt_ready"
+            compactThumbnail -> Modifier.size(height)
+            aspectRatio != null -> Modifier.fillMaxWidth().aspectRatio(aspectRatio)
+            else -> Modifier.fillMaxWidth().height(height)
         }
-
-    Box(
+    BoxWithConstraints(
         modifier =
             modifier
-                .then(if (compactThumbnail) Modifier.size(height) else Modifier.fillMaxWidth().height(height))
+                .then(sizeModifier)
                 .clip(shape)
                 .background(previewBg),
     ) {
+        val context = LocalContext.current
+        val density = LocalDensity.current
+        val isDark = LocalGavetaColors.current.isDark
+        val bgArgb = remember(previewBg) { previewBg.toArgb() }
+        val cardWidthDp = maxWidth
+        val cardHeightDp =
+            if (aspectRatio != null && cardWidthDp.value.isFinite() && cardWidthDp > 0.dp) {
+                cardWidthDp / aspectRatio
+            } else {
+                height
+            }
+        val thumbWidthPx =
+            remember(density, compactThumbnail, cardWidthDp) {
+                val target = if (compactThumbnail) 64.dp else cardWidthDp.coerceIn(140.dp, 320.dp)
+                with(density) { target.roundToPx() }.coerceIn(96, 560)
+            }
+        val thumbHeightPx =
+            remember(density, cardHeightDp) {
+                with(density) { cardHeightDp.roundToPx() }.coerceIn(96, 480)
+            }
+
+        var htmlBitmap by remember(item.sourceId, item.fileId, item.modifiedAt, item.sizeBytes, isDark, thumbWidthPx, thumbHeightPx) {
+            mutableStateOf<Bitmap?>(
+                if (noteType == NoteFileType.HTML) {
+                    HtmlThumbnailCache.peekMemory(item, thumbWidthPx, thumbHeightPx, isDark)
+                } else {
+                    null
+                },
+            )
+        }
+        var htmlAttempted by remember(item.sourceId, item.fileId, item.modifiedAt, item.sizeBytes, isDark, thumbWidthPx, thumbHeightPx) {
+            mutableStateOf(htmlBitmap != null)
+        }
+
+        LaunchedEffect(noteType, item.sourceId, item.fileId, item.modifiedAt, item.sizeBytes, rawContent, isDark, thumbWidthPx, thumbHeightPx) {
+            if (noteType == NoteFileType.HTML && !rawContent.isNullOrBlank() && !htmlAttempted) {
+                htmlBitmap =
+                    HtmlThumbnailCache.getOrRender(
+                        context = context,
+                        item = item,
+                        htmlContent = rawContent,
+                        widthPx = thumbWidthPx,
+                        heightPx = thumbHeightPx,
+                        backgroundArgb = bgArgb,
+                        isDark = isDark,
+                    )
+                htmlAttempted = true
+            }
+        }
+
+        val previewStateKey =
+            when {
+                isLoadingContent -> "loading"
+                noteType == NoteFileType.HTML && htmlBitmap != null -> "html_ready"
+                noteType == NoteFileType.HTML && !htmlAttempted && !rawContent.isNullOrBlank() -> "loading"
+                rawContent.isNullOrBlank() -> "empty"
+                noteType == NoteFileType.MD -> "md_ready"
+                else -> "txt_ready"
+            }
+
         Crossfade(
             targetState = previewStateKey,
             animationSpec = tween(if (animationsEnabled) 200 else REDUCED_MOTION_FADE_MS),

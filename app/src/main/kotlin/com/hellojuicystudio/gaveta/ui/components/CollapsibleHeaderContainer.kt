@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -113,15 +114,17 @@ fun GavetaHeaderContainer(
             solidFallbackColor = headerSurfaceColor,
             modifier = Modifier.matchParentSize(),
         )
-        Box(
-            modifier =
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth()
-                    .statusBarsPadding(),
-            content = content,
-        )
+        CompositionLocalProvider(LocalHeaderBackdropState provides blurState) {
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth()
+                        .statusBarsPadding(),
+                content = content,
+            )
+        }
     }
 }
 
@@ -140,6 +143,9 @@ fun GavetaHeaderTonalIconButton(
     icon: @Composable () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val blurEnabled = LocalMenuBlurEnabled.current
+    val headerBlurState = LocalHeaderBackdropState.current
+    val useButtonBlur = blurEnabled && headerBlurState != null
     Box(contentAlignment = Alignment.TopEnd) {
         Box(
             modifier =
@@ -160,9 +166,21 @@ fun GavetaHeaderTonalIconButton(
                         .size(44.dp)
                         .neutralFloatingShadow(isCircle = true)
                         .clip(CircleShape)
-                        .background(containerColor),
+                        .then(if (useButtonBlur) Modifier else Modifier.background(containerColor)),
                 contentAlignment = Alignment.Center,
             ) {
+                if (useButtonBlur) {
+                    FloatingPillBackdrop(
+                        blurState = headerBlurState,
+                        blurEnabled = true,
+                        fallbackCanvasColor = containerColor,
+                        shape = CircleShape,
+                        blurRadiusDp = 16.dp,
+                        overlayColor = containerColor.copy(alpha = 0.72f),
+                        solidFallbackColor = containerColor,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
                 icon()
             }
         }

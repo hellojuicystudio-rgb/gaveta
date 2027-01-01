@@ -706,6 +706,8 @@ fun SandboxedHtmlPreview(
     jsEnabled: Boolean,
     onToggleJs: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    showSecurityBanner: Boolean = true,
+    fullScreen: Boolean = false,
 ) {
     val context = LocalContext.current
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainer
@@ -762,47 +764,65 @@ fun SandboxedHtmlPreview(
         }
     }
 
+    if (fullScreen) {
+        AndroidView(
+            factory = { webView },
+            update = { view ->
+                view.setBackgroundColor(if (surfaceArgb == 0) AndroidColor.TRANSPARENT else surfaceArgb)
+                view.settings.javaScriptEnabled = jsEnabled
+                view.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+            },
+            modifier =
+                modifier
+                    .fillMaxSize()
+                    .testTag("note_html_webview_preview"),
+        )
+        return
+    }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+        if (showSecurityBanner) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Security,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text =
-                        if (jsEnabled) {
-                            "JavaScript ativo somente para esta nota. Rede e arquivos locais seguem bloqueados."
-                        } else {
-                            "JavaScript desativado por segurança. Ative apenas se confiar nesta nota."
-                        },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                Switch(
-                    checked = jsEnabled,
-                    onCheckedChange = onToggleJs,
-                    modifier = Modifier.testTag("note_html_js_toggle"),
-                )
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Security,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text =
+                            if (jsEnabled) {
+                                "JavaScript ativo somente para esta nota. Rede e arquivos locais seguem bloqueados."
+                            } else {
+                                "JavaScript desativado por segurança. Ative apenas se confiar nesta nota."
+                            },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = jsEnabled,
+                        onCheckedChange = onToggleJs,
+                        modifier = Modifier.testTag("note_html_js_toggle"),
+                    )
+                }
             }
         }
 

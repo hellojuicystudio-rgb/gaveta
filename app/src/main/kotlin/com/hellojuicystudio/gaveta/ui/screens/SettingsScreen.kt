@@ -2,6 +2,7 @@
 package com.hellojuicystudio.gaveta.ui.screens
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +40,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -60,7 +63,9 @@ import com.hellojuicystudio.gaveta.R
 import com.hellojuicystudio.gaveta.core.model.Release
 import com.hellojuicystudio.gaveta.data.ApiKeyProvider
 import com.hellojuicystudio.gaveta.data.ApiKeySummary
+import com.hellojuicystudio.gaveta.data.BlurCompatibilityManager
 import com.hellojuicystudio.gaveta.data.BlurSettingsState
+import kotlin.math.roundToInt
 import com.hellojuicystudio.gaveta.data.Formatters
 import com.hellojuicystudio.gaveta.ui.ReleaseUiState
 import com.hellojuicystudio.gaveta.ui.components.Clover4Shape
@@ -103,6 +108,8 @@ fun SettingsScreen(
     releaseState: ReleaseUiState,
     onSelectTheme: (ThemeMode) -> Unit,
     onToggleBlur: (Boolean) -> Unit,
+    onBlurIntensityChange: (Float) -> Unit = {},
+    onToggleDockBlur: (Boolean) -> Unit = {},
     onTogglePrereleases: (Boolean) -> Unit,
     onCheckUpdates: () -> Unit,
     aiAgentEnabled: Boolean = false,
@@ -313,6 +320,81 @@ fun SettingsScreen(
                                                 ),
                                             modifier = Modifier.testTag("toggle_blur"),
                                         )
+                                    }
+
+                                    AnimatedVisibility(visible = blurState.isSupported && blurState.isEnabled) {
+                                        Column(
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.padding(top = 4.dp),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                Text(
+                                                    text = "Intensidade do desfoque",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                )
+                                                Text(
+                                                    text = "${(blurState.intensity * 100f).roundToInt()}%",
+                                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                                    color = appearancePrimary,
+                                                )
+                                            }
+                                            Slider(
+                                                value = blurState.intensity,
+                                                onValueChange = onBlurIntensityChange,
+                                                valueRange = BlurCompatibilityManager.MIN_INTENSITY..BlurCompatibilityManager.MAX_INTENSITY,
+                                                colors =
+                                                    SliderDefaults.colors(
+                                                        thumbColor = appearancePrimary,
+                                                        activeTrackColor = appearancePrimary,
+                                                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                    ),
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .testTag("blur_intensity_slider"),
+                                            )
+
+                                            Row(
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .heightIn(min = 48.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = "Desfoque da dock",
+                                                        style = MaterialTheme.typography.bodyLarge,
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                    )
+                                                    Text(
+                                                        text = "Usa a mesma intensidade global",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                }
+                                                Switch(
+                                                    checked = blurState.dockBlurEnabled,
+                                                    onCheckedChange = onToggleDockBlur,
+                                                    colors =
+                                                        SwitchDefaults.colors(
+                                                            checkedThumbColor = appearanceOnPrimary,
+                                                            checkedTrackColor = appearancePrimary,
+                                                            checkedBorderColor = appearancePrimary,
+                                                            uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                                            uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        ),
+                                                    modifier = Modifier.testTag("toggle_dock_blur"),
+                                                )
+                                            }
+                                        }
                                     }
 
                                     if (!blurState.isSupported) {

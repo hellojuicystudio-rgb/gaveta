@@ -69,7 +69,18 @@ class BackdropBlurState(
  * each menu blurs strictly its own popup area without ever blurring or dimming the root screen.
  */
 val LocalMenuBackdropState = staticCompositionLocalOf<BackdropBlurState?> { null }
+val LocalHeaderBackdropState = staticCompositionLocalOf<BackdropBlurState?> { null }
 val LocalMenuBlurEnabled = staticCompositionLocalOf { false }
+val LocalBlurIntensity = staticCompositionLocalOf { 0.7f }
+
+fun scaleBlurRadiusDp(
+    baseRadiusDp: Dp,
+    intensity: Float,
+): Dp {
+    val clamped = intensity.coerceIn(0.2f, 1.0f)
+    val multiplier = 0.25f + (clamped * 1.15f)
+    return (baseRadiusDp * multiplier).coerceIn(4.dp, 36.dp)
+}
 
 @Composable
 fun rememberBackdropBlurState(): BackdropBlurState {
@@ -109,8 +120,8 @@ fun Modifier.backdropBlurSource(
  * Dedicated background layer for floating pills and dock containers.
  *
  * - Blur enabled and supported (Android 12+): blurs the recorded backdrop behind the pill
- *   with [RenderEffect.createBlurEffect] and tints it with black at 85% opacity.
- * - Blur disabled or unsupported: draws a flat solid dark `surfaceContainerHigh` fill.
+ *   with [RenderEffect.createBlurEffect] scaled by [LocalBlurIntensity].
+ * - Blur disabled or unsupported: draws a flat solid fallback fill.
  *
  * Foreground icons and text sit in a sibling layout above this backdrop so they stay crisp.
  */
@@ -128,7 +139,9 @@ fun FloatingPillBackdrop(
     val isBlurActive = blurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     if (isBlurActive) {
         val density = LocalDensity.current
-        val blurRadiusPx = remember(density, blurRadiusDp) { with(density) { blurRadiusDp.toPx() } }
+        val intensity = LocalBlurIntensity.current
+        val effectiveRadiusDp = remember(blurRadiusDp, intensity) { scaleBlurRadiusDp(blurRadiusDp, intensity) }
+        val blurRadiusPx = remember(density, effectiveRadiusDp) { with(density) { effectiveRadiusDp.toPx() } }
         var pillRootOffset by remember { mutableStateOf(Offset.Zero) }
         val composeRenderEffect =
             remember(blurRadiusPx) {
