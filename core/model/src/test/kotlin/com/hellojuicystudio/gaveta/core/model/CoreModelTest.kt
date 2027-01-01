@@ -92,6 +92,15 @@ class CoreModelTest {
     }
 
     @Test
+    fun identifiersRejectBlankValues() {
+        assertThrows(IllegalArgumentException::class.java) { SourceId("  ") }
+        assertThrows(IllegalArgumentException::class.java) { FileId("\t") }
+        assertThrows(IllegalArgumentException::class.java) { VolumeId("") }
+        assertThrows(IllegalArgumentException::class.java) { ReleaseId(" \n") }
+        assertThrows(IllegalArgumentException::class.java) { ReleaseAssetId(" ") }
+    }
+
+    @Test
     fun negativeSizesAndCapacitiesAreRejected() {
         assertThrows(IllegalArgumentException::class.java) {
             fileItem(sizeBytes = -1L)

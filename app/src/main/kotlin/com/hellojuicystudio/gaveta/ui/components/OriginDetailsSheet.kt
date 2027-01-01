@@ -168,8 +168,7 @@ fun OriginDetailsSheet(
                                 onPrimaryColor = roleOnPrimary,
                                 isDark = extended.isDark,
                                 animationsEnabled = animationsEnabled,
-                            )
-                            .padding(20.dp),
+                            ).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Row(
@@ -457,7 +456,10 @@ private fun OriginMetricRow(
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyLarge.tabularBold().copy(fontWeight = FontWeight.SemiBold),
+            style =
+                MaterialTheme.typography.bodyLarge
+                    .tabularBold()
+                    .copy(fontWeight = FontWeight.SemiBold),
             color = contentColor,
         )
     }
@@ -482,10 +484,11 @@ private fun OriginDetailNoteRow(
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontWeight = FontWeight.Medium,
-                fontFeatureSettings = "tnum",
-            ),
+            style =
+                MaterialTheme.typography.bodySmall.copy(
+                    fontWeight = FontWeight.Medium,
+                    fontFeatureSettings = "tnum",
+                ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

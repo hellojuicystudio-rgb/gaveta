@@ -32,11 +32,9 @@ data class NoteSummary(
         get() = "$checklistChecked de $checklistTotal"
 }
 
-private fun isChecklistPrefix(line: String): Boolean =
-    line.startsWith("[ ] ") || line.startsWith("[x] ") || line.startsWith("[X] ")
+private fun isChecklistPrefix(line: String): Boolean = line.startsWith("[ ] ") || line.startsWith("[x] ") || line.startsWith("[X] ")
 
-private fun stripChecklistPrefix(line: String): String =
-    if (isChecklistPrefix(line)) line.removeRange(0, 4) else line
+private fun stripChecklistPrefix(line: String): String = if (isChecklistPrefix(line)) line.removeRange(0, 4) else line
 
 fun buildNoteSummary(
     indexed: IndexedFileItem,
@@ -93,10 +91,15 @@ fun buildNoteSummary(
 
 fun List<NoteSummary>.sortedByOption(option: NotesSortOption): List<NoteSummary> =
     when (option) {
-        NotesSortOption.RECENT ->
+        NotesSortOption.RECENT -> {
             sortedWith(compareByDescending<NoteSummary> { it.modifiedAt }.thenBy { it.title.lowercase() })
-        NotesSortOption.NAME_ASC ->
+        }
+
+        NotesSortOption.NAME_ASC -> {
             sortedBy { it.title.lowercase() }
-        NotesSortOption.NAME_DESC ->
+        }
+
+        NotesSortOption.NAME_DESC -> {
             sortedByDescending { it.title.lowercase() }
+        }
     }

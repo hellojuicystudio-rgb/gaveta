@@ -32,11 +32,9 @@ class BlurCompatibilityManager(
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private fun readIntensity(): Float =
-        prefs.getFloat(KEY_INTENSITY, DEFAULT_INTENSITY).coerceIn(MIN_INTENSITY, MAX_INTENSITY)
+    private fun readIntensity(): Float = prefs.getFloat(KEY_INTENSITY, DEFAULT_INTENSITY).coerceIn(MIN_INTENSITY, MAX_INTENSITY)
 
-    private fun readDockBlurEnabled(): Boolean =
-        prefs.getBoolean(KEY_DOCK_BLUR_ENABLED, true)
+    private fun readDockBlurEnabled(): Boolean = prefs.getBoolean(KEY_DOCK_BLUR_ENABLED, true)
 
     fun loadInitialState(): BlurSettingsState {
         val supported = probeRenderEffectSupport()
@@ -156,13 +154,14 @@ class BlurCompatibilityManager(
                 autoDisabledNotice = null,
             )
         }
-        val constraintNotice = detectResourceConstraintNotice() ?: return BlurSettingsState(
-            isSupported = true,
-            isEnabled = true,
-            intensity = intensity,
-            dockBlurEnabled = dockBlur,
-            autoDisabledNotice = null,
-        )
+        val constraintNotice =
+            detectResourceConstraintNotice() ?: return BlurSettingsState(
+                isSupported = true,
+                isEnabled = true,
+                intensity = intensity,
+                dockBlurEnabled = dockBlur,
+                autoDisabledNotice = null,
+            )
         return BlurSettingsState(
             isSupported = true,
             isEnabled = false,

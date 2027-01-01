@@ -58,7 +58,7 @@ object HtmlThumbnailCache {
         val raw =
             "${item.sourceId.value}|${item.fileId.value}|" +
                 "${item.modifiedAt?.toEpochMilli() ?: 0L}|${item.sizeBytes ?: -1L}|" +
-                "${widthPx}x${heightPx}|dark=$isDark"
+                "${widthPx}x$heightPx|dark=$isDark"
         val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { "%02x".format(it) }
     }
@@ -265,7 +265,7 @@ object HtmlThumbnailCache {
             </style></head>
             <body>$rawHtml</body>
             </html>
-        """.trimIndent()
+            """.trimIndent()
     }
 
     private fun pruneDiskCache(dir: File) {

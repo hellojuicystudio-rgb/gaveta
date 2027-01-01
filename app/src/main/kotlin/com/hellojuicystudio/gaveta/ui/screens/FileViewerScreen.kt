@@ -128,16 +128,21 @@ fun FileViewerScreen(
             ViewerContentMode.IMAGE -> {
                 imageBitmap = previewLoader.loadFullImage(item, maxDimPx = 1800)
             }
+
             ViewerContentMode.PDF -> {
                 val count = previewLoader.loadPdfPageCount(item)
                 pdfPageCount = count
                 pdfCurrentPage = 0
                 pdfPageBitmap = if (count > 0) previewLoader.loadPdfPage(item, 0, maxDimPx = 1440) else null
             }
+
             ViewerContentMode.MARKDOWN, ViewerContentMode.HTML, ViewerContentMode.TEXT -> {
                 textContent = previewLoader.loadDocumentText(item, maxChars = 32 * 1024)
             }
-            ViewerContentMode.OTHER -> Unit
+
+            ViewerContentMode.OTHER -> {
+                Unit
+            }
         }
         isLoading = false
     }
@@ -460,6 +465,7 @@ fun FileViewerScreen(
                 isLoading && imageBitmap == null && pdfPageBitmap == null && textContent == null -> {
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
+
                 viewerMode == ViewerContentMode.IMAGE -> {
                     val bmp = imageBitmap
                     if (bmp != null) {
@@ -479,6 +485,7 @@ fun FileViewerScreen(
                         ViewerFallbackMessage("Não foi possível carregar esta imagem.", onShare)
                     }
                 }
+
                 viewerMode == ViewerContentMode.PDF -> {
                     val bmp = pdfPageBitmap
                     Column(
@@ -553,6 +560,7 @@ fun FileViewerScreen(
                         }
                     }
                 }
+
                 viewerMode == ViewerContentMode.MARKDOWN -> {
                     val content = textContent.orEmpty()
                     Surface(
@@ -571,7 +579,11 @@ fun FileViewerScreen(
                                 SelectionContainer {
                                     Text(
                                         text = content.ifEmpty { "Arquivo vazio." },
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace, lineHeight = 22.sp),
+                                        style =
+                                            MaterialTheme.typography.bodyMedium.copy(
+                                                fontFamily = FontFamily.Monospace,
+                                                lineHeight = 22.sp,
+                                            ),
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
@@ -584,6 +596,7 @@ fun FileViewerScreen(
                         }
                     }
                 }
+
                 viewerMode == ViewerContentMode.HTML -> {
                     val content = textContent.orEmpty()
                     if (showRawSource) {
@@ -617,6 +630,7 @@ fun FileViewerScreen(
                         }
                     }
                 }
+
                 viewerMode == ViewerContentMode.TEXT -> {
                     val content = textContent.orEmpty()
                     Surface(
@@ -638,6 +652,7 @@ fun FileViewerScreen(
                         }
                     }
                 }
+
                 else -> {
                     ViewerFallbackMessage(
                         message = "Pré-visualização não disponível para este tipo de arquivo.",

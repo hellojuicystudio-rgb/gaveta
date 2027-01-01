@@ -12,7 +12,8 @@ import kotlin.math.pow
 
 object Formatters {
     private val dateTimeFormatter =
-        DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.forLanguageTag("pt-BR"))
+        DateTimeFormatter
+            .ofPattern("dd/MM/yyyy HH:mm", Locale.forLanguageTag("pt-BR"))
             .withZone(ZoneId.systemDefault())
 
     fun formatBytes(bytes: Long?): String {
@@ -36,8 +37,7 @@ object Formatters {
         return String.format(Locale.forLanguageTag("pt-BR"), pattern, value, units[exp])
     }
 
-    fun formatTimestamp(instant: Instant?): String =
-        if (instant == null) "Data indisponível" else dateTimeFormatter.format(instant)
+    fun formatTimestamp(instant: Instant?): String = if (instant == null) "Data indisponível" else dateTimeFormatter.format(instant)
 
     fun categoryFor(item: FileItem): FileCategory? {
         if (item.type == FileItemType.DIRECTORY) return null

@@ -81,24 +81,29 @@ private data class FolderTonalPalette(
 private fun folderPaletteForIndex(roleIndex: Int): FolderTonalPalette {
     val scheme = MaterialTheme.colorScheme
     return when (roleIndex % 3) {
-        0 ->
+        0 -> {
             FolderTonalPalette(
                 containerColor = scheme.primaryContainer,
                 bandColor = scheme.primary,
                 onBandColor = scheme.onPrimary,
             )
-        1 ->
+        }
+
+        1 -> {
             FolderTonalPalette(
                 containerColor = scheme.secondaryContainer,
                 bandColor = scheme.secondary,
                 onBandColor = scheme.onSecondary,
             )
-        else ->
+        }
+
+        else -> {
             FolderTonalPalette(
                 containerColor = scheme.tertiaryContainer,
                 bandColor = scheme.tertiary,
                 onBandColor = scheme.onTertiary,
             )
+        }
     }
 }
 
@@ -270,8 +275,7 @@ fun FolderReferenceCard(
                                     .clip(CircleShape)
                                     .clickable(
                                         onClick = { menuExpanded = true },
-                                    )
-                                    .testTag("file_menu_${item.fileId.value}"),
+                                    ).testTag("file_menu_${item.fileId.value}"),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -326,8 +330,7 @@ fun FolderReferenceCard(
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainerHighest
                             },
-                        )
-                        .border(
+                        ).border(
                             width = 1.5.dp,
                             color =
                                 if (selected) {
@@ -429,7 +432,14 @@ private fun MiniDocumentSheet(
     val context = LocalContext.current
     val isDark = com.hellojuicystudio.gaveta.ui.theme.LocalGavetaColors.current.isDark
     val htmlBgArgb = sheetColor.toArgb()
-    val ext = remember(fileItem?.name) { fileItem?.name?.substringAfterLast('.', "")?.lowercase(Locale.ROOT).orEmpty() }
+    val ext =
+        remember(fileItem?.name) {
+            fileItem
+                ?.name
+                ?.substringAfterLast('.', "")
+                ?.lowercase(Locale.ROOT)
+                .orEmpty()
+        }
     val isHtml = ext == "html" || ext == "htm"
     val isMarkdown = ext == "md"
     var previewBitmap by remember(fileItem) { mutableStateOf<Bitmap?>(null) }
@@ -462,23 +472,36 @@ private fun MiniDocumentSheet(
                     if (rendered != null) {
                         previewBitmap = rendered
                     } else if (html.isNotBlank()) {
-                        textSnippet = html.replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim().take(120)
+                        textSnippet =
+                            html
+                                .replace(Regex("<[^>]+>"), " ")
+                                .replace(Regex("\\s+"), " ")
+                                .trim()
+                                .take(120)
                     }
                 }
             }
-            kind == FilePreviewKind.IMAGE || kind == FilePreviewKind.VIDEO || kind == FilePreviewKind.PDF || kind == FilePreviewKind.APK -> {
+
+            kind == FilePreviewKind.IMAGE ||
+                kind == FilePreviewKind.VIDEO ||
+                kind == FilePreviewKind.PDF ||
+                kind == FilePreviewKind.APK -> {
                 val result = previewLoader.loadPreview(fileItem, targetSizePx = 160)
                 if (result is FilePreviewResult.Thumbnail) {
                     previewBitmap = result.bitmap
                 }
             }
+
             kind == FilePreviewKind.TEXT -> {
                 val result = previewLoader.loadPreview(fileItem, targetSizePx = 160)
                 if (result is FilePreviewResult.TextSnippet) {
                     textSnippet = result.preview
                 }
             }
-            else -> Unit
+
+            else -> {
+                Unit
+            }
         }
     }
 
@@ -507,6 +530,7 @@ private fun MiniDocumentSheet(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+
             !snippet.isNullOrBlank() -> {
                 Text(
                     text = snippet.replace(Regex("^#+\\s*"), ""),
@@ -522,6 +546,7 @@ private fun MiniDocumentSheet(
                     modifier = Modifier.fillMaxSize().padding(6.dp),
                 )
             }
+
             else -> {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(5.dp),

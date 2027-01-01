@@ -293,8 +293,7 @@ fun ExpressiveScanLoadingOverlay(
                                 .graphicsLayer {
                                     scaleX = scale
                                     scaleY = scale
-                                }
-                                .clip(badgeShape)
+                                }.clip(badgeShape)
                                 .background(MaterialTheme.colorScheme.primary),
                         contentAlignment = Alignment.Center,
                     ) {

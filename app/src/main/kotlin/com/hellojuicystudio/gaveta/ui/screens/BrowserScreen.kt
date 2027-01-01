@@ -36,8 +36,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -70,7 +70,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.lerp as lerpTextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -116,6 +115,7 @@ import com.hellojuicystudio.gaveta.ui.components.rememberHeaderCollapseFraction
 import com.hellojuicystudio.gaveta.ui.theme.LocalGavetaColors
 import com.hellojuicystudio.gaveta.ui.theme.rememberAnimatedCardTitleStyle
 import com.hellojuicystudio.gaveta.ui.theme.tabularBold
+import androidx.compose.ui.text.lerp as lerpTextStyle
 
 private val MiniFolderTabShape =
     folderTabShape(
@@ -212,11 +212,15 @@ fun BrowserScreen(
                     val used = (total - free).coerceIn(0L, total)
                     "${Formatters.formatBytesPrecise(used)} de ${Formatters.formatBytesPrecise(total)} usados"
                 }
+
                 overview != null && overview.summaries.isNotEmpty() -> {
                     val sumBytes = overview.summaries.sumOf { it.enumeratedBytes }
                     if (sumBytes > 0L) "${Formatters.formatBytesPrecise(sumBytes)} usados" else null
                 }
-                else -> null
+
+                else -> {
+                    null
+                }
             }
         }
     }
@@ -238,17 +242,30 @@ fun BrowserScreen(
         }
     val headerSubtitle =
         when {
-            isSelectionMode -> "Toque para ajustar seleção"
-            activeSuggestion != null -> "Sugestão • ${activeSuggestion.metricText}"
-            activeCategory != null -> "Resultados em todas as origens"
-            isFolderPage ->
+            isSelectionMode -> {
+                "Toque para ajustar seleção"
+            }
+
+            activeSuggestion != null -> {
+                "Sugestão • ${activeSuggestion.metricText}"
+            }
+
+            activeCategory != null -> {
+                "Resultados em todas as origens"
+            }
+
+            isFolderPage -> {
                 when {
                     isLoading -> null
                     sortedItems.isEmpty() -> "Pasta vazia"
                     sortedItems.size == 1 -> "1 item"
                     else -> "${sortedItems.size} itens"
                 }
-            else -> usedSpaceSubtitle
+            }
+
+            else -> {
+                usedSpaceSubtitle
+            }
         }
 
     Column(
@@ -275,7 +292,9 @@ fun BrowserScreen(
                 val headerClearance = statusBarTop + GavetaStandardExpandedHeaderHeight + 16.dp
                 val collapseFraction = rememberHeaderCollapseFraction(listState)
 
-                val pullRefreshState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+                val pullRefreshState =
+                    androidx.compose.material3.pulltorefresh
+                        .rememberPullToRefreshState()
                 // Full-width scrolling layer recorded for RenderEffect backdrop blur behind the header
                 ExpressivePullToRefreshBox(
                     isRefreshing = isRefreshing,
@@ -312,41 +331,30 @@ fun BrowserScreen(
                                     )
                                 }
 
-                            // 2. Origens de armazenamento
-                            item(key = "origins_header") {
-                                Text(
-                                    text = stringResource(R.string.files_origins_section),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier =
-                                        Modifier
-                                            .padding(horizontal = 22.dp)
-                                            .padding(top = 24.dp, bottom = 10.dp),
-                                )
-                            }
+                                // 2. Origens de armazenamento
+                                item(key = "origins_header") {
+                                    Text(
+                                        text = stringResource(R.string.files_origins_section),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier =
+                                            Modifier
+                                                .padding(horizontal = 22.dp)
+                                                .padding(top = 24.dp, bottom = 10.dp),
+                                    )
+                                }
 
-                            itemsIndexed(
-                                sources,
-                                key = { _, src -> "origin_${src.sourceId.value}" },
-                            ) { _, source ->
-                                FilesOriginCard(
-                                    source = source,
-                                    isSelected = source.sourceId == activeSource?.sourceId,
-                                    volume = volumeBySource[source.sourceId],
-                                    summary = summaryBySource[source.sourceId],
-                                    onSelect = { onSelectSource(source) },
-                                    onOpenDetails = { onOpenOriginDetails(source) },
-                                    onConnectSafFolder = onConnectSafFolder,
-                                    modifier =
-                                        Modifier
-                                            .padding(horizontal = 20.dp)
-                                            .padding(bottom = 12.dp),
-                                )
-                            }
-
-                            if (!hasSafSource) {
-                                item(key = "origin_saf_placeholder") {
-                                    FilesDisconnectedOriginCard(
+                                itemsIndexed(
+                                    sources,
+                                    key = { _, src -> "origin_${src.sourceId.value}" },
+                                ) { _, source ->
+                                    FilesOriginCard(
+                                        source = source,
+                                        isSelected = source.sourceId == activeSource?.sourceId,
+                                        volume = volumeBySource[source.sourceId],
+                                        summary = summaryBySource[source.sourceId],
+                                        onSelect = { onSelectSource(source) },
+                                        onOpenDetails = { onOpenOriginDetails(source) },
                                         onConnectSafFolder = onConnectSafFolder,
                                         modifier =
                                             Modifier
@@ -354,298 +362,321 @@ fun BrowserScreen(
                                                 .padding(bottom = 12.dp),
                                     )
                                 }
-                            }
-                        }
 
-                        // 3. Selected source folder/file section header (hidden on indexed lists and dedicated folder pages)
-                        if (!isIndexedListMode && !isFolderPage) {
-                            item(key = "folder_section_header") {
-                                Row(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(
-                                        text = activeSource?.label ?: stringResource(R.string.files_title),
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    FilledTonalButton(
-                                        onClick = onNewFolder,
-                                        shape = CircleShape,
-                                        colors =
-                                            ButtonDefaults.filledTonalButtonColors(
-                                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            ),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                if (!hasSafSource) {
+                                    item(key = "origin_saf_placeholder") {
+                                        FilesDisconnectedOriginCard(
+                                            onConnectSafFolder = onConnectSafFolder,
+                                            modifier =
+                                                Modifier
+                                                    .padding(horizontal = 20.dp)
+                                                    .padding(bottom = 12.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                            // 3. Selected source folder/file section header (hidden on indexed lists and dedicated folder pages)
+                            if (!isIndexedListMode && !isFolderPage) {
+                                item(key = "folder_section_header") {
+                                    Row(
                                         modifier =
                                             Modifier
-                                                .height(48.dp)
-                                                .testTag("files_new_folder_button"),
+                                                .fillMaxWidth()
+                                                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
                                     ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.solar_folder_add_outline),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            text = stringResource(R.string.files_new_folder),
-                                            style = MaterialTheme.typography.labelLarge,
+                                            text = activeSource?.label ?: stringResource(R.string.files_title),
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        FilledTonalButton(
+                                            onClick = onNewFolder,
+                                            shape = CircleShape,
+                                            colors =
+                                                ButtonDefaults.filledTonalButtonColors(
+                                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                ),
+                                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                            modifier =
+                                                Modifier
+                                                    .height(48.dp)
+                                                    .testTag("files_new_folder_button"),
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.solar_folder_add_outline),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = stringResource(R.string.files_new_folder),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (breadcrumbs.size > 1) {
+                                    item(key = "breadcrumbs") {
+                                        BrowserBreadcrumbsRow(
+                                            breadcrumbs = breadcrumbs,
+                                            onBreadcrumbClick = onBreadcrumbClick,
                                         )
                                     }
                                 }
                             }
 
-                            if (breadcrumbs.size > 1) {
-                                item(key = "breadcrumbs") {
-                                    BrowserBreadcrumbsRow(
-                                        breadcrumbs = breadcrumbs,
-                                        onBreadcrumbClick = onBreadcrumbClick,
-                                    )
+                            // List body
+                            when {
+                                isLoading -> {
+                                    item(key = "loading_spacer") {
+                                        Spacer(modifier = Modifier.height(140.dp))
+                                    }
+                                }
+
+                                errorMessage != null -> {
+                                    item(key = "error") {
+                                        EmptyBrowserState(
+                                            iconRes = R.drawable.solar_error_outline,
+                                            title = "Não foi possível listar",
+                                            subtitle = errorMessage,
+                                            actionLabel = stringResource(R.string.action_retry),
+                                            onAction = onRefresh,
+                                        )
+                                    }
+                                }
+
+                                isIndexedListMode && sortedCategoryItems.isEmpty() -> {
+                                    item(key = "empty_category") {
+                                        EmptyBrowserState(
+                                            iconRes = R.drawable.solar_folder_open_outline,
+                                            title =
+                                                if (activeSuggestion != null) {
+                                                    "Nenhum item para revisar"
+                                                } else {
+                                                    stringResource(R.string.empty_category_title)
+                                                },
+                                            subtitle =
+                                                if (activeSuggestion != null) {
+                                                    "Não há mais arquivos correspondentes nesta sugestão."
+                                                } else {
+                                                    stringResource(R.string.empty_category_subtitle)
+                                                },
+                                            actionLabel = stringResource(R.string.files_connect_folder),
+                                            onAction = onConnectSafFolder,
+                                        )
+                                    }
+                                }
+
+                                !isIndexedListMode && sortedItems.isEmpty() -> {
+                                    item(key = "empty_folder") {
+                                        EmptyBrowserState(
+                                            iconRes = R.drawable.solar_folder_open_outline,
+                                            title = stringResource(R.string.empty_folder_title),
+                                            subtitle = stringResource(R.string.empty_folder_subtitle),
+                                            actionLabel = stringResource(R.string.files_new_folder),
+                                            onAction = onNewFolder,
+                                        )
+                                    }
+                                }
+
+                                isIndexedListMode -> {
+                                    if (viewMode == BrowserViewMode.GRID) {
+                                        val gridRows = sortedCategoryItems.chunked(2)
+                                        itemsIndexed(
+                                            gridRows,
+                                            key = { rowIndex, row -> "cat_grid_${rowIndex}_${row.first().item.fileId.value}" },
+                                        ) { rowIndex, row ->
+                                            Row(
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 20.dp)
+                                                        .padding(top = if (rowIndex == 0) 6.dp else 12.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                row.forEach { indexed ->
+                                                    val key = "${indexed.item.sourceId.value}|${indexed.item.fileId.value}"
+                                                    ExpressiveBrowserGridItem(
+                                                        item = indexed.item,
+                                                        previewLoader = previewLoader,
+                                                        sourceBadge = indexed.sourceLabel,
+                                                        selected = key in selectedFileIds,
+                                                        selectionMode = isSelectionMode,
+                                                        onClick = { onItemClick(indexed.item) },
+                                                        onLongClick = { onToggleSelect(indexed.item) },
+                                                        onRename = { onRename(indexed.item) },
+                                                        onCopy = { onCopy(listOf(indexed.item)) },
+                                                        onMove = { onMove(listOf(indexed.item)) },
+                                                        onDelete = { onDelete(listOf(indexed.item)) },
+                                                        modifier = Modifier.weight(1f),
+                                                    )
+                                                }
+                                                if (row.size == 1) {
+                                                    Spacer(modifier = Modifier.weight(1f))
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        itemsIndexed(
+                                            sortedCategoryItems,
+                                            key = { _, entry -> "${entry.item.sourceId.value}|${entry.item.fileId.value}" },
+                                        ) { index, indexed ->
+                                            val key = "${indexed.item.sourceId.value}|${indexed.item.fileId.value}"
+                                            if (index > 0) {
+                                                HorizontalDivider(
+                                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f),
+                                                    modifier = Modifier.padding(start = 76.dp, end = 20.dp),
+                                                )
+                                            }
+                                            ExpressiveBrowserListItem(
+                                                item = indexed.item,
+                                                previewLoader = previewLoader,
+                                                sourceBadge = indexed.sourceLabel,
+                                                childCount = null,
+                                                selected = key in selectedFileIds,
+                                                selectionMode = isSelectionMode,
+                                                onClick = { onItemClick(indexed.item) },
+                                                onLongClick = { onToggleSelect(indexed.item) },
+                                                onRename = { onRename(indexed.item) },
+                                                onCopy = { onCopy(listOf(indexed.item)) },
+                                                onMove = { onMove(listOf(indexed.item)) },
+                                                onDelete = { onDelete(listOf(indexed.item)) },
+                                            )
+                                        }
+                                    }
+                                }
+
+                                else -> {
+                                    val folderItems = sortedItems.filter { it.type == FileItemType.DIRECTORY }
+                                    val fileItems = sortedItems.filter { it.type != FileItemType.DIRECTORY }
+
+                                    if (folderItems.isNotEmpty()) {
+                                        val folderRows = folderItems.chunked(2)
+                                        itemsIndexed(
+                                            folderRows,
+                                            key = { rowIndex, row -> "folder_row_${rowIndex}_${row.first().fileId.value}" },
+                                        ) { rowIndex, row ->
+                                            Row(
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 20.dp)
+                                                        .padding(
+                                                            top = if (rowIndex == 0) 6.dp else 12.dp,
+                                                            bottom =
+                                                                if (rowIndex == folderRows.lastIndex &&
+                                                                    fileItems.isNotEmpty()
+                                                                ) {
+                                                                    12.dp
+                                                                } else {
+                                                                    0.dp
+                                                                },
+                                                        ),
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                row.forEachIndexed { colIndex, folder ->
+                                                    val roleIndex = rowIndex * 2 + colIndex
+                                                    val key = "${folder.sourceId.value}|${folder.fileId.value}"
+                                                    FolderReferenceCard(
+                                                        item = folder,
+                                                        roleIndex = roleIndex,
+                                                        childCount = folderChildCounts[key],
+                                                        previewItems = folderPreviewItems[key].orEmpty(),
+                                                        previewLoader = previewLoader,
+                                                        blurEnabled = blurEnabled,
+                                                        selected = key in selectedFileIds,
+                                                        selectionMode = isSelectionMode,
+                                                        onClick = { onItemClick(folder) },
+                                                        onLongClick = { onToggleSelect(folder) },
+                                                        onRename = { onRename(folder) },
+                                                        onDelete = { onDelete(listOf(folder)) },
+                                                        modifier = Modifier.weight(1f),
+                                                    )
+                                                }
+                                                if (row.size == 1) {
+                                                    Spacer(modifier = Modifier.weight(1f))
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    if (viewMode == BrowserViewMode.GRID) {
+                                        val fileRows = fileItems.chunked(2)
+                                        itemsIndexed(
+                                            fileRows,
+                                            key = { rowIndex, row -> "file_grid_${rowIndex}_${row.first().fileId.value}" },
+                                        ) { rowIndex, row ->
+                                            Row(
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 20.dp)
+                                                        .padding(top = if (rowIndex == 0) 4.dp else 12.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                row.forEach { item ->
+                                                    val key = "${item.sourceId.value}|${item.fileId.value}"
+                                                    ExpressiveBrowserGridItem(
+                                                        item = item,
+                                                        previewLoader = previewLoader,
+                                                        sourceBadge = null,
+                                                        selected = key in selectedFileIds,
+                                                        selectionMode = isSelectionMode,
+                                                        onClick = { onItemClick(item) },
+                                                        onLongClick = { onToggleSelect(item) },
+                                                        onRename = { onRename(item) },
+                                                        onCopy = { onCopy(listOf(item)) },
+                                                        onMove = { onMove(listOf(item)) },
+                                                        onDelete = { onDelete(listOf(item)) },
+                                                        modifier = Modifier.weight(1f),
+                                                    )
+                                                }
+                                                if (row.size == 1) {
+                                                    Spacer(modifier = Modifier.weight(1f))
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        itemsIndexed(
+                                            fileItems,
+                                            key = { _, entry -> "${entry.sourceId.value}|${entry.fileId.value}" },
+                                        ) { index, item ->
+                                            val key = "${item.sourceId.value}|${item.fileId.value}"
+                                            if (index > 0) {
+                                                HorizontalDivider(
+                                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f),
+                                                    modifier = Modifier.padding(start = 84.dp, end = 20.dp),
+                                                )
+                                            }
+                                            ExpressiveBrowserListItem(
+                                                item = item,
+                                                previewLoader = previewLoader,
+                                                sourceBadge = null,
+                                                childCount = folderChildCounts[key],
+                                                selected = key in selectedFileIds,
+                                                selectionMode = isSelectionMode,
+                                                onClick = { onItemClick(item) },
+                                                onLongClick = { onToggleSelect(item) },
+                                                onRename = { onRename(item) },
+                                                onCopy = { onCopy(listOf(item)) },
+                                                onMove = { onMove(listOf(item)) },
+                                                onDelete = { onDelete(listOf(item)) },
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
-
-                        // List body
-                        when {
-                            isLoading -> {
-                                item(key = "loading_spacer") {
-                                    Spacer(modifier = Modifier.height(140.dp))
-                                }
-                            }
-                            errorMessage != null -> {
-                                item(key = "error") {
-                                    EmptyBrowserState(
-                                        iconRes = R.drawable.solar_error_outline,
-                                        title = "Não foi possível listar",
-                                        subtitle = errorMessage,
-                                        actionLabel = stringResource(R.string.action_retry),
-                                        onAction = onRefresh,
-                                    )
-                                }
-                            }
-                            isIndexedListMode && sortedCategoryItems.isEmpty() -> {
-                                item(key = "empty_category") {
-                                    EmptyBrowserState(
-                                        iconRes = R.drawable.solar_folder_open_outline,
-                                        title =
-                                            if (activeSuggestion != null) {
-                                                "Nenhum item para revisar"
-                                            } else {
-                                                stringResource(R.string.empty_category_title)
-                                            },
-                                        subtitle =
-                                            if (activeSuggestion != null) {
-                                                "Não há mais arquivos correspondentes nesta sugestão."
-                                            } else {
-                                                stringResource(R.string.empty_category_subtitle)
-                                            },
-                                        actionLabel = stringResource(R.string.files_connect_folder),
-                                        onAction = onConnectSafFolder,
-                                    )
-                                }
-                            }
-                            !isIndexedListMode && sortedItems.isEmpty() -> {
-                                item(key = "empty_folder") {
-                                    EmptyBrowserState(
-                                        iconRes = R.drawable.solar_folder_open_outline,
-                                        title = stringResource(R.string.empty_folder_title),
-                                        subtitle = stringResource(R.string.empty_folder_subtitle),
-                                        actionLabel = stringResource(R.string.files_new_folder),
-                                        onAction = onNewFolder,
-                                    )
-                                }
-                            }
-                            isIndexedListMode -> {
-                                if (viewMode == BrowserViewMode.GRID) {
-                                    val gridRows = sortedCategoryItems.chunked(2)
-                                    itemsIndexed(
-                                        gridRows,
-                                        key = { rowIndex, row -> "cat_grid_${rowIndex}_${row.first().item.fileId.value}" },
-                                    ) { rowIndex, row ->
-                                        Row(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 20.dp)
-                                                    .padding(top = if (rowIndex == 0) 6.dp else 12.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        ) {
-                                            row.forEach { indexed ->
-                                                val key = "${indexed.item.sourceId.value}|${indexed.item.fileId.value}"
-                                                ExpressiveBrowserGridItem(
-                                                    item = indexed.item,
-                                                    previewLoader = previewLoader,
-                                                    sourceBadge = indexed.sourceLabel,
-                                                    selected = key in selectedFileIds,
-                                                    selectionMode = isSelectionMode,
-                                                    onClick = { onItemClick(indexed.item) },
-                                                    onLongClick = { onToggleSelect(indexed.item) },
-                                                    onRename = { onRename(indexed.item) },
-                                                    onCopy = { onCopy(listOf(indexed.item)) },
-                                                    onMove = { onMove(listOf(indexed.item)) },
-                                                    onDelete = { onDelete(listOf(indexed.item)) },
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                            }
-                                            if (row.size == 1) {
-                                                Spacer(modifier = Modifier.weight(1f))
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    itemsIndexed(
-                                        sortedCategoryItems,
-                                        key = { _, entry -> "${entry.item.sourceId.value}|${entry.item.fileId.value}" },
-                                    ) { index, indexed ->
-                                        val key = "${indexed.item.sourceId.value}|${indexed.item.fileId.value}"
-                                        if (index > 0) {
-                                            HorizontalDivider(
-                                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f),
-                                                modifier = Modifier.padding(start = 76.dp, end = 20.dp),
-                                            )
-                                        }
-                                        ExpressiveBrowserListItem(
-                                            item = indexed.item,
-                                            previewLoader = previewLoader,
-                                            sourceBadge = indexed.sourceLabel,
-                                            childCount = null,
-                                            selected = key in selectedFileIds,
-                                            selectionMode = isSelectionMode,
-                                            onClick = { onItemClick(indexed.item) },
-                                            onLongClick = { onToggleSelect(indexed.item) },
-                                            onRename = { onRename(indexed.item) },
-                                            onCopy = { onCopy(listOf(indexed.item)) },
-                                            onMove = { onMove(listOf(indexed.item)) },
-                                            onDelete = { onDelete(listOf(indexed.item)) },
-                                        )
-                                    }
-                                }
-                            }
-                            else -> {
-                                val folderItems = sortedItems.filter { it.type == FileItemType.DIRECTORY }
-                                val fileItems = sortedItems.filter { it.type != FileItemType.DIRECTORY }
-
-                                if (folderItems.isNotEmpty()) {
-                                    val folderRows = folderItems.chunked(2)
-                                    itemsIndexed(
-                                        folderRows,
-                                        key = { rowIndex, row -> "folder_row_${rowIndex}_${row.first().fileId.value}" },
-                                    ) { rowIndex, row ->
-                                        Row(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 20.dp)
-                                                    .padding(
-                                                        top = if (rowIndex == 0) 6.dp else 12.dp,
-                                                        bottom = if (rowIndex == folderRows.lastIndex && fileItems.isNotEmpty()) 12.dp else 0.dp,
-                                                    ),
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        ) {
-                                            row.forEachIndexed { colIndex, folder ->
-                                                val roleIndex = rowIndex * 2 + colIndex
-                                                val key = "${folder.sourceId.value}|${folder.fileId.value}"
-                                                FolderReferenceCard(
-                                                    item = folder,
-                                                    roleIndex = roleIndex,
-                                                    childCount = folderChildCounts[key],
-                                                    previewItems = folderPreviewItems[key].orEmpty(),
-                                                    previewLoader = previewLoader,
-                                                    blurEnabled = blurEnabled,
-                                                    selected = key in selectedFileIds,
-                                                    selectionMode = isSelectionMode,
-                                                    onClick = { onItemClick(folder) },
-                                                    onLongClick = { onToggleSelect(folder) },
-                                                    onRename = { onRename(folder) },
-                                                    onDelete = { onDelete(listOf(folder)) },
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                            }
-                                            if (row.size == 1) {
-                                                Spacer(modifier = Modifier.weight(1f))
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (viewMode == BrowserViewMode.GRID) {
-                                    val fileRows = fileItems.chunked(2)
-                                    itemsIndexed(
-                                        fileRows,
-                                        key = { rowIndex, row -> "file_grid_${rowIndex}_${row.first().fileId.value}" },
-                                    ) { rowIndex, row ->
-                                        Row(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 20.dp)
-                                                    .padding(top = if (rowIndex == 0) 4.dp else 12.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        ) {
-                                            row.forEach { item ->
-                                                val key = "${item.sourceId.value}|${item.fileId.value}"
-                                                ExpressiveBrowserGridItem(
-                                                    item = item,
-                                                    previewLoader = previewLoader,
-                                                    sourceBadge = null,
-                                                    selected = key in selectedFileIds,
-                                                    selectionMode = isSelectionMode,
-                                                    onClick = { onItemClick(item) },
-                                                    onLongClick = { onToggleSelect(item) },
-                                                    onRename = { onRename(item) },
-                                                    onCopy = { onCopy(listOf(item)) },
-                                                    onMove = { onMove(listOf(item)) },
-                                                    onDelete = { onDelete(listOf(item)) },
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                            }
-                                            if (row.size == 1) {
-                                                Spacer(modifier = Modifier.weight(1f))
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    itemsIndexed(
-                                        fileItems,
-                                        key = { _, entry -> "${entry.sourceId.value}|${entry.fileId.value}" },
-                                    ) { index, item ->
-                                        val key = "${item.sourceId.value}|${item.fileId.value}"
-                                        if (index > 0) {
-                                            HorizontalDivider(
-                                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f),
-                                                modifier = Modifier.padding(start = 84.dp, end = 20.dp),
-                                            )
-                                        }
-                                        ExpressiveBrowserListItem(
-                                            item = item,
-                                            previewLoader = previewLoader,
-                                            sourceBadge = null,
-                                            childCount = folderChildCounts[key],
-                                            selected = key in selectedFileIds,
-                                            selectionMode = isSelectionMode,
-                                            onClick = { onItemClick(item) },
-                                            onLongClick = { onToggleSelect(item) },
-                                            onRename = { onRename(item) },
-                                            onCopy = { onCopy(listOf(item)) },
-                                            onMove = { onMove(listOf(item)) },
-                                            onDelete = { onDelete(listOf(item)) },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
                     }
                     ExpressiveScanLoadingOverlay(
                         isLoading = isLoading,
@@ -986,8 +1017,7 @@ private fun ExpressiveBrowserListItem(
                                     } else {
                                         MaterialTheme.colorScheme.surfaceContainerHighest
                                     },
-                                )
-                                .border(
+                                ).border(
                                     width = 1.5.dp,
                                     color =
                                         if (selected) {
@@ -1099,8 +1129,7 @@ private fun ExpressiveBrowserListItem(
                     indication = null,
                     onClick = onClick,
                     onLongClick = onLongClick,
-                )
-                .padding(horizontal = 4.dp)
+                ).padding(horizontal = 4.dp)
                 .testTag("file_row_${item.fileId.value}"),
     )
 }
@@ -1141,9 +1170,10 @@ private fun ExpressiveBrowserGridItem(
             (lowerName.endsWith(".txt") || lowerName.endsWith(".md") || lowerName.endsWith(".html") || lowerName.endsWith(".htm"))
 
     if (isPreviewableNote) {
-        val docKey = remember(item.sourceId, item.fileId, item.modifiedAt, item.sizeBytes) {
-            "${item.sourceId.value}|${item.fileId.value}|${item.modifiedAt?.toEpochMilli() ?: 0L}|${item.sizeBytes ?: -1L}"
-        }
+        val docKey =
+            remember(item.sourceId, item.fileId, item.modifiedAt, item.sizeBytes) {
+                "${item.sourceId.value}|${item.fileId.value}|${item.modifiedAt?.toEpochMilli() ?: 0L}|${item.sizeBytes ?: -1L}"
+            }
         var docText by remember(docKey) { mutableStateOf<String?>(null) }
         var isLoadingDoc by remember(docKey) { mutableStateOf(true) }
         androidx.compose.runtime.LaunchedEffect(docKey) {
@@ -1206,9 +1236,10 @@ private fun ExpressiveBrowserGridItem(
         return
     }
 
-    val previewKind = remember(item.sourceId, item.fileId, item.name, item.mimeType) {
-        previewLoader.previewKindFor(item)
-    }
+    val previewKind =
+        remember(item.sourceId, item.fileId, item.name, item.mimeType) {
+            previewLoader.previewKindFor(item)
+        }
     val isVisualMedia =
         !isDirectory && (previewKind == FilePreviewKind.IMAGE || previewKind == FilePreviewKind.VIDEO)
 
@@ -1223,8 +1254,7 @@ private fun ExpressiveBrowserGridItem(
                         indication = null,
                         onClick = onClick,
                         onLongClick = onLongClick,
-                    )
-                    .testTag("file_grid_${item.fileId.value}"),
+                    ).testTag("file_grid_${item.fileId.value}"),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Box(
@@ -1261,8 +1291,7 @@ private fun ExpressiveBrowserGridItem(
                                     } else {
                                         MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.88f)
                                     },
-                                )
-                                .border(
+                                ).border(
                                     width = 1.5.dp,
                                     color =
                                         if (selected) {
@@ -1386,8 +1415,7 @@ private fun ExpressiveBrowserGridItem(
                     indication = null,
                     onClick = onClick,
                     onLongClick = onLongClick,
-                )
-                .testTag("file_grid_${item.fileId.value}"),
+                ).testTag("file_grid_${item.fileId.value}"),
     ) {
         Column(
             modifier =
@@ -1427,8 +1455,7 @@ private fun ExpressiveBrowserGridItem(
                                     } else {
                                         MaterialTheme.colorScheme.surfaceContainerHighest
                                     },
-                                )
-                                .border(
+                                ).border(
                                     width = 1.5.dp,
                                     color =
                                         if (selected) {
@@ -1610,17 +1637,24 @@ private fun sortFileItems(
 ): List<FileItem> {
     val comparator: Comparator<FileItem> =
         when (option) {
-            BrowserSortOption.NAME_ASC ->
+            BrowserSortOption.NAME_ASC -> {
                 compareBy<FileItem> { it.type != FileItemType.DIRECTORY }.thenBy { it.name.lowercase() }
-            BrowserSortOption.NAME_DESC ->
+            }
+
+            BrowserSortOption.NAME_DESC -> {
                 compareBy<FileItem> { it.type != FileItemType.DIRECTORY }.thenByDescending { it.name.lowercase() }
-            BrowserSortOption.RECENT ->
+            }
+
+            BrowserSortOption.RECENT -> {
                 compareBy<FileItem> { it.type != FileItemType.DIRECTORY }
                     .thenByDescending { it.modifiedAt?.toEpochMilli() ?: 0L }
-            BrowserSortOption.SIZE_DESC ->
+            }
+
+            BrowserSortOption.SIZE_DESC -> {
                 compareBy<FileItem> { it.type != FileItemType.DIRECTORY }
                     .thenByDescending { it.sizeBytes ?: -1L }
                     .thenBy { it.name.lowercase() }
+            }
         }
     return items.sortedWith(comparator)
 }
@@ -1631,19 +1665,26 @@ private fun sortIndexedItems(
 ): List<IndexedFileItem> {
     val comparator: Comparator<IndexedFileItem> =
         when (option) {
-            BrowserSortOption.NAME_ASC ->
+            BrowserSortOption.NAME_ASC -> {
                 compareBy<IndexedFileItem> { it.item.type != FileItemType.DIRECTORY }
                     .thenBy { it.item.name.lowercase() }
-            BrowserSortOption.NAME_DESC ->
+            }
+
+            BrowserSortOption.NAME_DESC -> {
                 compareBy<IndexedFileItem> { it.item.type != FileItemType.DIRECTORY }
                     .thenByDescending { it.item.name.lowercase() }
-            BrowserSortOption.RECENT ->
+            }
+
+            BrowserSortOption.RECENT -> {
                 compareBy<IndexedFileItem> { it.item.type != FileItemType.DIRECTORY }
                     .thenByDescending { it.item.modifiedAt?.toEpochMilli() ?: 0L }
-            BrowserSortOption.SIZE_DESC ->
+            }
+
+            BrowserSortOption.SIZE_DESC -> {
                 compareBy<IndexedFileItem> { it.item.type != FileItemType.DIRECTORY }
                     .thenByDescending { it.item.sizeBytes ?: -1L }
                     .thenBy { it.item.name.lowercase() }
+            }
         }
     return items.sortedWith(comparator)
 }

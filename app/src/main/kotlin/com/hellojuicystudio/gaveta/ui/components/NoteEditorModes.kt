@@ -2,7 +2,6 @@
 package com.hellojuicystudio.gaveta.ui.components
 
 import android.annotation.SuppressLint
-import android.graphics.Color as AndroidColor
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -75,6 +74,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.hellojuicystudio.gaveta.R
 import com.hellojuicystudio.gaveta.ui.theme.LocalGavetaColors
 import java.io.ByteArrayInputStream
+import android.graphics.Color as AndroidColor
 
 enum class NoteFileType(
     val extension: String,
@@ -96,8 +96,7 @@ enum class NoteFileType(
             }
         }
 
-        fun stripKnownExtension(name: String): String =
-            name.replace(Regex("\\.(txt|md|html|htm)$", RegexOption.IGNORE_CASE), "")
+        fun stripKnownExtension(name: String): String = name.replace(Regex("\\.(txt|md|html|htm)$", RegexOption.IGNORE_CASE), "")
     }
 }
 
@@ -295,6 +294,7 @@ fun MarkdownPreviewContent(
                         color = onSurface,
                     )
                 }
+
                 trimmed.startsWith("- [x] ") || trimmed.startsWith("- [X] ") ||
                     trimmed.startsWith("[x] ") || trimmed.startsWith("[X] ") -> {
                     val itemText =
@@ -335,6 +335,7 @@ fun MarkdownPreviewContent(
                         )
                     }
                 }
+
                 trimmed.startsWith("- [ ] ") || trimmed.startsWith("[ ] ") -> {
                     val itemText = trimmed.removePrefix("- [ ] ").removePrefix("[ ] ")
                     Row(
@@ -358,6 +359,7 @@ fun MarkdownPreviewContent(
                         )
                     }
                 }
+
                 trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
                     val itemText = trimmed.drop(2)
                     Row(
@@ -381,9 +383,11 @@ fun MarkdownPreviewContent(
                         )
                     }
                 }
+
                 rawLine.isBlank() -> {
                     Spacer(modifier = Modifier.height(4.dp))
                 }
+
                 else -> {
                     Text(
                         text = formatInlineMarkdown(rawLine, primary, codeBg),
@@ -419,6 +423,7 @@ private fun formatInlineMarkdown(
                         i += 2
                     }
                 }
+
                 text[i] == '*' -> {
                     val end = text.indexOf('*', i + 1)
                     if (end > i + 1) {
@@ -437,6 +442,7 @@ private fun formatInlineMarkdown(
                         i++
                     }
                 }
+
                 text[i] == '`' -> {
                     val end = text.indexOf('`', i + 1)
                     if (end > i + 1) {
@@ -456,6 +462,7 @@ private fun formatInlineMarkdown(
                         i++
                     }
                 }
+
                 else -> {
                     append(text[i])
                     i++
@@ -573,7 +580,12 @@ fun formatHtmlCode(raw: String): String {
     tokens.forEach { token ->
         val isClosing = token.startsWith("</")
         val isSelfClosing = token.endsWith("/>") || token.startsWith("<!") || token.startsWith("<?")
-        val tagName = Regex("^</?([a-zA-Z0-9-]+)").find(token)?.groupValues?.getOrNull(1)?.lowercase()
+        val tagName =
+            Regex("^</?([a-zA-Z0-9-]+)")
+                .find(token)
+                ?.groupValues
+                ?.getOrNull(1)
+                ?.lowercase()
         val isVoid = tagName != null && tagName in VoidHtmlTags
         if (isClosing && indent > 0) indent--
         if (sb.isNotEmpty()) sb.append('\n')

@@ -180,7 +180,8 @@ fun folderTabShape(
                     quadraticTo(0f, h, 0f, h - r)
                     close()
                 }
-            return androidx.compose.ui.graphics.Outline.Generic(path)
+            return androidx.compose.ui.graphics.Outline
+                .Generic(path)
         }
     }
 

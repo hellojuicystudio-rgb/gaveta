@@ -203,8 +203,7 @@ private fun FilesCategoryShortcutCard(
                         isDark = extended.isDark,
                         animationsEnabled = animationsEnabled,
                         isPressed = isPressed,
-                    )
-                    .padding(16.dp),
+                    ).padding(16.dp),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -314,15 +313,23 @@ internal fun FilesOriginCard(
 
     val usageText =
         when {
-            !source.isAccessible -> stringResource(R.string.files_source_revoked)
-            totalBytes != null && usedBytes != null ->
+            !source.isAccessible -> {
+                stringResource(R.string.files_source_revoked)
+            }
+
+            totalBytes != null && usedBytes != null -> {
                 "${Formatters.formatBytesPrecise(usedBytes)} de ${Formatters.formatBytesPrecise(totalBytes)}"
+            }
+
             summary != null -> {
                 val itemCount = summary.fileCount + summary.folderCount
                 val itemLabel = if (itemCount == 1) "1 item" else "$itemCount itens"
                 "${Formatters.formatBytesPrecise(summary.enumeratedBytes)} • $itemLabel"
             }
-            else -> "Pronto para uso"
+
+            else -> {
+                "Pronto para uso"
+            }
         }
 
     val titleStyle =
@@ -363,8 +370,7 @@ internal fun FilesOriginCard(
                         animationsEnabled = animationsEnabled,
                         isPressed = isPressed,
                         pulseGlow = isSelected && source.isAccessible,
-                    )
-                    .padding(20.dp),
+                    ).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
@@ -555,8 +561,7 @@ internal fun FilesDisconnectedOriginCard(
                         isDark = extended.isDark,
                         animationsEnabled = animationsEnabled,
                         isPressed = isPressed,
-                    )
-                    .padding(20.dp),
+                    ).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
@@ -665,7 +670,7 @@ internal fun categoryTonalFamily(
 ): CategoryTonalFamily =
     when (category) {
         // Documentos: Violeta (~290°)
-        FileCategory.DOCUMENTS ->
+        FileCategory.DOCUMENTS -> {
             if (isDark) {
                 CategoryTonalFamily(
                     primary = GavetaCategoryDocDark,
@@ -681,8 +686,10 @@ internal fun categoryTonalFamily(
                     onContainer = GavetaCategoryOnDocContainerLight,
                 )
             }
+        }
+
         // Imagens: Teal (~180°)
-        FileCategory.IMAGES ->
+        FileCategory.IMAGES -> {
             if (isDark) {
                 CategoryTonalFamily(
                     primary = GavetaCategoryImgDark,
@@ -698,8 +705,10 @@ internal fun categoryTonalFamily(
                     onContainer = GavetaCategoryOnImgContainerLight,
                 )
             }
+        }
+
         // Vídeos: Azul-índigo (~250°), mais claro que o primário
-        FileCategory.VIDEOS ->
+        FileCategory.VIDEOS -> {
             if (isDark) {
                 CategoryTonalFamily(
                     primary = GavetaCategoryVidDark,
@@ -715,8 +724,10 @@ internal fun categoryTonalFamily(
                     onContainer = GavetaCategoryOnVidContainerLight,
                 )
             }
+        }
+
         // Músicas: Rosa (~340°)
-        FileCategory.AUDIO ->
+        FileCategory.AUDIO -> {
             if (isDark) {
                 CategoryTonalFamily(
                     primary = GavetaCategoryAudDark,
@@ -732,8 +743,10 @@ internal fun categoryTonalFamily(
                     onContainer = GavetaCategoryOnAudContainerLight,
                 )
             }
+        }
+
         // Compactados: Âmbar (~45°)
-        FileCategory.ARCHIVES ->
+        FileCategory.ARCHIVES -> {
             if (isDark) {
                 CategoryTonalFamily(
                     primary = GavetaCategoryZipDark,
@@ -749,8 +762,10 @@ internal fun categoryTonalFamily(
                     onContainer = GavetaCategoryOnZipContainerLight,
                 )
             }
+        }
+
         // APKs: Verde (~140°)
-        FileCategory.APKS ->
+        FileCategory.APKS -> {
             if (isDark) {
                 CategoryTonalFamily(
                     primary = GavetaCategoryApkDark,
@@ -766,14 +781,17 @@ internal fun categoryTonalFamily(
                     onContainer = GavetaCategoryOnApkContainerLight,
                 )
             }
+        }
+
         // Recentes / Mais: azul primário do app
-        FileCategory.RECENT, FileCategory.MORE ->
+        FileCategory.RECENT, FileCategory.MORE -> {
             CategoryTonalFamily(
                 primary = MaterialTheme.colorScheme.primary,
                 onPrimary = MaterialTheme.colorScheme.onPrimary,
                 container = MaterialTheme.colorScheme.primaryContainer,
                 onContainer = MaterialTheme.colorScheme.onPrimaryContainer,
             )
+        }
     }
 
 @Composable
@@ -783,7 +801,7 @@ internal fun filesCategoryVisual(
 ): FilesCategoryVisual {
     val family = categoryTonalFamily(category, isDark)
     return when (category) {
-        FileCategory.DOCUMENTS ->
+        FileCategory.DOCUMENTS -> {
             FilesCategoryVisual(
                 labelRes = R.string.cat_documents,
                 iconRes = R.drawable.solar_document_outline,
@@ -793,7 +811,9 @@ internal fun filesCategoryVisual(
                 badgeColor = family.primary,
                 badgeIconColor = family.onPrimary,
             )
-        FileCategory.IMAGES ->
+        }
+
+        FileCategory.IMAGES -> {
             FilesCategoryVisual(
                 labelRes = R.string.cat_images,
                 iconRes = R.drawable.solar_image_outline,
@@ -803,7 +823,9 @@ internal fun filesCategoryVisual(
                 badgeColor = family.primary,
                 badgeIconColor = family.onPrimary,
             )
-        FileCategory.VIDEOS ->
+        }
+
+        FileCategory.VIDEOS -> {
             FilesCategoryVisual(
                 labelRes = R.string.cat_videos,
                 iconRes = R.drawable.solar_video_outline,
@@ -813,7 +835,9 @@ internal fun filesCategoryVisual(
                 badgeColor = family.primary,
                 badgeIconColor = family.onPrimary,
             )
-        FileCategory.AUDIO ->
+        }
+
+        FileCategory.AUDIO -> {
             FilesCategoryVisual(
                 labelRes = R.string.cat_audio,
                 iconRes = R.drawable.solar_audio_outline,
@@ -823,7 +847,9 @@ internal fun filesCategoryVisual(
                 badgeColor = family.primary,
                 badgeIconColor = family.onPrimary,
             )
-        FileCategory.ARCHIVES ->
+        }
+
+        FileCategory.ARCHIVES -> {
             FilesCategoryVisual(
                 labelRes = R.string.cat_archives,
                 iconRes = R.drawable.solar_archive_outline,
@@ -833,7 +859,9 @@ internal fun filesCategoryVisual(
                 badgeColor = family.primary,
                 badgeIconColor = family.onPrimary,
             )
-        FileCategory.APKS ->
+        }
+
+        FileCategory.APKS -> {
             FilesCategoryVisual(
                 labelRes = R.string.cat_apks,
                 iconRes = R.drawable.solar_apk_outline,
@@ -843,7 +871,9 @@ internal fun filesCategoryVisual(
                 badgeColor = family.primary,
                 badgeIconColor = family.onPrimary,
             )
-        FileCategory.RECENT ->
+        }
+
+        FileCategory.RECENT -> {
             FilesCategoryVisual(
                 labelRes = R.string.cat_recent,
                 iconRes = R.drawable.solar_history_outline,
@@ -853,7 +883,9 @@ internal fun filesCategoryVisual(
                 badgeColor = family.primary,
                 badgeIconColor = family.onPrimary,
             )
-        FileCategory.MORE ->
+        }
+
+        FileCategory.MORE -> {
             FilesCategoryVisual(
                 labelRes = R.string.cat_more,
                 iconRes = R.drawable.solar_file_outline,
@@ -863,5 +895,6 @@ internal fun filesCategoryVisual(
                 badgeColor = family.primary,
                 badgeIconColor = family.onPrimary,
             )
+        }
     }
 }

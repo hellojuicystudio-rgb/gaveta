@@ -110,7 +110,7 @@ private fun notificationVisual(
 ): NotificationVisual {
     val scheme = MaterialTheme.colorScheme
     return when (notification.group) {
-        NotificationGroup.STORAGE ->
+        NotificationGroup.STORAGE -> {
             NotificationVisual(
                 containerColor = if (isDark) GavetaCategoryZipContainerDark else GavetaCategoryZipContainerLight,
                 onContainerColor = if (isDark) GavetaCategoryOnZipContainerDark else GavetaCategoryOnZipContainerLight,
@@ -119,7 +119,9 @@ private fun notificationVisual(
                 shape = Cookie8Shape,
                 iconRes = R.drawable.solar_storage_outline,
             )
-        NotificationGroup.CLEANUP ->
+        }
+
+        NotificationGroup.CLEANUP -> {
             NotificationVisual(
                 containerColor = scheme.tertiaryContainer,
                 onContainerColor = scheme.onTertiaryContainer,
@@ -128,7 +130,9 @@ private fun notificationVisual(
                 shape = Cookie12Shape,
                 iconRes = R.drawable.solar_trash_outline,
             )
-        NotificationGroup.IMPORT ->
+        }
+
+        NotificationGroup.IMPORT -> {
             if (notification.isWarning) {
                 NotificationVisual(
                     containerColor = scheme.errorContainer,
@@ -148,7 +152,9 @@ private fun notificationVisual(
                     iconRes = R.drawable.solar_check_circle_outline,
                 )
             }
-        NotificationGroup.ORIGINS ->
+        }
+
+        NotificationGroup.ORIGINS -> {
             NotificationVisual(
                 containerColor = scheme.errorContainer,
                 onContainerColor = scheme.onErrorContainer,
@@ -157,7 +163,9 @@ private fun notificationVisual(
                 shape = SquircleShape,
                 iconRes = R.drawable.solar_warning_outline,
             )
-        NotificationGroup.UPDATE ->
+        }
+
+        NotificationGroup.UPDATE -> {
             NotificationVisual(
                 containerColor = scheme.primaryContainer,
                 onContainerColor = scheme.onPrimaryContainer,
@@ -166,6 +174,7 @@ private fun notificationVisual(
                 shape = Cookie12Shape,
                 iconRes = R.drawable.solar_update_outline,
             )
+        }
     }
 }
 
@@ -256,8 +265,7 @@ fun NotificationsSheet(
                         if (animationsEnabled) {
                             translationY = (1f - p) * 28f
                         }
-                    }
-                    .padding(bottom = 24.dp),
+                    }.padding(bottom = 24.dp),
         ) {
             // Sheet header: "Notificações" + unread badge + "Marcar todas como lidas"
             Row(

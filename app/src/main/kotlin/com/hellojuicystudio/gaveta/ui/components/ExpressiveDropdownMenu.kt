@@ -148,8 +148,7 @@ internal fun ExpressiveMenuSurface(
             modifier
                 .onGloballyPositioned { coordinates ->
                     menuScreenOffset = coordinates.positionOnScreen()
-                }
-                .widthIn(min = minWidth, max = maxWidth),
+                }.widthIn(min = minWidth, max = maxWidth),
     ) {
         Surface(
             shape = ExpressiveMenuShape,
@@ -179,8 +178,7 @@ internal fun ExpressiveMenuSurface(
                                     clip = true
                                     shape = ExpressiveMenuShape
                                     renderEffect = composeRenderEffect
-                                }
-                                .drawWithContent {
+                                }.drawWithContent {
                                     drawRect(color = fallbackCanvasColor)
                                     val dx = blurState.sourceScreenOffset.x - menuScreenOffset.x
                                     val dy = blurState.sourceScreenOffset.y - menuScreenOffset.y
@@ -332,8 +330,7 @@ fun ExpressiveDropdownMenuItem(
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
-                }
-                .clip(ExpressiveMenuItemShape)
+                }.clip(ExpressiveMenuItemShape)
                 .background(itemBackground),
     ) {
         DropdownMenuItem(

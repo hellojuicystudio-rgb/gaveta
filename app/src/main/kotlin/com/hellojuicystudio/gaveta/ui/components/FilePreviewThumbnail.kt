@@ -75,9 +75,10 @@ fun FilePreviewThumbnail(
             }
         }
     val kind = remember(item.sourceId, item.fileId, item.name, item.mimeType) { previewLoader.previewKindFor(item) }
-    val cacheIdentity = remember(item.sourceId, item.fileId, item.modifiedAt, item.sizeBytes, targetPx) {
-        Triple(item.sourceId.value, item.fileId.value, "${item.modifiedAt?.toEpochMilli() ?: 0L}_${item.sizeBytes ?: -1L}_$targetPx")
-    }
+    val cacheIdentity =
+        remember(item.sourceId, item.fileId, item.modifiedAt, item.sizeBytes, targetPx) {
+            Triple(item.sourceId.value, item.fileId.value, "${item.modifiedAt?.toEpochMilli() ?: 0L}_${item.sizeBytes ?: -1L}_$targetPx")
+        }
 
     var state by remember(cacheIdentity) {
         mutableStateOf<FilePreviewResult?>(previewLoader.peekCached(item, targetPx))
@@ -104,6 +105,7 @@ fun FilePreviewThumbnail(
                     sizeDp = size.value.toInt(),
                 )
             }
+
             FilePreviewKind.IMAGE, FilePreviewKind.VIDEO -> {
                 when (val current = state) {
                     is FilePreviewResult.Thumbnail -> {
@@ -141,6 +143,7 @@ fun FilePreviewThumbnail(
                             }
                         }
                     }
+
                     null -> {
                         PreviewPlaceholder(
                             iconRes = fallbackIconRes,
@@ -149,6 +152,7 @@ fun FilePreviewThumbnail(
                             shape = previewShape,
                         )
                     }
+
                     else -> {
                         OrganicIconBadge(
                             iconRes = fallbackIconRes,
@@ -160,6 +164,7 @@ fun FilePreviewThumbnail(
                     }
                 }
             }
+
             FilePreviewKind.PDF -> {
                 when (val current = state) {
                     is FilePreviewResult.Thumbnail -> {
@@ -184,6 +189,7 @@ fun FilePreviewThumbnail(
                             )
                         }
                     }
+
                     null -> {
                         PreviewPlaceholder(
                             iconRes = fallbackIconRes,
@@ -191,6 +197,7 @@ fun FilePreviewThumbnail(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         )
                     }
+
                     else -> {
                         OrganicIconBadge(
                             iconRes = fallbackIconRes,
@@ -202,6 +209,7 @@ fun FilePreviewThumbnail(
                     }
                 }
             }
+
             FilePreviewKind.APK -> {
                 when (val current = state) {
                     is FilePreviewResult.Thumbnail -> {
@@ -223,6 +231,7 @@ fun FilePreviewThumbnail(
                             )
                         }
                     }
+
                     null -> {
                         PreviewPlaceholder(
                             iconRes = fallbackIconRes,
@@ -230,6 +239,7 @@ fun FilePreviewThumbnail(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         )
                     }
+
                     else -> {
                         OrganicIconBadge(
                             iconRes = fallbackIconRes,
@@ -241,6 +251,7 @@ fun FilePreviewThumbnail(
                     }
                 }
             }
+
             FilePreviewKind.TEXT -> {
                 when (val current = state) {
                     is FilePreviewResult.TextSnippet -> {
@@ -254,8 +265,7 @@ fun FilePreviewThumbnail(
                                         width = 1.dp,
                                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
                                         shape = PreviewShape,
-                                    )
-                                    .padding(5.dp),
+                                    ).padding(5.dp),
                             contentAlignment = Alignment.TopStart,
                         ) {
                             Text(
@@ -271,6 +281,7 @@ fun FilePreviewThumbnail(
                             )
                         }
                     }
+
                     null -> {
                         PreviewPlaceholder(
                             iconRes = fallbackIconRes,
@@ -278,6 +289,7 @@ fun FilePreviewThumbnail(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         )
                     }
+
                     else -> {
                         OrganicIconBadge(
                             iconRes = fallbackIconRes,

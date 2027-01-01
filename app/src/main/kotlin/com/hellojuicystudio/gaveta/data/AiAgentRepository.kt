@@ -89,20 +89,23 @@ class PlaceholderAiAgentRepository : AiAgentRepository {
                     )
                 }
             }
+
             lower.contains("doc") || lower.contains("nota") || lower.contains("texto") || lower.contains("pdf") -> {
                 responseText =
                     "Prévia local (modo demonstração): existem $docCount documento(s) em suas origens (incluindo .txt, .md e .html). " +
-                        "Você pode abrir Documentos para revisar ou criar uma pasta dedicada."
+                    "Você pode abrir Documentos para revisar ou criar uma pasta dedicada."
                 actions.add(AiProposedAction.OpenCategory(FileCategory.DOCUMENTS, "Abrir Documentos"))
                 actions.add(AiProposedAction.CreateFolder("Documentos Organizados", "Criar pasta \"Documentos Organizados\""))
             }
+
             lower.contains("foto") || lower.contains("imag") || lower.contains("vídeo") || lower.contains("video") -> {
                 responseText =
                     "Prévia local (modo demonstração): há $imgCount imagem(ns) e $vidCount vídeo(s) catalogados. " +
-                        "Deseja revisar uma dessas categorias ou criar uma pasta para agrupar mídias?"
+                    "Deseja revisar uma dessas categorias ou criar uma pasta para agrupar mídias?"
                 actions.add(AiProposedAction.OpenCategory(FileCategory.IMAGES, "Abrir Imagens"))
                 actions.add(AiProposedAction.OpenCategory(FileCategory.VIDEOS, "Abrir Vídeos"))
             }
+
             else -> {
                 val recentSummary =
                     if (snapshot.recentFiles.isNotEmpty()) {
@@ -113,8 +116,9 @@ class PlaceholderAiAgentRepository : AiAgentRepository {
                 val topLabel =
                     topCategory?.let { "${it.count} em ${categoryNamePt(it.category)}" } ?: "nenhuma categoria com itens"
                 responseText =
-                    "Prévia local (modo demonstração): hoje você tem $totalFiles arquivo(s) catalogados, com destaque para $topLabel.$recentSummary " +
-                        "Para respostas reais do Gemini neste módulo, conecte o Firebase AI Logic."
+                    "Prévia local (modo demonstração): hoje você tem $totalFiles arquivo(s) " +
+                    "catalogados, com destaque para $topLabel.$recentSummary " +
+                    "Para respostas reais do Gemini neste módulo, conecte o Firebase AI Logic."
                 if (topCategory != null && topCategory.count > 0) {
                     actions.add(
                         AiProposedAction.OpenCategory(

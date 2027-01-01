@@ -6,6 +6,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,8 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
@@ -172,12 +172,27 @@ private fun AnimatedGreetingLayer(
     // Shared progress array so each word animates independently with a 40ms stagger inside ~600ms total
     val tokenProgress =
         remember(key) {
-            val initial = if (!animate) 1f else if (isEntering) 0f else 1f
+            val initial =
+                if (!animate) {
+                    1f
+                } else if (isEntering) {
+                    0f
+                } else {
+                    1f
+                }
             List(totalTokens.coerceAtLeast(1)) { Animatable(initial) }
         }
     val chipAlpha =
         remember(key) {
-            Animatable(if (!animate) 1f else if (isEntering) 0f else 1f)
+            Animatable(
+                if (!animate) {
+                    1f
+                } else if (isEntering) {
+                    0f
+                } else {
+                    1f
+                },
+            )
         }
 
     LaunchedEffect(key, animate, motionEnabled) {
@@ -278,7 +293,11 @@ private fun AnimatedGreetingLayer(
                     label = {
                         Text(
                             text = message.chipLabel,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                            style =
+                                MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum",
+                                ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -359,6 +378,7 @@ private fun TokenFlowLine(
                         modifier = tokenModifier,
                     )
                 }
+
                 is GreetingToken.InlineIcon -> {
                     Icon(
                         painter = painterResource(token.resId),
@@ -451,7 +471,15 @@ private fun CompactAnimatedGreetingLayer(
 ) {
     val progress =
         remember(key) {
-            Animatable(if (!animate) 1f else if (isEntering) 0f else 1f)
+            Animatable(
+                if (!animate) {
+                    1f
+                } else if (isEntering) {
+                    0f
+                } else {
+                    1f
+                },
+            )
         }
 
     LaunchedEffect(key, animate, motionEnabled) {
@@ -490,7 +518,10 @@ private fun CompactAnimatedGreetingLayer(
         }
     val leadIconRes =
         remember(message.primaryTokens, message.chipIconRes) {
-            message.primaryTokens.filterIsInstance<GreetingToken.InlineIcon>().firstOrNull()?.resId
+            message.primaryTokens
+                .filterIsInstance<GreetingToken.InlineIcon>()
+                .firstOrNull()
+                ?.resId
                 ?: message.chipIconRes
         }
 
@@ -558,9 +589,10 @@ fun ExpandedHeaderGreetingLines(
         targetState = message,
         contentKey = { it.id },
         transitionSpec = {
-            (fadeIn(animationSpec = tween(durationMillis = fadeDurationMs, delayMillis = fadeDurationMs)) togetherWith
-                fadeOut(animationSpec = tween(durationMillis = fadeDurationMs)))
-                .using(SizeTransform(clip = true))
+            (
+                fadeIn(animationSpec = tween(durationMillis = fadeDurationMs, delayMillis = fadeDurationMs)) togetherWith
+                    fadeOut(animationSpec = tween(durationMillis = fadeDurationMs))
+            ).using(SizeTransform(clip = true))
         },
         modifier =
             modifier
@@ -634,6 +666,7 @@ private fun StaticGreetingTokenLine(
                         modifier = tokenModifier,
                     )
                 }
+
                 is GreetingToken.InlineIcon -> {
                     Icon(
                         painter = painterResource(token.resId),

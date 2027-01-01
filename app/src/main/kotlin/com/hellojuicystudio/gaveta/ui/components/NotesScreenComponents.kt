@@ -2,7 +2,6 @@
 package com.hellojuicystudio.gaveta.ui.components
 
 import android.graphics.BlurMaskFilter
-import android.graphics.Paint as AndroidPaint
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -62,6 +61,7 @@ import com.hellojuicystudio.gaveta.R
 import com.hellojuicystudio.gaveta.data.NotePriority
 import com.hellojuicystudio.gaveta.data.NoteSummary
 import com.hellojuicystudio.gaveta.ui.theme.tabularBold
+import android.graphics.Paint as AndroidPaint
 
 private val PinnedCardShape = RoundedCornerShape(24.dp)
 private val PinnedPreviewTopShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
@@ -326,8 +326,7 @@ fun NotesPinnedCarouselCard(
                     indication = ripple(),
                     onClick = onClick,
                     onLongClick = onLongClick,
-                )
-                .testTag("pinned_note_card_${note.indexedItem.item.fileId.value}"),
+                ).testTag("pinned_note_card_${note.indexedItem.item.fileId.value}"),
     ) {
         Box {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -550,8 +549,7 @@ fun NotesMonthlyGroupCard(
                                     if (isSelectionMode) onToggleSelect(note) else onNoteClick(note)
                                 },
                                 onLongClick = { onToggleSelect(note) },
-                            )
-                            .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp)
+                            ).padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp)
                             .testTag("note_card_${note.indexedItem.item.fileId.value}"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

@@ -22,8 +22,7 @@ enum class NotePriority(
         }
 
     companion object {
-        fun fromStored(value: String?): NotePriority =
-            entries.firstOrNull { it.name == value } ?: MEDIUM
+        fun fromStored(value: String?): NotePriority = entries.firstOrNull { it.name == value } ?: MEDIUM
     }
 }
 
@@ -37,8 +36,7 @@ class NoteMetaStore(
     private val prefs =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun loadPinnedKeys(): Set<String> =
-        prefs.getStringSet(KEY_PINNED, emptySet())?.toSet().orEmpty()
+    fun loadPinnedKeys(): Set<String> = prefs.getStringSet(KEY_PINNED, emptySet())?.toSet().orEmpty()
 
     fun setPinned(
         noteKey: String,

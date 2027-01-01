@@ -7,9 +7,13 @@ import com.hellojuicystudio.gaveta.core.model.Volume
 import java.time.Instant
 
 sealed interface GavetaResult<out T> {
-    data class Success<T>(val data: T) : GavetaResult<T>
+    data class Success<T>(
+        val data: T,
+    ) : GavetaResult<T>
 
-    data class Failure(val error: StorageError) : GavetaResult<Nothing>
+    data class Failure(
+        val error: StorageError,
+    ) : GavetaResult<Nothing>
 }
 
 sealed interface StorageError {
@@ -145,4 +149,3 @@ data class HomeDataSnapshot(
     val emptyFolderCount: Int,
     val charts: HomeChartInsights,
 )
-

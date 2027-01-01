@@ -178,8 +178,7 @@ fun AlertSuggestionCard(
                         } else {
                             Modifier
                         },
-                    )
-                    .then(if (cardTestTag != null) Modifier.testTag(cardTestTag) else Modifier)
+                    ).then(if (cardTestTag != null) Modifier.testTag(cardTestTag) else Modifier)
                     .clip(AlertCardShape)
                     .then(
                         if (onCardClick != null) {

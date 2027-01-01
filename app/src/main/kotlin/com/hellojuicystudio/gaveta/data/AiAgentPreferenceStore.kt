@@ -3,7 +3,9 @@ package com.hellojuicystudio.gaveta.data
 
 import android.content.Context
 
-class AiAgentPreferenceStore(context: Context) {
+class AiAgentPreferenceStore(
+    context: Context,
+) {
     private val prefs =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 

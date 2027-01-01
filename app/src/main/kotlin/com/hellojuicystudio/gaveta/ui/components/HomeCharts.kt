@@ -455,8 +455,7 @@ fun LargestFilesChartCard(
                                         interactionSource = interactionSource,
                                         indication = null,
                                         onClick = { onFileClick(indexed) },
-                                    )
-                                    .padding(vertical = 2.dp)
+                                    ).padding(vertical = 2.dp)
                                     .testTag("largest_file_bar_$index"),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {

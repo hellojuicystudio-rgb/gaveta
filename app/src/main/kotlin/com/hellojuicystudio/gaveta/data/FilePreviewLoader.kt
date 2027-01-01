@@ -42,9 +42,13 @@ enum class FilePreviewKind {
 }
 
 sealed interface FilePreviewResult {
-    data class Thumbnail(val bitmap: Bitmap) : FilePreviewResult
+    data class Thumbnail(
+        val bitmap: Bitmap,
+    ) : FilePreviewResult
 
-    data class TextSnippet(val preview: String) : FilePreviewResult
+    data class TextSnippet(
+        val preview: String,
+    ) : FilePreviewResult
 
     data object Unavailable : FilePreviewResult
 }
@@ -340,7 +344,8 @@ class DefaultFilePreviewLoader(
                 inSampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, targetSizePx)
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
-        return openItemInputStream(item)?.use { BitmapFactory.decodeStream(it, null, options) }
+        return openItemInputStream(item)
+            ?.use { BitmapFactory.decodeStream(it, null, options) }
             ?.let { scaleDownIfNeeded(it, targetSizePx) }
     }
 
@@ -534,7 +539,9 @@ class DefaultFilePreviewLoader(
         kind: FilePreviewKind,
         targetSizePx: Int,
     ): String {
-        val raw = "${item.sourceId.value}|${item.fileId.value}|${item.modifiedAt?.toEpochMilli() ?: 0L}|${item.sizeBytes ?: -1L}|$targetSizePx|${kind.name}"
+        val raw =
+            "${item.sourceId.value}|${item.fileId.value}|${item.modifiedAt?.toEpochMilli() ?: 0L}" +
+                "|${item.sizeBytes ?: -1L}|$targetSizePx|${kind.name}"
         return sha256Hex(raw)
     }
 
@@ -646,6 +653,7 @@ class DefaultFilePreviewLoader(
     companion object {
         private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic")
         private val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "webm", "mov", "avi", "3gp")
-        private val TEXT_EXTENSIONS = setOf("txt", "md", "log", "json", "csv", "xml", "kt", "java", "py", "js", "html", "css", "yaml", "yml", "toml", "ini")
+        private val TEXT_EXTENSIONS =
+            setOf("txt", "md", "log", "json", "csv", "xml", "kt", "java", "py", "js", "html", "css", "yaml", "yml", "toml", "ini")
     }
 }

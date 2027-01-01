@@ -98,7 +98,9 @@ fun buildAppNotifications(
                     group = NotificationGroup.STORAGE,
                     title = "Armazenamento em $usedPercent%",
                     detail =
-                        "${Formatters.formatBytesPrecise(used)} de ${Formatters.formatBytesPrecise(totalBytes)} usados. Revise arquivos para liberar espaço.",
+                        "${Formatters.formatBytesPrecise(
+                            used,
+                        )} de ${Formatters.formatBytesPrecise(totalBytes)} usados. Revise arquivos para liberar espaço.",
                     timestamp = capacity.sampledAt,
                     actionLabel = "Revisar",
                     action = NotificationAction.OpenStorage,
@@ -149,21 +151,27 @@ fun buildAppNotifications(
     importEvents.take(MAX_IMPORT_NOTIFICATIONS).forEach { event ->
         val (title, detail, isWarning, chip) =
             when {
-                event.failedCount == 0 ->
+                event.failedCount == 0 -> {
                     Quad(
                         if (event.verifiedCount == 1) "Importação verificada" else "${event.verifiedCount} itens verificados",
                         "SHA-256 conferido em ${event.sourceLabel}.",
                         false,
                         "SHA-256 ok",
                     )
-                event.verifiedCount > 0 ->
+                }
+
+                event.verifiedCount > 0 -> {
                     Quad(
                         "${event.verifiedCount} de ${event.totalCount} importados",
-                        "Falha na verificação SHA-256 em ${event.failedCount} item(ns): ${event.failedReason.orEmpty().ifBlank { "erro de leitura" }}",
+                        "Falha na verificação SHA-256 em ${event.failedCount} item(ns): ${event.failedReason.orEmpty().ifBlank {
+                            "erro de leitura"
+                        }}",
                         true,
                         "${event.failedCount} falha(s)",
                     )
-                else ->
+                }
+
+                else -> {
                     Quad(
                         "Falha na importação",
                         event.failedReason?.takeIf { it.isNotBlank() }
@@ -171,6 +179,7 @@ fun buildAppNotifications(
                         true,
                         "Falha SHA-256",
                     )
+                }
             }
         raw +=
             AppNotification(

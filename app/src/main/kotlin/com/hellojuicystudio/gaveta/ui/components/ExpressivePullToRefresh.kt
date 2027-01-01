@@ -181,8 +181,7 @@ private fun ExpressivePullToRefreshIndicator(
                 .padding(top = 8.dp)
                 .graphicsLayer {
                     translationY = offsetPx
-                }
-                .semantics { contentDescription = indicatorDescription },
+                }.semantics { contentDescription = indicatorDescription },
     ) {
         Surface(
             modifier =
@@ -210,8 +209,7 @@ private fun ExpressivePullToRefreshIndicator(
                                     .graphicsLayer {
                                         scaleX = scale
                                         scaleY = scale
-                                    }
-                                    .clip(morphShape)
+                                    }.clip(morphShape)
                                     .background(MaterialTheme.colorScheme.primary),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -223,6 +221,7 @@ private fun ExpressivePullToRefreshIndicator(
                             )
                         }
                     }
+
                     isRefreshing -> {
                         if (animationsEnabled) {
                             LoadingIndicator(
@@ -240,6 +239,7 @@ private fun ExpressivePullToRefreshIndicator(
                             )
                         }
                     }
+
                     else -> {
                         val pullAlpha = distanceFraction.coerceIn(0f, 1f)
                         if (animationsEnabled) {
