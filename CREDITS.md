@@ -20,20 +20,18 @@ Este arquivo registra fontes de assets e dependências planejadas ou incorporada
 - **Estado:** PixilUI é a fonte oficial escolhida para a iconografia do app. Nenhum ícone foi baixado, copiado, adicionado ao repositório ou modificado. A seleção dos ícones individuais e a integração em Kotlin/Compose ainda precisam de validação. **Modificações de ícones: nenhuma até agora.** Quando houver alteração, listar aqui os ícones afetados e descrever as adaptações.
 - **Limite de licença:** o repositório upstream informa que os logos em `logos/` pertencem às respectivas empresas e não são cobertos pela licença MIT do projeto. Não usar esses logos como assets do Gaveta.
 
-## Inter — fonte tipográfica aprovada, arquivos ainda não incorporados
+## Inter — fonte tipográfica incorporada
 
 - **Autor/copyright:** conforme o arquivo de licença upstream do projeto Inter.
 - **Origem:** [github.com/rsms/inter](https://github.com/rsms/inter).
 - **Licença:** SIL Open Font License 1.1 (SIL OFL 1.1).
-- **Arquivo de licença no Gaveta:** quando os arquivos da fonte forem incorporados, manter o arquivo upstream `LICENSE.txt` com esse nome exato em `third_party/inter/LICENSE.txt`, sem renomear.
+- **Arquivo de licença no Gaveta:** `third_party/inter/LICENSE.txt` (texto upstream, sem renomear).
 - **Estado:** fonte incorporada ao app em versão v21 (arquivos estáticos `res/font/inter.ttf` 400, `inter_medium.ttf` 500, `inter_semibold.ttf` 600 e `inter_bold.ttf` 700) via Google Fonts.
 
-## Roboto Flex — substituída por Inter
+## Roboto Flex — removida
 
-- **Estado:** substituída pela família Inter na tipografia ativa do app; arquivo `res/font/roboto_flex.ttf` mantido sem uso ou removível.
-- **Autor/copyright:** Google / The Roboto Project Authors.
-- **Licença:** SIL Open Font License 1.1 (SIL OFL 1.1).
-- **Origem:** Google Fonts (via `font-util`).
+- **Estado:** substituída pela família Inter; o arquivo `res/font/roboto_flex.ttf`, sem uso, foi removido em 2027-01-01 para não distribuir asset morto.
+- **Licença (histórico):** SIL Open Font License 1.1 (SIL OFL 1.1), Google / The Roboto Project Authors.
 
 ## AndroidX Graphics Shapes & Material 3 Expressive
 
@@ -48,15 +46,27 @@ Este arquivo registra fontes de assets e dependências planejadas ou incorporada
 - **Licença:** parte do próprio projeto, sob GPL-3.0-only.
 - **Estado:** rascunho em SVG; ainda não integrado ao app nem convertido para `ImageVector`.
 
-## Compose BOM — aprovação histórica superada, versão vigente pendente
+## Dependências do app (todas gratuitas/open source)
 
-- **Histórico:** a Compose BOM `2026.09.00` foi aprovada em **2026-12-29**, mas depois foi superada pela decisão B de `compileSdk`/`targetSdk` 36.
-- **Estado atual:** não há aprovação vigente/específica para uma BOM. A seleção de uma versão compatível ainda depende de aprovação; `2026.09.00` não é a versão vigente.
+Versões fixadas em `gradle/libs.versions.toml`:
 
-## Coroutines/Flow — uso planejado, dependência ainda pendente
+| Dependência | Versão | Licença |
+|---|---|---|
+| AndroidX core-ktx | 1.16.0 | Apache-2.0 |
+| AndroidX lifecycle (runtime/viewmodel Compose) | 2.9.0 | Apache-2.0 |
+| AndroidX activity-compose | 1.10.1 | Apache-2.0 |
+| Compose BOM | 2025.05.01 | Apache-2.0 |
+| Compose UI / UI Graphics / Material3 / Material Icons Extended | via BOM (Material3 1.5.0-alpha04) | Apache-2.0 |
+| AndroidX graphics-shapes | 1.1.0 | Apache-2.0 |
+| kotlinx-coroutines-android | 1.10.2 | Apache-2.0 |
+| Kotlin / Compose compiler | 2.4.21 | Apache-2.0 |
 
-- **Uso planejado:** concorrência e fluxos de estado do app.
-- **Estado:** nenhuma dependência/versão concreta foi selecionada ou adotada. A licença e a compatibilidade com Android 26 devem ser verificadas antes da inclusão; registrar a fonte e os avisos aplicáveis quando houver decisão.
+Nenhuma dependência paga, nenhum SDK proprietário e nenhuma chave de API
+obrigatória. O assistente de IA embutido é placeholder local, sem rede.
+
+## Coroutines/Flow — adotado
+
+- **Uso:** concorrência e fluxos de estado do app (`kotlinx-coroutines-android` 1.10.2, Apache-2.0, compatível com `minSdk 26`).
 
 ## Lottie — indicado no briefing, adoção pendente
 

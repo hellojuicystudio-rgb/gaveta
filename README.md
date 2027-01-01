@@ -2,64 +2,59 @@
 
 Gerenciador de arquivos Android open source, em desenvolvimento.
 
-Stack planejada: Kotlin, Jetpack Compose, Material 3 e Coroutines/Flow; a integração e as versões das bibliotecas ainda estão pendentes. `minSdk 26`.
+Stack: Kotlin, Jetpack Compose, Material 3 (Expressive) e Coroutines/Flow.
+`minSdk 26` (Android 8.0), `compileSdk`/`targetSdk 36`. O app é adaptativo:
+recursos de Android 12/13+ (blur/RenderEffect, permissões granulares de mídia)
+têm fallback para versões abaixo; nada exige Android 13+.
 
-O MVP cobre navegação e operações de arquivos, com exclusões sempre confirmadas, além de consulta a atualizações via GitHub Releases e instalação de APK com ação explícita do usuário.
+Acesso a arquivos sem permissão ampla: SAF (pastas escolhidas pelo usuário) +
+MediaStore + área privada do app. Sem `MANAGE_EXTERNAL_STORAGE`, sem conta,
+sem login, sem cartão e sem nenhuma dependência paga — tudo open source
+(ver `CREDITS.md`). Exclusões sempre pedem confirmação explícita.
 
 Distribuição: GitHub Releases. Licença: GPL-3.0-only (ver `LICENSE`).
 
+## Estado atual
+
+A `main` contém o app Android completo em `:app` (navegação por origens SAF,
+categorias, busca, notas, configurações, temas claro/escuro, dock Material 3
+Expressive) e o módulo puro `:core:model` com testes unitários. O assistente
+de IA embutido é um placeholder local: não faz chamadas de rede e não exige
+chave de API.
+
 ## Desenvolvimento e build
 
-### Pré-requisitos do scaffold JVM atual
-
-- JDK 17
-- Gradle 9.8.1 (via wrapper do repositório)
-- Kotlin / KGP 2.5.0
-
-### Configuração aprovada para o futuro app Android
-
-- Android Gradle Plugin (AGP) 9.4.1
-- `compileSdk` 36, `targetSdk` 36 e `minSdk` 26
-- Histórico da Compose BOM: `2026.09.00` foi aprovada em 2026-12-29 e depois superada pela decisão B de `compileSdk`/`targetSdk` 36. Hoje não há aprovação vigente/específica de BOM; a escolha compatível segue pendente de aprovação.
-
-A PR #7 integrou à `main` o wrapper Gradle e o scaffold JVM. A validação da PR #7 cobriu `:core:model` como módulo JVM, 10 testes unitários e os checks do scaffold. O build abaixo se limita ao scaffold JVM; não constrói nem valida um app Android ou APK, pois o módulo `:app` ainda não existe. A configuração Android acima se aplica quando esse módulo for incorporado.
-
-### Como obter o código
+Pré-requisitos: JDK 17 e Android SDK (platform 36, build-tools 36).
 
 ```bash
 git clone https://github.com/hellojuicystudio-rgb/gaveta
 cd gaveta
+./gradlew :core:model:test :app:assembleDebug
 ```
 
-### Build
+O APK debug sai em `app/build/outputs/apk/debug/`. O build completo
+(`./gradlew build`) roda testes, `verifyArchitecture` e ktlint.
 
-Execute o build do scaffold JVM atual (`:core:model`, testes JVM e checks de arquitetura/lint) com:
+Assinatura release: somente via variáveis de ambiente do CI
+(`ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+`ANDROID_KEY_PASSWORD`); nenhuma keystore é commitada. Sem essas variáveis, o
+build release sai sem assinatura e o debug usa a chave debug padrão do Android.
 
-```bash
-./gradlew build
-```
+## CI e APK
 
-Em ambientes de CI ou para diagnóstico mais detalhado, use:
+- `.github/workflows/ci.yml` — build, testes, arquitetura, lint e
+  `assembleDebug` em PRs e pushes para `main`, sem secrets.
+- `.github/workflows/android-apk.yml` — manual (`workflow_dispatch`) ou por
+  tag `v*`: gera APK debug (e release assinado quando os secrets de keystore
+  existem), publica artefato com SHA-256 e, em tags, anexa os APKs à GitHub
+  Release.
+- `.github/workflows/pr-agent-review.yml` — revisão automatizada de PRs com
+  modelos gratuitos (OpenRouter Free/Groq); separado do build.
 
-```bash
-./gradlew --no-daemon --stacktrace build
-```
+## Documentação
 
-Esses comandos validam somente o scaffold JVM. Não compilam um app Android nem geram ou validam APK.
-
-### Escopo real atual
-
-Na base atual de `main`, o build está limitado ao módulo JVM `:core:model` e aos checks automatizados; o módulo Android `:app` e a geração/validação de APK ainda não existem.
-
-### Como interpretar o resultado
-
-- **Testes unitários:** os testes atuais cobrem regras e modelos de domínio em `:core:model`, sem emulador ou dispositivo Android. A validação da PR #7 executou 10 testes JVM.
-- **`verifyArchitecture`:** limita-se a `:core:model`: verifica dependências proibidas de Android ou de outros módulos Gaveta nas configurações de teste e bloqueia imports `android.*`, `androidx.*`, `java.io.File` e `java.io.*` no código-fonte principal. Não verifica todas as fronteiras planejadas em `docs/arquitetura.md`.
-- **`ktlint`:** valida a formatação e o estilo do código Kotlin do scaffold.
-- **Testes instrumentados:** não fazem parte da validação atual; dependem de módulos/testes Android e de emulador ou dispositivo, ainda inexistentes no repositório.
-
-### Status atual do CI
-
-O workflow `.github/workflows/ci.yml` está presente em `main` desde a PR #7 (gatilho `pull_request` para `main`, permissão `contents: read` e sem uso de secrets). A validação da PR #7 cobriu o scaffold JVM: `:core:model`, 10 testes unitários e checks. Ela não valida app Android nem APK.
-
-O workflow `.github/workflows/pr-agent-review.yml` é separado do build e executa revisão automatizada de PRs; usa secrets e tem permissões de escrita em issues e pull requests para publicar comentários.
+- `docs/arquitetura.md`, `docs/decisoes.md`, `docs/contratos-core-model.md`,
+  `docs/bugs.md`
+- `tommy/` — decisões, relatório e pesquisa da rodada de manutenção do Tommy
+  (2027-01-01)
+- `CREDITS.md` — origem e licença de dependências e assets
