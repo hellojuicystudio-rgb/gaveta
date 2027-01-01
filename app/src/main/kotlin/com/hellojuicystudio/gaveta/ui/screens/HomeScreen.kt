@@ -2,8 +2,13 @@
 package com.hellojuicystudio.gaveta.ui.screens
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -18,6 +23,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,25 +38,19 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -60,20 +60,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.hellojuicystudio.gaveta.R
 import com.hellojuicystudio.gaveta.core.model.FileItem
@@ -90,26 +88,35 @@ import com.hellojuicystudio.gaveta.data.SourceKind
 import com.hellojuicystudio.gaveta.data.StorageOverview
 import com.hellojuicystudio.gaveta.data.StorageSource
 import com.hellojuicystudio.gaveta.data.SuggestionKind
+import com.hellojuicystudio.gaveta.ui.components.AlertCardAction
+import com.hellojuicystudio.gaveta.ui.components.AlertCardVariant
+import com.hellojuicystudio.gaveta.ui.components.AlertSuggestionCard
 import com.hellojuicystudio.gaveta.ui.components.CategoryDonutChartCard
 import com.hellojuicystudio.gaveta.ui.components.Clover4Shape
 import com.hellojuicystudio.gaveta.ui.components.Cookie12Shape
 import com.hellojuicystudio.gaveta.ui.components.Cookie8Shape
 import com.hellojuicystudio.gaveta.ui.components.DynamicGreetingMessage
-import com.hellojuicystudio.gaveta.ui.components.DynamicGreetingSlot
+import com.hellojuicystudio.gaveta.ui.components.ExpandedHeaderGreetingLines
 import com.hellojuicystudio.gaveta.ui.components.ExpressivePullToRefreshBox
 import com.hellojuicystudio.gaveta.ui.components.Flower6Shape
+import com.hellojuicystudio.gaveta.ui.components.GavetaCompactHeaderHeight
+import com.hellojuicystudio.gaveta.ui.components.GavetaHeaderContainer
+import com.hellojuicystudio.gaveta.ui.components.GavetaHeaderTonalIconButton
+import com.hellojuicystudio.gaveta.ui.components.GavetaHomeExpandedHeaderHeight
 import com.hellojuicystudio.gaveta.ui.components.GreetingToken
 import com.hellojuicystudio.gaveta.ui.components.LargestFilesChartCard
 import com.hellojuicystudio.gaveta.ui.components.MorphingCategoryBadge
 import com.hellojuicystudio.gaveta.ui.components.OrganicIconBadge
 import com.hellojuicystudio.gaveta.ui.components.OrganicPillShape
 import com.hellojuicystudio.gaveta.ui.components.SquircleShape
-import com.hellojuicystudio.gaveta.ui.components.TopScrollFadeEdge
 import com.hellojuicystudio.gaveta.ui.components.WeeklyActivityChartCard
+import com.hellojuicystudio.gaveta.ui.components.backdropBlurSource
 import com.hellojuicystudio.gaveta.ui.components.expressiveDepthGradient
 import com.hellojuicystudio.gaveta.ui.components.expressivePressScale
 import com.hellojuicystudio.gaveta.ui.components.expressiveSpring
 import com.hellojuicystudio.gaveta.ui.components.rememberAnimationsEnabled
+import com.hellojuicystudio.gaveta.ui.components.rememberBackdropBlurState
+import com.hellojuicystudio.gaveta.ui.components.rememberHeaderCollapseFraction
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryApk
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryApkDark
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryAud
@@ -136,9 +143,7 @@ import java.util.Locale
 
 private const val MESSAGE_ROTATE_INTERVAL_MS = 4500L
 private val LargeCardShape = RoundedCornerShape(28.dp)
-private val ActionCardShape = RoundedCornerShape(32.dp)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     sources: List<StorageSource>,
@@ -161,31 +166,20 @@ fun HomeScreen(
     isRefreshing: Boolean,
     refreshSucceededEvent: Int,
     onRefresh: () -> Unit,
+    blurEnabled: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val extended = LocalGavetaColors.current
     val animationsEnabled = rememberAnimationsEnabled()
     val listState = rememberLazyListState()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val blurState = rememberBackdropBlurState()
 
-    val countMap = categoryCounts.associate { it.category to it.count }
+    val countMap = remember(categoryCounts) { categoryCounts.associate { it.category to it.count } }
 
     val todayChip =
         remember {
             val fmt = DateTimeFormatter.ofPattern("d 'de' MMM", Locale.forLanguageTag("pt-BR"))
             LocalDate.now().format(fmt)
-        }
-
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val tertiaryColor = MaterialTheme.colorScheme.tertiary
-    val secondaryColor = MaterialTheme.colorScheme.secondary
-
-    val primaryVolume = overview?.volumes?.firstOrNull()?.capacity
-    val usedPercent =
-        remember(primaryVolume) {
-            val total = primaryVolume?.totalBytes ?: 0L
-            val avail = primaryVolume?.availableBytes ?: primaryVolume?.freeBytes ?: 0L
-            if (total > 0L) (((total - avail).toFloat() / total.toFloat()) * 100f).toInt().coerceIn(0, 100) else null
         }
 
     val greetingTitle =
@@ -195,19 +189,6 @@ fun HomeScreen(
                 hour < 12 -> "Bom dia"
                 hour < 18 -> "Boa tarde"
                 else -> "Boa noite"
-            }
-        }
-
-    val folderStateText =
-        remember(sources) {
-            val revokedCount = sources.count { !it.isAccessible }
-            val safCount = sources.count { it.kind == SourceKind.SAF_TREE }
-            when {
-                revokedCount == 1 -> "1 pasta precisa de permissão."
-                revokedCount > 1 -> "$revokedCount pastas precisam de permissão."
-                safCount == 0 -> "Espaço do app pronto para uso."
-                safCount == 1 -> "1 pasta conectada e pronta."
-                else -> "$safCount pastas conectadas e prontas."
             }
         }
 
@@ -262,7 +243,6 @@ fun HomeScreen(
             )
         }
 
-    // Same single source of truth as NotificationsSheet (no duplicate or hardcoded notices)
     val importantNotices =
         remember(notifications) {
             notifications.map { note ->
@@ -282,10 +262,7 @@ fun HomeScreen(
                             GreetingToken.InlineIcon(iconRes, highlighted = true),
                             GreetingToken.Word(note.title, highlighted = true),
                         ),
-                    secondaryTokens =
-                        listOf(
-                            GreetingToken.Word(note.detail),
-                        ),
+                    secondaryTokens = listOf(GreetingToken.Word(note.detail)),
                     chipLabel = note.greetingChipLabel ?: note.actionLabel,
                     chipIconRes = if (note.isWarning) R.drawable.solar_warning_outline else iconRes,
                     isWarning = note.isWarning,
@@ -377,6 +354,9 @@ fun HomeScreen(
     }
 
     val activeMessage = messages.getOrElse(currentMessageIndex) { greetingMessage }
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val headerClearance = statusBarTop + GavetaHomeExpandedHeaderHeight + 16.dp
+    val collapseFraction = rememberHeaderCollapseFraction(listState)
 
     Column(
         modifier =
@@ -384,7 +364,7 @@ fun HomeScreen(
                 .fillMaxSize()
                 .background(extended.dockContainer),
     ) {
-        // Charcoal (#1C1C1E) content canvas above pure black (#000000) Dock
+        // Explicit surfaceContainer canvas above the unchanged pure black Dock
         Surface(
             modifier =
                 Modifier
@@ -399,331 +379,596 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter,
             ) {
-                val collapsedFraction = scrollBehavior.state.collapsedFraction.coerceIn(0f, 1f)
-                val density = LocalDensity.current
-                val headlineLineHeight = MaterialTheme.typography.headlineLarge.lineHeight
-                val bodyLargeLineHeight = MaterialTheme.typography.bodyLarge.lineHeight
-                val fixedGreetingHeight =
-                    remember(density, headlineLineHeight, bodyLargeLineHeight) {
-                        with(density) {
-                            (headlineLineHeight * 2).toDp() + 6.dp + (bodyLargeLineHeight * 2).toDp() + 2.dp + 48.dp
-                        }
-                    }
-                val fixedGreetingHeightPx =
-                    remember(density, fixedGreetingHeight) {
-                        with(density) { (fixedGreetingHeight + 12.dp).toPx() }
-                    }
-                LaunchedEffect(fixedGreetingHeightPx) {
-                    scrollBehavior.state.heightOffsetLimit = -fixedGreetingHeightPx
-                }
-
-                Column(
+                // Full-width scrolling layer recorded for RenderEffect backdrop blur behind the header container
+                ExpressivePullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    refreshSucceededEvent = refreshSucceededEvent,
+                    onRefresh = onRefresh,
+                    animationsEnabled = animationsEnabled,
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .widthIn(max = 640.dp)
-                            .nestedScroll(scrollBehavior.nestedScrollConnection),
+                            .backdropBlurSource(blurState, blurEnabled),
                 ) {
-                    // Pinned Material 3 TopAppBar driven by exitUntilCollapsedScrollBehavior (solid charcoal, no blur/glass)
-                    TopAppBar(
-                        title = {
-                            Text(
-                                text = greetingTitle,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier =
-                                    Modifier
-                                        .padding(start = 10.dp)
-                                        .graphicsLayer {
-                                            alpha = ((collapsedFraction - 0.30f) / 0.70f).coerceIn(0f, 1f)
-                                        },
-                            )
-                        },
-                        navigationIcon = {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .padding(start = 16.dp)
-                                        .size(44.dp)
-                                        .clip(SquircleShape)
-                                        .background(extended.brandBlue)
-                                        .testTag("home_logo_circle"),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = "G",
-                                    style =
-                                        MaterialTheme.typography.headlineSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 22.sp,
-                                        ),
-                                    color = extended.brandBlueOnFill,
-                                )
-                            }
-                        },
-                        actions = {
-                            val bellInteraction = remember { MutableInteractionSource() }
-                            Box(
-                                modifier = Modifier.padding(end = 12.dp),
-                                contentAlignment = Alignment.TopEnd,
-                            ) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .expressivePressScale(bellInteraction, animationsEnabled)
-                                            .minimumInteractiveComponentSize()
-                                            .size(48.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                            .clickable(
-                                                interactionSource = bellInteraction,
-                                                indication = null,
-                                                onClick = onOpenNotifications,
-                                            )
-                                            .testTag("home_notifications_button"),
-                                    contentAlignment = Alignment.Center,
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        LazyColumn(
+                            state = listState,
+                            modifier =
+                                Modifier
+                                    .widthIn(max = 640.dp)
+                                    .fillMaxSize(),
+                            contentPadding = PaddingValues(top = headerClearance, bottom = 28.dp),
+                            verticalArrangement = Arrangement.spacedBy(24.dp),
+                        ) {
+                            // 1. Continuar de onde parou — Primary tonal family
+                            item(key = "home_continue") {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.solar_bell_outline),
-                                        contentDescription = stringResource(R.string.home_notifications),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(22.dp),
+                                    SectionHeader(
+                                        title = stringResource(R.string.home_continue),
+                                        accentColor = MaterialTheme.colorScheme.primary,
+                                    )
+                                    if (lastOpenedFile != null) {
+                                        ContinueCard(
+                                            lastOpened = lastOpenedFile,
+                                            onClick = onOpenLastOpened,
+                                        )
+                                    } else {
+                                        ConnectFolderEmptyCard(onConnectSafFolder = onConnectSafFolder)
+                                    }
+                                }
+                            }
+
+                            // 2. Alertas, sugestões de limpeza e dicas — cards sólidos sem sobreposição
+                            item(key = "home_cleanup") {
+                                val dismissedKeys = remember { mutableStateOf(setOf<String>()) }
+                                val activeSuggestions =
+                                    homeSuggestions.filter { "sug_${it.kind.name}" !in dismissedKeys.value }
+                                val showSpaceAlert =
+                                    (activeSuggestions.isNotEmpty() || emptyFolderCount > 0) &&
+                                        "alert_free_space" !in dismissedKeys.value
+                                val showEconomyTip = "tip_economy" !in dismissedKeys.value
+
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    SectionHeader(
+                                        title = stringResource(R.string.home_cleanup_suggestions),
+                                        accentColor = MaterialTheme.colorScheme.tertiary,
+                                    )
+
+                                    AlertSuggestionCard(
+                                        variant = AlertCardVariant.ACTION,
+                                        iconRes = R.drawable.solar_storage_outline,
+                                        iconShape = SquircleShape,
+                                        title = "Libere espaço",
+                                        detail =
+                                            when {
+                                                activeSuggestions.isNotEmpty() && emptyFolderCount > 0 ->
+                                                    "Há itens para revisar e $emptyFolderCount pasta(s) vazia(s) nas suas origens."
+                                                emptyFolderCount > 0 ->
+                                                    "Encontramos $emptyFolderCount pasta(s) vazia(s) que podem ser organizadas."
+                                                else ->
+                                                    "Revise arquivos grandes ou duplicados para manter o armazenamento leve."
+                                            },
+                                        actions =
+                                            buildList {
+                                                val firstSuggestion = activeSuggestions.firstOrNull()
+                                                if (firstSuggestion != null) {
+                                                    add(
+                                                        AlertCardAction(
+                                                            label = "Revisar",
+                                                            onClick = { onOpenSuggestion(firstSuggestion) },
+                                                            testTag = "home_alert_review_action",
+                                                        ),
+                                                    )
+                                                }
+                                                add(
+                                                    AlertCardAction(
+                                                        label = "Importar",
+                                                        onClick = onImportFiles,
+                                                        testTag = "home_alert_import_action",
+                                                    ),
+                                                )
+                                            },
+                                        visible = showSpaceAlert,
+                                        onDismiss = {
+                                            dismissedKeys.value = dismissedKeys.value + "alert_free_space"
+                                        },
+                                        cardTestTag = "home_alert_free_space",
+                                        dismissTestTag = "home_alert_free_space_dismiss",
+                                    )
+
+                                    if (activeSuggestions.isEmpty()) {
+                                        ExpressiveEmptySectionCard(
+                                            iconRes = R.drawable.solar_check_circle_outline,
+                                            shape = Cookie12Shape,
+                                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                            onContainerColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            badgeColor = MaterialTheme.colorScheme.tertiary,
+                                            badgeIconColor = MaterialTheme.colorScheme.onTertiary,
+                                            title = stringResource(R.string.home_cleanup_empty_title),
+                                            subtitle = stringResource(R.string.home_cleanup_empty_subtitle),
+                                            tag = "home_cleanup_empty_card",
+                                        )
+                                    } else {
+                                        activeSuggestions.forEach { suggestion ->
+                                            val iconRes =
+                                                when (suggestion.kind) {
+                                                    SuggestionKind.LARGE_FILES -> R.drawable.solar_storage_outline
+                                                    SuggestionKind.DUPLICATES -> R.drawable.solar_copy_outline
+                                                    SuggestionKind.RECENT_FILES -> R.drawable.solar_history_outline
+                                                }
+                                            val shape =
+                                                when (suggestion.kind) {
+                                                    SuggestionKind.LARGE_FILES -> Cookie12Shape
+                                                    SuggestionKind.DUPLICATES -> Flower6Shape
+                                                    SuggestionKind.RECENT_FILES -> Cookie12Shape
+                                                }
+                                            val key = "sug_${suggestion.kind.name}"
+                                            AlertSuggestionCard(
+                                                variant = AlertCardVariant.SUGGESTION,
+                                                iconRes = iconRes,
+                                                iconShape = shape,
+                                                title = suggestion.title,
+                                                detail = suggestion.metricText,
+                                                actions =
+                                                    listOf(
+                                                        AlertCardAction(
+                                                            label = suggestion.actionLabel,
+                                                            onClick = { onOpenSuggestion(suggestion) },
+                                                            testTag = "suggestion_action_${suggestion.kind.name.lowercase()}",
+                                                        ),
+                                                    ),
+                                                onCardClick = { onOpenSuggestion(suggestion) },
+                                                onDismiss = {
+                                                    dismissedKeys.value = dismissedKeys.value + key
+                                                },
+                                                cardTestTag = "suggestion_${suggestion.kind.name.lowercase()}",
+                                                dismissTestTag = "suggestion_dismiss_${suggestion.kind.name.lowercase()}",
+                                            )
+                                        }
+                                    }
+
+                                    AlertSuggestionCard(
+                                        variant = AlertCardVariant.TIP,
+                                        iconRes = R.drawable.solar_info_outline,
+                                        iconShape = Cookie8Shape,
+                                        title = "Dicas de economia",
+                                        detail = "Conecte apenas as pastas que você usa com frequência e revise notas antigas em .txt, .md e .html.",
+                                        actions =
+                                            listOf(
+                                                AlertCardAction(
+                                                    label = "Conectar pasta",
+                                                    onClick = onConnectSafFolder,
+                                                    testTag = "home_tip_connect_folder",
+                                                ),
+                                            ),
+                                        visible = showEconomyTip,
+                                        onDismiss = {
+                                            dismissedKeys.value = dismissedKeys.value + "tip_economy"
+                                        },
+                                        cardTestTag = "home_tip_economy",
+                                        dismissTestTag = "home_tip_economy_dismiss",
                                     )
                                 }
-                                if (unreadNotificationCount > 0) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .padding(top = 6.dp, end = 6.dp)
-                                                .size(18.dp)
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.primary)
-                                                .testTag("home_notifications_badge"),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = if (unreadNotificationCount > 9) "9+" else unreadNotificationCount.toString(),
-                                            style = MaterialTheme.typography.labelSmall.tabularBold().copy(fontSize = 10.sp),
-                                            color = MaterialTheme.colorScheme.onPrimary,
-                                            maxLines = 1,
+                            }
+
+                            // 3. Visão dos arquivos (Gráficos) — Secondary tonal family
+                            item(key = "home_charts") {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    SectionHeader(
+                                        title = "Visão dos arquivos",
+                                        accentColor = MaterialTheme.colorScheme.secondary,
+                                    )
+                                    CategoryDonutChartCard(
+                                        usages = homeCharts.categoryUsages,
+                                        totalBytes = homeCharts.totalCategorizedBytes,
+                                        onEmptyAction = onConnectSafFolder,
+                                    )
+                                    WeeklyActivityChartCard(
+                                        points = homeCharts.weeklyActivity,
+                                        onEmptyAction = onImportFiles,
+                                    )
+                                    LargestFilesChartCard(
+                                        files = homeCharts.largestFiles,
+                                        onFileClick = onOpenRecentFile,
+                                        onEmptyAction = onImportFiles,
+                                    )
+                                }
+                            }
+
+                            // 4. Arquivos recentes — Primary / neutral tonal card
+                            item(key = "home_recent") {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    SectionHeader(
+                                        title = stringResource(R.string.home_recent_files),
+                                        accentColor = MaterialTheme.colorScheme.primary,
+                                    )
+                                    if (recentFiles.isEmpty()) {
+                                        ExpressiveEmptySectionCard(
+                                            iconRes = R.drawable.solar_history_outline,
+                                            shape = Flower6Shape,
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            onContainerColor = MaterialTheme.colorScheme.onSurface,
+                                            badgeColor = MaterialTheme.colorScheme.primary,
+                                            badgeIconColor = MaterialTheme.colorScheme.onPrimary,
+                                            title = stringResource(R.string.home_recent_empty_title),
+                                            subtitle = stringResource(R.string.home_recent_empty_subtitle),
+                                            actionLabel = stringResource(R.string.action_import_files),
+                                            onAction = onImportFiles,
+                                            tag = "home_recent_empty_card",
+                                        )
+                                    } else {
+                                        RecentFilesCard(
+                                            files = recentFiles,
+                                            onClickFile = onOpenRecentFile,
                                         )
                                     }
                                 }
                             }
-                        },
-                        windowInsets = WindowInsets.statusBars,
-                        colors =
-                            TopAppBarDefaults.topAppBarColors(
-                                containerColor = extended.headerCanvas,
-                                scrolledContainerColor = extended.headerCanvas,
-                                titleContentColor = MaterialTheme.colorScheme.onSurface,
-                                actionIconContentColor = MaterialTheme.colorScheme.onSurface,
-                            ),
-                    )
 
-                    // Fixed-height rotating greeting slot that collapses smoothly under the TopAppBar on scroll down
-                    val expandFraction = (1f - collapsedFraction).coerceIn(0f, 1f)
-                    Layout(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .background(extended.headerCanvas)
-                                .clipToBounds(),
-                        content = {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 24.dp, vertical = 6.dp)
-                                        .height(fixedGreetingHeight)
-                                        .graphicsLayer {
-                                            alpha = (1f - collapsedFraction * 1.45f).coerceIn(0f, 1f)
-                                        }
-                                        .pointerInput(messages.size) {
-                                            awaitEachGesture {
-                                                awaitFirstDown(requireUnconsumed = false)
-                                                isPaused = true
-                                                waitForUpOrCancellation()
-                                                isPaused = false
-                                            }
-                                        }
-                                        .testTag("home_rotating_message"),
-                            ) {
-                                DynamicGreetingSlot(
-                                    message = activeMessage,
-                                    animationsEnabled = animationsEnabled,
-                                    onChipClick = onOpenNotifications,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-                        },
-                    ) { measurables, constraints ->
-                        val placeable = measurables.first().measure(constraints.copy(minHeight = 0))
-                        val collapsedHeight = (placeable.height * expandFraction).toInt().coerceAtLeast(0)
-                        layout(constraints.maxWidth, collapsedHeight) {
-                            if (collapsedHeight > 0) {
-                                placeable.placeRelative(0, collapsedHeight - placeable.height)
-                            }
-                        }
-                    }
-
-                    ExpressivePullToRefreshBox(
-                        isRefreshing = isRefreshing,
-                        refreshSucceededEvent = refreshSucceededEvent,
-                        onRefresh = onRefresh,
-                        animationsEnabled = animationsEnabled,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                    ) {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
-                            verticalArrangement = Arrangement.spacedBy(24.dp),
-                        ) {
-
-                    // 2. Continuar de onde parou — Primary (Blue) tonal role
-                    item(key = "home_continue") {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            SectionHeader(
-                                title = stringResource(R.string.home_continue),
-                                accentColor = MaterialTheme.colorScheme.primary,
-                            )
-                            if (lastOpenedFile != null) {
-                                ContinueCard(
-                                    lastOpened = lastOpenedFile,
-                                    onClick = onOpenLastOpened,
-                                )
-                            } else {
-                                ConnectFolderEmptyCard(onConnectSafFolder = onConnectSafFolder)
-                            }
-                        }
-                    }
-
-                    // 3. Sugestões de limpeza — Tertiary (Violet/Lilac) tonal role
-                    item(key = "home_cleanup") {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            SectionHeader(
-                                title = stringResource(R.string.home_cleanup_suggestions),
-                                accentColor = MaterialTheme.colorScheme.tertiary,
-                            )
-                            if (homeSuggestions.isEmpty()) {
-                                ExpressiveEmptySectionCard(
-                                    iconRes = R.drawable.solar_check_circle_outline,
-                                    shape = Cookie12Shape,
-                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                    onContainerColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    badgeColor = MaterialTheme.colorScheme.tertiary,
-                                    badgeIconColor = MaterialTheme.colorScheme.onTertiary,
-                                    title = stringResource(R.string.home_cleanup_empty_title),
-                                    subtitle = stringResource(R.string.home_cleanup_empty_subtitle),
-                                    tag = "home_cleanup_empty_card",
-                                )
-                            } else {
-                                homeSuggestions.forEach { suggestion ->
-                                    CleanupSuggestionCard(
-                                        suggestion = suggestion,
-                                        onClick = { onOpenSuggestion(suggestion) },
+                            // 5. Categorias — Connected expressive strip with tonal family gradients
+                            item(key = "home_categories") {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                        SectionHeader(
+                                            title = stringResource(R.string.home_categories),
+                                            accentColor = MaterialTheme.colorScheme.secondary,
+                                        )
+                                    }
+                                    CategoryButtonGroupStrip(
+                                        countMap = countMap,
+                                        onOpenCategory = onOpenCategory,
                                     )
                                 }
                             }
                         }
                     }
+                }
 
-                    // 4. Visão dos arquivos (Gráficos) — Secondary (Teal) + Tertiary (Violet)
-                    item(key = "home_charts") {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            SectionHeader(
-                                title = "Visão dos arquivos",
-                                accentColor = MaterialTheme.colorScheme.secondary,
-                            )
-                            CategoryDonutChartCard(
-                                usages = homeCharts.categoryUsages,
-                                totalBytes = homeCharts.totalCategorizedBytes,
-                                onEmptyAction = onConnectSafFolder,
-                            )
-                            WeeklyActivityChartCard(
-                                points = homeCharts.weeklyActivity,
-                                onEmptyAction = onImportFiles,
-                            )
-                            LargestFilesChartCard(
-                                files = homeCharts.largestFiles,
-                                onFileClick = onOpenRecentFile,
-                                onEmptyAction = onImportFiles,
-                            )
-                        }
-                    }
+                // Fixed collapsible header: expanded (~202dp) at top, compact 64dp row on scroll
+                HomeCollapsibleHeader(
+                    activeMessage = activeMessage,
+                    todayChip = todayChip,
+                    unreadNotificationCount = unreadNotificationCount,
+                    collapseFraction = collapseFraction,
+                    blurState = blurState,
+                    blurEnabled = blurEnabled,
+                    fallbackCanvasColor = extended.headerCanvas,
+                    animationsEnabled = animationsEnabled,
+                    messageCount = messages.size,
+                    onPauseChanged = { isPaused = it },
+                    onOpenNotifications = onOpenNotifications,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            }
+        }
+    }
+}
 
-                    // 5. Arquivos recentes
-                    item(key = "home_recent") {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            SectionHeader(
-                                title = stringResource(R.string.home_recent_files),
-                                accentColor = MaterialTheme.colorScheme.primary,
-                            )
-                            if (recentFiles.isEmpty()) {
-                                ExpressiveEmptySectionCard(
-                                    iconRes = R.drawable.solar_history_outline,
-                                    shape = Flower6Shape,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    onContainerColor = MaterialTheme.colorScheme.onSurface,
-                                    badgeColor = MaterialTheme.colorScheme.primary,
-                                    badgeIconColor = MaterialTheme.colorScheme.onPrimary,
-                                    title = stringResource(R.string.home_recent_empty_title),
-                                    subtitle = stringResource(R.string.home_recent_empty_subtitle),
-                                    actionLabel = stringResource(R.string.action_import_files),
-                                    onAction = onImportFiles,
-                                    tag = "home_recent_empty_card",
-                                )
-                            } else {
-                                RecentFilesCard(
-                                    files = recentFiles,
-                                    onClickFile = onOpenRecentFile,
-                                )
-                            }
-                        }
-                    }
+@Composable
+private fun HomeCollapsibleHeader(
+    activeMessage: DynamicGreetingMessage,
+    todayChip: String,
+    unreadNotificationCount: Int,
+    collapseFraction: Float,
+    blurState: com.hellojuicystudio.gaveta.ui.components.BackdropBlurState,
+    blurEnabled: Boolean,
+    fallbackCanvasColor: Color,
+    animationsEnabled: Boolean,
+    messageCount: Int,
+    onPauseChanged: (Boolean) -> Unit,
+    onOpenNotifications: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val compactTitle =
+        remember(activeMessage.primaryTokens) {
+            activeMessage.primaryTokens.filterIsInstance<GreetingToken.Word>().joinToString(" ") { it.text }
+        }
+    val isCompact = collapseFraction >= 0.5f
 
-                    // 6. Categorias — Connected M3 Expressive ButtonGroup cluster with organic icons and bold counts
-                    item(key = "home_categories") {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                                SectionHeader(
-                                    title = stringResource(R.string.home_categories),
-                                    accentColor = MaterialTheme.colorScheme.secondary,
-                                )
-                            }
-                            CategoryButtonGroupStrip(
-                                countMap = countMap,
-                                onOpenCategory = onOpenCategory,
-                            )
-                        }
+    GavetaHeaderContainer(
+        blurState = blurState,
+        blurEnabled = blurEnabled,
+        fallbackCanvasColor = fallbackCanvasColor,
+        modifier = modifier,
+    ) {
+        if (!animationsEnabled) {
+            val bodyHeight = if (isCompact) GavetaCompactHeaderHeight else GavetaHomeExpandedHeaderHeight
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(bodyHeight)
+                        .padding(horizontal = 20.dp),
+            ) {
+                AnimatedContent(
+                    targetState = isCompact,
+                    transitionSpec = {
+                        fadeIn(tween(durationMillis = 100, delayMillis = 100)) togetherWith
+                            fadeOut(tween(durationMillis = 100))
+                    },
+                    label = "home_header_reduced_motion",
+                ) { compact ->
+                    if (compact) {
+                        HomeCompactHeaderContent(
+                            compactTitle = compactTitle,
+                            messageId = activeMessage.id,
+                            unreadNotificationCount = unreadNotificationCount,
+                            animationsEnabled = false,
+                            onOpenNotifications = onOpenNotifications,
+                        )
+                    } else {
+                        HomeExpandedHeaderContent(
+                            activeMessage = activeMessage,
+                            todayChip = todayChip,
+                            unreadNotificationCount = unreadNotificationCount,
+                            animationsEnabled = false,
+                            messageCount = messageCount,
+                            onPauseChanged = onPauseChanged,
+                            onOpenNotifications = onOpenNotifications,
+                        )
                     }
+                }
+            }
+        } else {
+            val bodyHeight = lerp(GavetaHomeExpandedHeaderHeight, GavetaCompactHeaderHeight, collapseFraction)
+            // Non-overlapping alpha windows: expanded fades out before compact fades in
+            val expandedAlpha = (1f - (collapseFraction / 0.45f)).coerceIn(0f, 1f)
+            val compactAlpha = ((collapseFraction - 0.55f) / 0.45f).coerceIn(0f, 1f)
+
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(bodyHeight)
+                        .padding(horizontal = 20.dp),
+            ) {
+                if (expandedAlpha > 0f) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { alpha = expandedAlpha },
+                    ) {
+                        HomeExpandedHeaderContent(
+                            activeMessage = activeMessage,
+                            todayChip = todayChip,
+                            unreadNotificationCount = unreadNotificationCount,
+                            animationsEnabled = true,
+                            messageCount = messageCount,
+                            onPauseChanged = onPauseChanged,
+                            onOpenNotifications = onOpenNotifications,
+                        )
                     }
-                        TopScrollFadeEdge(
-                            canvasColor = extended.headerCanvas,
-                            modifier = Modifier.align(Alignment.TopCenter),
+                }
+                if (compactAlpha > 0f) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { alpha = compactAlpha },
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        HomeCompactHeaderContent(
+                            compactTitle = compactTitle,
+                            messageId = activeMessage.id,
+                            unreadNotificationCount = unreadNotificationCount,
+                            animationsEnabled = true,
+                            onOpenNotifications = onOpenNotifications,
                         )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HomeCompactHeaderContent(
+    compactTitle: String,
+    messageId: String,
+    unreadNotificationCount: Int,
+    animationsEnabled: Boolean,
+    onOpenNotifications: () -> Unit,
+) {
+    val fadeDurationMs = if (animationsEnabled) 200 else 100
+    Row(
+        modifier = Modifier.fillMaxSize(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(40.dp)
+                    .clip(SquircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+                    .testTag("home_logo_circle"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "G",
+                style =
+                    MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 19.sp,
+                    ),
+                color = MaterialTheme.colorScheme.onPrimary,
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        AnimatedContent(
+            targetState = messageId to compactTitle,
+            contentKey = { it.first },
+            transitionSpec = {
+                fadeIn(tween(durationMillis = fadeDurationMs, delayMillis = fadeDurationMs)) togetherWith
+                    fadeOut(tween(durationMillis = fadeDurationMs))
+            },
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onOpenNotifications,
+                    )
+                    .testTag("home_rotating_message"),
+            label = "home_compact_greeting",
+        ) { (_, title) ->
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        GavetaHeaderTonalIconButton(
+            onClick = onOpenNotifications,
+            badgeCount = unreadNotificationCount,
+            badgeTestTag = "home_notifications_badge",
+            animationsEnabled = animationsEnabled,
+            modifier = Modifier.testTag("home_notifications_button"),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.solar_bell_outline),
+                contentDescription = stringResource(R.string.home_notifications),
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeExpandedHeaderContent(
+    activeMessage: DynamicGreetingMessage,
+    todayChip: String,
+    unreadNotificationCount: Int,
+    animationsEnabled: Boolean,
+    messageCount: Int,
+    onPauseChanged: (Boolean) -> Unit,
+    onOpenNotifications: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(top = 10.dp, bottom = 6.dp),
+    ) {
+        // Linha 1: Avatar "G" (56dp) + sino tonal (44dp visual em área de toque de 48dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(56.dp)
+                        .clip(SquircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .testTag("home_logo_circle"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "G",
+                    style =
+                        MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 26.sp,
+                        ),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
+            }
+
+            GavetaHeaderTonalIconButton(
+                onClick = onOpenNotifications,
+                badgeCount = unreadNotificationCount,
+                badgeTestTag = "home_notifications_badge",
+                animationsEnabled = animationsEnabled,
+                modifier = Modifier.testTag("home_notifications_button"),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.solar_bell_outline),
+                    contentDescription = stringResource(R.string.home_notifications),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Linhas 2 e 3: saudação e status rotativos em altura fixa (não deslocam o chip da linha 4)
+        ExpandedHeaderGreetingLines(
+            message = activeMessage,
+            animationsEnabled = animationsEnabled,
+            primaryTextColor = MaterialTheme.colorScheme.onSurface,
+            secondaryTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            accentColor = MaterialTheme.colorScheme.primary,
+            modifier =
+                Modifier
+                    .pointerInput(messageCount) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            onPauseChanged(true)
+                            waitForUpOrCancellation()
+                            onPauseChanged(false)
+                        }
+                    }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onOpenNotifications,
+                    )
+                    .testTag("home_rotating_message"),
+        )
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        // Linha 4: chip de data estático em AssistChip de pílula completa
+        AssistChip(
+            onClick = onOpenNotifications,
+            label = {
+                Text(
+                    text = todayChip,
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    painter = painterResource(R.drawable.solar_calendar_outline),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+            },
+            shape = CircleShape,
+            colors =
+                AssistChipDefaults.assistChipColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    leadingIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+            border = null,
+            modifier = Modifier.testTag("home_context_chip"),
+        )
     }
 }
 
@@ -751,12 +996,6 @@ private fun SectionHeader(
         )
     }
 }
-
-private fun DynamicGreetingMessage.primaryTextPlain(): String =
-    primaryTokens.filterIsInstance<GreetingToken.Word>().joinToString(" ") { it.text }
-
-private fun DynamicGreetingMessage.secondaryTextPlain(): String =
-    secondaryTokens.filterIsInstance<GreetingToken.Word>().joinToString(" ") { it.text }
 
 @Composable
 private fun ContinueCard(
@@ -865,6 +1104,7 @@ private fun ConnectFolderEmptyCard(onConnectSafFolder: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val titleStyle = rememberAnimatedCardTitleStyle(interactionSource, animationsEnabled)
+
     ElevatedCard(
         onClick = onConnectSafFolder,
         interactionSource = interactionSource,
@@ -1067,6 +1307,7 @@ private fun ExpressiveEmptySectionCard(
             .fillMaxWidth()
             .then(if (onAction != null) Modifier.expressivePressScale(interactionSource, animationsEnabled) else Modifier)
             .testTag(tag)
+
     if (onAction != null) {
         ElevatedCard(
             onClick = onAction,
@@ -1138,66 +1379,66 @@ private fun ExpressiveEmptySectionCardBody(
     animationsEnabled: Boolean,
     isPressed: Boolean,
     title: String,
-    titleStyle: androidx.compose.ui.text.TextStyle,
+    titleStyle: TextStyle,
     subtitle: String,
     actionLabel: String?,
     onAction: (() -> Unit)?,
 ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .expressiveDepthGradient(
-                        containerColor = containerColor,
-                        primaryColor = gradientPrimary,
-                        onPrimaryColor = gradientOnPrimary,
-                        isDark = isDark,
-                        animationsEnabled = animationsEnabled,
-                        isPressed = isPressed,
-                    )
-                    .padding(20.dp),
-            horizontalAlignment = Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            OrganicIconBadge(
-                iconRes = iconRes,
-                shape = shape,
-                containerColor = badgeColor,
-                iconTint = badgeIconColor,
-                sizeDp = 48,
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .expressiveDepthGradient(
+                    containerColor = containerColor,
+                    primaryColor = gradientPrimary,
+                    onPrimaryColor = gradientOnPrimary,
+                    isDark = isDark,
+                    animationsEnabled = animationsEnabled,
+                    isPressed = isPressed,
+                )
+                .padding(20.dp),
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        OrganicIconBadge(
+            iconRes = iconRes,
+            shape = shape,
+            containerColor = badgeColor,
+            iconTint = badgeIconColor,
+            sizeDp = 48,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = title,
+                style = titleStyle,
+                color = onContainerColor,
             )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = onContainerColor.copy(alpha = 0.80f),
+            )
+        }
+        if (actionLabel != null && onAction != null) {
+            FilledTonalButton(
+                onClick = onAction,
+                shape = CircleShape,
+                colors =
+                    ButtonDefaults.filledTonalButtonColors(
+                        containerColor = badgeColor.copy(alpha = 0.22f),
+                        contentColor = onContainerColor,
+                    ),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                modifier = Modifier.height(48.dp),
+            ) {
                 Text(
-                    text = title,
-                    style = titleStyle,
-                    color = onContainerColor,
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelLarge,
                 )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = onContainerColor.copy(alpha = 0.80f),
-                )
-            }
-            if (actionLabel != null && onAction != null) {
-                FilledTonalButton(
-                    onClick = onAction,
-                    shape = CircleShape,
-                    colors =
-                        ButtonDefaults.filledTonalButtonColors(
-                            containerColor = badgeColor.copy(alpha = 0.22f),
-                            contentColor = onContainerColor,
-                        ),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-                    modifier = Modifier.height(48.dp),
-                ) {
-                    Text(
-                        text = actionLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
             }
         }
     }
+}
 
 @Composable
 private fun RecentFilesCard(
@@ -1205,16 +1446,28 @@ private fun RecentFilesCard(
     onClickFile: (IndexedFileItem) -> Unit,
 ) {
     val extended = LocalGavetaColors.current
+    val animationsEnabled = rememberAnimationsEnabled()
     ElevatedCard(
         shape = LargeCardShape,
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        colors = CardDefaults.elevatedCardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
         modifier =
             Modifier
                 .fillMaxWidth()
                 .testTag("home_recent_files_card"),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .expressiveDepthGradient(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        primaryColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        onPrimaryColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        isDark = extended.isDark,
+                        animationsEnabled = animationsEnabled,
+                    ),
+        ) {
             files.forEachIndexed { index, indexed ->
                 if (index > 0) {
                     HorizontalDivider(
@@ -1222,7 +1475,6 @@ private fun RecentFilesCard(
                         modifier = Modifier.padding(horizontal = 20.dp),
                     )
                 }
-                val animationsEnabled = rememberAnimationsEnabled()
                 val interactionSource = remember { MutableInteractionSource() }
                 val titleStyle =
                     rememberAnimatedCardTitleStyle(
@@ -1301,6 +1553,7 @@ private fun CategoryButtonGroupStrip(
 ) {
     val entries = FileCategory.entries
     val animationsEnabled = rememberAnimationsEnabled()
+    val extended = LocalGavetaColors.current
 
     LazyRow(
         contentPadding = PaddingValues(horizontal = 20.dp),
@@ -1330,7 +1583,6 @@ private fun CategoryButtonGroupStrip(
                     bottomEnd = endRadius,
                 )
 
-            val extended = LocalGavetaColors.current
             Surface(
                 onClick = { onOpenCategory(category) },
                 interactionSource = interactionSource,

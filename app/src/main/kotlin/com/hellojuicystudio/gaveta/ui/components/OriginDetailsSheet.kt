@@ -124,6 +124,9 @@ fun OriginDetailsSheet(
             usedBytes > 0L &&
             enumeratedBytes == usedBytes
 
+    val hasOverlayHost = LocalOverlayBlurController.current != null
+    RegisterOverlayBlur(active = true)
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -131,7 +134,7 @@ fun OriginDetailsSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
-        scrimColor = Color.Black.copy(alpha = 0.46f),
+        scrimColor = if (hasOverlayHost) Color.Transparent else Color.Black.copy(alpha = 0.32f),
         dragHandle = {
             BottomSheetDefaults.DragHandle(
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),

@@ -2,9 +2,14 @@
 package com.hellojuicystudio.gaveta.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -318,12 +323,13 @@ private fun TokenFlowLine(
     iconSizeDp: Int,
     horizontalSpacingDp: Int,
     verticalSpacingDp: Int,
+    maxLines: Int = 2,
 ) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(horizontalSpacingDp.dp),
         verticalArrangement = Arrangement.spacedBy(verticalSpacingDp.dp, Alignment.CenterVertically),
-        maxLines = 2,
+        maxLines = maxLines,
     ) {
         tokens.forEachIndexed { localIdx, token ->
             val p = progressList.getOrNull(progressOffset + localIdx)?.value ?: 1f
@@ -342,6 +348,281 @@ private fun TokenFlowLine(
                         translationY = dy
                     }
 
+            when (token) {
+                is GreetingToken.Word -> {
+                    Text(
+                        text = token.text,
+                        style = if (token.highlighted) highlightStyle else baseStyle,
+                        color = if (token.highlighted) highlightColor else baseColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = tokenModifier,
+                    )
+                }
+                is GreetingToken.InlineIcon -> {
+                    Icon(
+                        painter = painterResource(token.resId),
+                        contentDescription = null,
+                        tint = if (token.highlighted) highlightColor else baseColor,
+                        modifier =
+                            tokenModifier
+                                .padding(horizontal = 1.dp)
+                                .size(iconSizeDp.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Compact fixed-height rotating greeting slot sized to live inside Home's 56dp floating pill.
+ * Keeps primary and secondary lines on single ellipsized rows so the pill never resizes.
+ * Respects reduced motion by performing fade-only transitions with no slide or stagger.
+ */
+@Composable
+fun CompactGreetingPillSlot(
+    message: DynamicGreetingMessage,
+    animationsEnabled: Boolean,
+    primaryColor: Color,
+    secondaryColor: Color,
+    highlightColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val slideOffsetPx = remember(density) { with(density) { 5.dp.toPx() } }
+
+    var currentMsg by remember { mutableStateOf(message) }
+    var outgoingMsg by remember { mutableStateOf<DynamicGreetingMessage?>(null) }
+    var transitionGen by remember { mutableStateOf(0) }
+
+    LaunchedEffect(message.id, animationsEnabled) {
+        if (currentMsg.id == message.id) return@LaunchedEffect
+        outgoingMsg = currentMsg
+        currentMsg = message
+        transitionGen++
+        delay(if (animationsEnabled) TOTAL_TRANSITION_MS.toLong() + 40L else 220L)
+        outgoingMsg = null
+    }
+
+    Box(
+        modifier = modifier.height(40.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val leaving = outgoingMsg
+        if (leaving != null) {
+            CompactAnimatedGreetingLayer(
+                key = "compact_out_${leaving.id}_$transitionGen",
+                message = leaving,
+                isEntering = false,
+                animate = transitionGen > 0,
+                motionEnabled = animationsEnabled,
+                slideOffsetPx = if (animationsEnabled) slideOffsetPx else 0f,
+                primaryColor = primaryColor,
+                secondaryColor = secondaryColor,
+                highlightColor = highlightColor,
+            )
+        }
+        CompactAnimatedGreetingLayer(
+            key = "compact_in_${currentMsg.id}_$transitionGen",
+            message = currentMsg,
+            isEntering = true,
+            animate = transitionGen > 0,
+            motionEnabled = animationsEnabled,
+            slideOffsetPx = if (animationsEnabled) slideOffsetPx else 0f,
+            primaryColor = primaryColor,
+            secondaryColor = secondaryColor,
+            highlightColor = highlightColor,
+        )
+    }
+}
+
+@Composable
+private fun CompactAnimatedGreetingLayer(
+    key: String,
+    message: DynamicGreetingMessage,
+    isEntering: Boolean,
+    animate: Boolean,
+    motionEnabled: Boolean,
+    slideOffsetPx: Float,
+    primaryColor: Color,
+    secondaryColor: Color,
+    highlightColor: Color,
+) {
+    val progress =
+        remember(key) {
+            Animatable(if (!animate) 1f else if (isEntering) 0f else 1f)
+        }
+
+    LaunchedEffect(key, animate, motionEnabled) {
+        if (!animate) return@LaunchedEffect
+        val target = if (isEntering) 1f else 0f
+        if (!motionEnabled) {
+            progress.animateTo(
+                targetValue = target,
+                animationSpec = tween(durationMillis = REDUCED_MOTION_FADE_MS),
+            )
+        } else {
+            progress.animateTo(
+                targetValue = target,
+                animationSpec = tween(durationMillis = 360, easing = GreetingEmphasizedEasing),
+            )
+        }
+    }
+
+    val p = progress.value
+    val dy =
+        if (!motionEnabled) {
+            0f
+        } else if (isEntering) {
+            (1f - p) * slideOffsetPx
+        } else {
+            -(1f - p) * slideOffsetPx
+        }
+
+    val primaryText =
+        remember(message.primaryTokens) {
+            message.primaryTokens.filterIsInstance<GreetingToken.Word>().joinToString(" ") { it.text }
+        }
+    val secondaryText =
+        remember(message.secondaryTokens) {
+            message.secondaryTokens.filterIsInstance<GreetingToken.Word>().joinToString(" ") { it.text }
+        }
+    val leadIconRes =
+        remember(message.primaryTokens, message.chipIconRes) {
+            message.primaryTokens.filterIsInstance<GreetingToken.InlineIcon>().firstOrNull()?.resId
+                ?: message.chipIconRes
+        }
+
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = p.coerceIn(0f, 1f)
+                    translationY = dy
+                },
+        verticalArrangement = Arrangement.Center,
+    ) {
+        androidx.compose.foundation.layout.Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (leadIconRes != null) {
+                Icon(
+                    painter = painterResource(leadIconRes),
+                    contentDescription = null,
+                    tint = if (message.isWarning) highlightColor else primaryColor.copy(alpha = 0.90f),
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+            Text(
+                text = primaryText,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = if (message.isWarning) highlightColor else primaryColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (secondaryText.isNotEmpty()) {
+            Text(
+                text = secondaryText,
+                style = MaterialTheme.typography.bodySmall,
+                color = secondaryColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * Fixed-height expanded greeting slot rendering ONLY line 2 (headlineLarge, bold)
+ * and line 3 (bodyLarge) so the static date AssistChip below never shifts position.
+ * Uses sequential AnimatedContent fade (200ms out, then 200ms in; 100ms under reduced motion)
+ * so two messages are never visible at the same time.
+ */
+@Composable
+fun ExpandedHeaderGreetingLines(
+    message: DynamicGreetingMessage,
+    animationsEnabled: Boolean,
+    primaryTextColor: Color,
+    secondaryTextColor: Color,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val fadeDurationMs = if (animationsEnabled) 200 else 100
+
+    AnimatedContent(
+        targetState = message,
+        contentKey = { it.id },
+        transitionSpec = {
+            (fadeIn(animationSpec = tween(durationMillis = fadeDurationMs, delayMillis = fadeDurationMs)) togetherWith
+                fadeOut(animationSpec = tween(durationMillis = fadeDurationMs)))
+                .using(SizeTransform(clip = true))
+        },
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(68.dp),
+        contentAlignment = Alignment.CenterStart,
+        label = "expanded_header_greeting",
+    ) { active ->
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            StaticGreetingTokenLine(
+                tokens = active.primaryTokens,
+                baseStyle = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                highlightStyle = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                baseColor = primaryTextColor,
+                highlightColor = accentColor,
+                iconSizeDp = 22,
+                horizontalSpacingDp = 8,
+                verticalSpacingDp = 2,
+                maxLines = 1,
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            StaticGreetingTokenLine(
+                tokens = active.secondaryTokens,
+                baseStyle = MaterialTheme.typography.bodyLarge,
+                highlightStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                baseColor = secondaryTextColor,
+                highlightColor = accentColor,
+                iconSizeDp = 18,
+                horizontalSpacingDp = 5,
+                verticalSpacingDp = 2,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StaticGreetingTokenLine(
+    tokens: List<GreetingToken>,
+    baseStyle: androidx.compose.ui.text.TextStyle,
+    highlightStyle: androidx.compose.ui.text.TextStyle,
+    baseColor: Color,
+    highlightColor: Color,
+    iconSizeDp: Int,
+    horizontalSpacingDp: Int,
+    verticalSpacingDp: Int,
+    maxLines: Int = 1,
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(horizontalSpacingDp.dp),
+        verticalArrangement = Arrangement.spacedBy(verticalSpacingDp.dp, Alignment.CenterVertically),
+        maxLines = maxLines,
+    ) {
+        tokens.forEach { token ->
+            val tokenModifier = Modifier.align(Alignment.CenterVertically)
             when (token) {
                 is GreetingToken.Word -> {
                     Text(

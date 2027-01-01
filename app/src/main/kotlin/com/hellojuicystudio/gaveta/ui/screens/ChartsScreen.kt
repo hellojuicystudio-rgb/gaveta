@@ -7,31 +7,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.lerp as lerpTextStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hellojuicystudio.gaveta.R
 import com.hellojuicystudio.gaveta.data.Formatters
@@ -39,17 +27,20 @@ import com.hellojuicystudio.gaveta.data.HomeChartInsights
 import com.hellojuicystudio.gaveta.data.IndexedFileItem
 import com.hellojuicystudio.gaveta.ui.components.CategoryDonutChartCard
 import com.hellojuicystudio.gaveta.ui.components.ExpressivePullToRefreshBox
+import com.hellojuicystudio.gaveta.ui.components.GavetaStandardCollapsibleHeader
+import com.hellojuicystudio.gaveta.ui.components.GavetaStandardExpandedHeaderHeight
 import com.hellojuicystudio.gaveta.ui.components.LargestFilesChartCard
-import com.hellojuicystudio.gaveta.ui.components.TopScrollFadeEdge
 import com.hellojuicystudio.gaveta.ui.components.WeeklyActivityChartCard
+import com.hellojuicystudio.gaveta.ui.components.backdropBlurSource
+import com.hellojuicystudio.gaveta.ui.components.rememberAnimationsEnabled
+import com.hellojuicystudio.gaveta.ui.components.rememberBackdropBlurState
+import com.hellojuicystudio.gaveta.ui.components.rememberHeaderCollapseFraction
 import com.hellojuicystudio.gaveta.ui.theme.LocalGavetaColors
 
 /**
- * Dedicated Gráficos tab replacing the former technical Armazenamento screen in the dock.
- * Displays visual category distribution, weekly activity, and largest files using the same
- * charcoal canvas, pure-black dock, and collapsing Material 3 TopAppBar as Home and Files.
+ * Dedicated Gráficos tab displaying visual category distribution, weekly activity, and largest
+ * files with the standardized collapsible header container and RenderEffect backdrop blur.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChartsScreen(
     homeCharts: HomeChartInsights,
@@ -59,11 +50,16 @@ fun ChartsScreen(
     isRefreshing: Boolean,
     refreshSucceededEvent: Int,
     onRefresh: () -> Unit,
+    blurEnabled: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val extended = LocalGavetaColors.current
+    val animationsEnabled = rememberAnimationsEnabled()
     val listState = rememberLazyListState()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val blurState = rememberBackdropBlurState()
+    val collapseFraction = rememberHeaderCollapseFraction(listState)
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val headerClearance = statusBarTop + GavetaStandardExpandedHeaderHeight + 16.dp
 
     val defaultSubtitle = stringResource(R.string.charts_subtitle_default)
     val subtitle =
@@ -75,86 +71,49 @@ fun ChartsScreen(
             }
         }
 
+    val screenCanvas = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
     Column(
         modifier =
             modifier
                 .fillMaxSize()
                 .background(extended.dockContainer),
     ) {
-        Surface(
+        SurfaceBox(
+            backgroundColor = screenCanvas,
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .weight(1f),
-            shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp),
-            color = extended.headerCanvas,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
         ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.TopCenter,
+            ExpressivePullToRefreshBox(
+                isRefreshing = isRefreshing,
+                refreshSucceededEvent = refreshSucceededEvent,
+                onRefresh = onRefresh,
+                animationsEnabled = animationsEnabled,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .backdropBlurSource(blurState, blurEnabled),
             ) {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .widthIn(max = 640.dp)
-                            .nestedScroll(scrollBehavior.nestedScrollConnection),
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
-                    val collapseFraction = scrollBehavior.state.collapsedFraction.coerceIn(0f, 1f)
-                    val animatedTitleStyle =
-                        lerpTextStyle(
-                            start = MaterialTheme.typography.headlineLarge,
-                            stop = MaterialTheme.typography.titleLarge,
-                            fraction = collapseFraction,
-                        )
-                    LargeFlexibleTopAppBar(
-                        title = {
-                            Text(
-                                text = stringResource(R.string.charts_title),
-                                style = animatedTitleStyle,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        subtitle = {
-                            Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        windowInsets = WindowInsets.statusBars,
-                        colors =
-                            TopAppBarDefaults.topAppBarColors(
-                                containerColor = extended.headerCanvas,
-                                scrolledContainerColor = extended.headerCanvas,
-                                titleContentColor = MaterialTheme.colorScheme.onSurface,
-                                subtitleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                actionIconContentColor = MaterialTheme.colorScheme.onSurface,
-                            ),
-                        scrollBehavior = scrollBehavior,
-                    )
-
-                    ExpressivePullToRefreshBox(
-                        isRefreshing = isRefreshing,
-                        refreshSucceededEvent = refreshSucceededEvent,
-                        onRefresh = onRefresh,
+                    LazyColumn(
+                        state = listState,
                         modifier =
                             Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
+                                .widthIn(max = 640.dp)
+                                .fillMaxSize(),
+                        contentPadding =
+                            PaddingValues(
+                                start = 20.dp,
+                                end = 20.dp,
+                                top = headerClearance,
+                                bottom = 28.dp,
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
                         item(key = "charts_donut") {
                             CategoryDonutChartCard(
                                 usages = homeCharts.categoryUsages,
@@ -175,14 +134,41 @@ fun ChartsScreen(
                                 onEmptyAction = onImportFiles,
                             )
                         }
-                        }
-                        TopScrollFadeEdge(
-                            canvasColor = extended.headerCanvas,
-                            modifier = Modifier.align(Alignment.TopCenter),
-                        )
                     }
                 }
             }
+
+            GavetaStandardCollapsibleHeader(
+                title = stringResource(R.string.charts_title),
+                subtitle = subtitle,
+                collapseFraction = collapseFraction,
+                animationsEnabled = animationsEnabled,
+                blurState = blurState,
+                blurEnabled = blurEnabled,
+                fallbackCanvasColor = screenCanvas,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         }
+    }
+}
+
+@Composable
+private fun SurfaceBox(
+    backgroundColor: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) {
+    androidx.compose.material3.Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp),
+        color = backgroundColor,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter,
+            content = content,
+        )
     }
 }

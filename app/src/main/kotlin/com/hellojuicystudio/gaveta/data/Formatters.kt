@@ -59,7 +59,7 @@ object Formatters {
     private val AUDIO_EXTS = setOf("mp3", "wav", "ogg", "flac", "m4a", "aac", "opus")
     private val ARCHIVE_EXTS = setOf("zip", "tar", "gz", "7z", "rar", "xz", "bz2")
     private val DOC_EXTS =
-        setOf("pdf", "txt", "md", "csv", "json", "xml", "doc", "docx", "odt", "xls", "xlsx", "ppt", "pptx", "rtf")
+        setOf("pdf", "txt", "md", "html", "htm", "csv", "json", "xml", "doc", "docx", "odt", "xls", "xlsx", "ppt", "pptx", "rtf")
     private val ARCHIVE_MIMES =
         setOf("application/zip", "application/x-tar", "application/gzip", "application/x-7z-compressed")
 }

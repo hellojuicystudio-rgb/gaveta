@@ -26,11 +26,11 @@ Este arquivo registra fontes de assets e dependências planejadas ou incorporada
 - **Origem:** [github.com/rsms/inter](https://github.com/rsms/inter).
 - **Licença:** SIL Open Font License 1.1 (SIL OFL 1.1).
 - **Arquivo de licença no Gaveta:** quando os arquivos da fonte forem incorporados, manter o arquivo upstream `LICENSE.txt` com esse nome exato em `third_party/inter/LICENSE.txt`, sem renomear.
-- **Estado:** fonte aprovada pelo titular em 2026-12-29. Nenhum arquivo de fonte foi incluído ao repositório. Ao incorporar, registrar aqui a versão, o arquivo exato usado e eventuais modificações.
+- **Estado:** fonte incorporada ao app em versão v21 (arquivos estáticos `res/font/inter.ttf` 400, `inter_medium.ttf` 500, `inter_semibold.ttf` 600 e `inter_bold.ttf` 700) via Google Fonts.
 
-## Roboto Flex — fonte variável incorporada ao app
+## Roboto Flex — substituída por Inter
 
-- **Uso:** tipografia variável com eixos de peso (`wght`) e largura (`wdth`) para títulos, cards, textos de apoio e números tabulares (`res/font/roboto_flex.ttf`).
+- **Estado:** substituída pela família Inter na tipografia ativa do app; arquivo `res/font/roboto_flex.ttf` mantido sem uso ou removível.
 - **Autor/copyright:** Google / The Roboto Project Authors.
 - **Licença:** SIL Open Font License 1.1 (SIL OFL 1.1).
 - **Origem:** Google Fonts (via `font-util`).

@@ -58,10 +58,10 @@ private val LightExtendedColors =
         statusInfoText = GavetaStatusInfoText,
     )
 
-// Dark mode: pure black dock (#000000), charcoal canvas (#1C1C1E), Expressive blue/teal/violet tonal roles
+// Dark mode (default): dark surfaceContainer canvas, tonal family cards, pure black dock
 private val DarkExtendedColors =
     GavetaExtendedColors(
-        headerCanvas = GavetaDarkCanvas,
+        headerCanvas = GavetaDarkSurfaceContainer,
         contentSheet = GavetaDarkCard,
         dockContainer = GavetaDockBlack,
         dockSurface = GavetaDarkCanvas,
@@ -89,10 +89,10 @@ private val LightColors =
         onPrimary = GavetaBlueOnPrimaryLight,
         primaryContainer = GavetaBluePrimaryContainerLight,
         onPrimaryContainer = GavetaBlueOnPrimaryContainerLight,
-        secondary = GavetaTealPrimaryLight,
-        onSecondary = GavetaTealOnPrimaryLight,
-        secondaryContainer = GavetaTealContainerLight,
-        onSecondaryContainer = GavetaOnTealContainerLight,
+        secondary = GavetaSecondaryPrimaryLight,
+        onSecondary = GavetaSecondaryOnPrimaryLight,
+        secondaryContainer = GavetaSecondaryContainerLight,
+        onSecondaryContainer = GavetaOnSecondaryContainerLight,
         tertiary = GavetaVioletPrimaryLight,
         onTertiary = GavetaVioletOnPrimaryLight,
         tertiaryContainer = GavetaVioletContainerLight,
@@ -101,6 +101,9 @@ private val LightColors =
         onBackground = GavetaLightText,
         surface = GavetaLightSurface,
         onSurface = GavetaLightText,
+        surfaceDim = GavetaLightSurfaceContainerHigh,
+        surfaceBright = GavetaLightSurface,
+        surfaceContainerLowest = GavetaLightSurface,
         surfaceContainerLow = GavetaLightSurfaceContainerLow,
         surfaceContainer = GavetaLightSurfaceContainer,
         surfaceContainerHigh = GavetaLightSurfaceContainerHigh,
@@ -121,18 +124,21 @@ private val DarkColors =
         onPrimary = GavetaBlueOnPrimaryDark,
         primaryContainer = GavetaBluePrimaryContainerDark,
         onPrimaryContainer = GavetaBlueOnPrimaryContainerDark,
-        secondary = GavetaTealPrimaryDark,
-        onSecondary = GavetaTealOnPrimaryDark,
-        secondaryContainer = GavetaTealContainerDark,
-        onSecondaryContainer = GavetaOnTealContainerDark,
+        secondary = GavetaSecondaryPrimaryDark,
+        onSecondary = GavetaSecondaryOnPrimaryDark,
+        secondaryContainer = GavetaSecondaryContainerDark,
+        onSecondaryContainer = GavetaOnSecondaryContainerDark,
         tertiary = GavetaVioletPrimaryDark,
         onTertiary = GavetaVioletOnPrimaryDark,
         tertiaryContainer = GavetaVioletContainerDark,
         onTertiaryContainer = GavetaOnVioletContainerDark,
-        background = GavetaDarkCanvas,
+        background = GavetaDarkSurfaceContainer,
         onBackground = GavetaDarkTextPrimary,
         surface = GavetaDarkCard,
         onSurface = GavetaDarkTextPrimary,
+        surfaceDim = GavetaDarkCanvas,
+        surfaceBright = GavetaDarkElevated,
+        surfaceContainerLowest = GavetaDarkCanvas,
         surfaceContainerLow = GavetaDarkSurfaceContainerLow,
         surfaceContainer = GavetaDarkSurfaceContainer,
         surfaceContainerHigh = GavetaDarkSurfaceContainerHigh,
@@ -173,7 +179,7 @@ fun GavetaTheme(
             ThemeMode.DARK -> true
         }
 
-    // Dynamic color intentionally disabled for fixed Material 3 Expressive palette
+    // Dynamic color intentionally disabled so system colors never override the chosen theme
     val colorScheme = if (darkTheme) DarkColors else LightColors
     val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
 

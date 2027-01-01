@@ -818,6 +818,12 @@ class DefaultStorageRepository(
             if (!isValidName(name)) return@withContext GavetaResult.Failure(StorageError.InvalidName)
             val baseName = name.trim()
             val cleanName = if (baseName.contains('.')) baseName else "$baseName.txt"
+            val mimeType =
+                when {
+                    cleanName.endsWith(".md", ignoreCase = true) -> "text/markdown"
+                    cleanName.endsWith(".html", ignoreCase = true) || cleanName.endsWith(".htm", ignoreCase = true) -> "text/html"
+                    else -> "text/plain"
+                }
             try {
                 if (sourceId == privateSourceId) {
                     val parent = resolvePrivateFile(parentId) ?: return@withContext GavetaResult.Failure(StorageError.NotFound)
@@ -847,14 +853,14 @@ class DefaultStorageRepository(
                                 type = FileItemType.FILE,
                                 sizeBytes = bytes.size.toLong(),
                                 modifiedAt = Instant.now(),
-                                mimeType = "text/plain",
+                                mimeType = mimeType,
                             ),
                         )
                     }
                 }
                 val parentDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentDocId)
                 val created =
-                    DocumentsContract.createDocument(resolver, parentDocUri, "text/plain", cleanName)
+                    DocumentsContract.createDocument(resolver, parentDocUri, mimeType, cleanName)
                         ?: return@withContext GavetaResult.Failure(StorageError.UnsupportedOperation)
                 resolver.openOutputStream(created)?.use { it.write(bytes) }
                     ?: return@withContext GavetaResult.Failure(StorageError.IoFailure)
@@ -868,7 +874,7 @@ class DefaultStorageRepository(
                         type = FileItemType.FILE,
                         sizeBytes = bytes.size.toLong(),
                         modifiedAt = Instant.now(),
-                        mimeType = "text/plain",
+                        mimeType = mimeType,
                     ),
                 )
             } catch (_: SecurityException) {

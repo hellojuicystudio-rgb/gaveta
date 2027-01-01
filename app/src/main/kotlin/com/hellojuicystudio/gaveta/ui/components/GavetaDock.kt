@@ -2,7 +2,6 @@
 package com.hellojuicystudio.gaveta.ui.components
 
 import android.animation.ValueAnimator
-import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -77,7 +76,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
@@ -157,6 +155,7 @@ fun GavetaDockContainer(
     onImportFiles: () -> Unit,
     onConnectSaf: () -> Unit,
     blurEnabled: Boolean = false,
+    blurState: BackdropBlurState? = null,
     modifier: Modifier = Modifier,
 ) {
     val extended = LocalGavetaColors.current
@@ -207,22 +206,15 @@ fun GavetaDockContainer(
                 .fillMaxWidth()
                 .clip(FixedDockShape),
     ) {
-        if (blurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Box(
-                modifier =
-                    Modifier
-                        .matchParentSize()
-                        .blur(24.dp)
-                        .background(Color.Black.copy(alpha = 0.85f)),
-            )
-        } else {
-            Box(
-                modifier =
-                    Modifier
-                        .matchParentSize()
-                        .background(extended.dockContainer),
-            )
-        }
+        FloatingPillBackdrop(
+            blurState = blurState,
+            blurEnabled = blurEnabled,
+            fallbackCanvasColor = extended.dockContainer,
+            shape = FixedDockShape,
+            overlayColor = extended.dockContainer.copy(alpha = 0.85f),
+            solidFallbackColor = extended.dockContainer,
+            modifier = Modifier.matchParentSize(),
+        )
         Box(
             modifier =
                 Modifier
@@ -284,6 +276,8 @@ fun GavetaDockContainer(
                                     searchError = searchError,
                                     enabled = isSearchInteractive,
                                     animationsEnabled = animationsEnabled,
+                                    blurEnabled = blurEnabled,
+                                    blurState = blurState,
                                     accentColor = extended.dockTileAccent,
                                     dockSurfaceColor = extended.dockSurface,
                                     dockBorderColor = extended.dockBorder,
@@ -314,7 +308,7 @@ fun GavetaDockContainer(
 
                 // Material 3 NavigationBar + NavigationBarItem with centered fixed + / X pill
                 NavigationBar(
-                    containerColor = extended.dockContainer,
+                    containerColor = Color.Transparent,
                     contentColor = Color.White,
                     tonalElevation = 0.dp,
                     windowInsets = WindowInsets(0.dp),
@@ -521,6 +515,8 @@ private fun ExpandableDockSearchSlot(
     searchError: String?,
     enabled: Boolean,
     animationsEnabled: Boolean,
+    blurEnabled: Boolean,
+    blurState: BackdropBlurState?,
     accentColor: Color,
     dockSurfaceColor: Color,
     dockBorderColor: Color,
@@ -599,11 +595,7 @@ private fun ExpandableDockSearchSlot(
         val placeholderText = stringResource(R.string.dock_search_placeholder)
 
         // Fixed full-width 56dp pill above the dock (no hide/shrink on scroll)
-        Surface(
-            shape = CircleShape,
-            color = dockSurfaceColor,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
+        Box(
             modifier =
                 Modifier
                     .fillMaxWidth()
@@ -615,14 +607,23 @@ private fun ExpandableDockSearchSlot(
                     )
                     .testTag("dock_search_bar"),
         ) {
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(56.dp)
-                            .clipToBounds(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+            FloatingPillBackdrop(
+                blurState = blurState,
+                blurEnabled = blurEnabled,
+                fallbackCanvasColor = dockSurfaceColor,
+                shape = CircleShape,
+                overlayColor = dockSurfaceColor.copy(alpha = 0.85f),
+                solidFallbackColor = dockSurfaceColor,
+                modifier = Modifier.matchParentSize(),
+            )
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .clipToBounds(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                     // Fixed 18dp start offset + 20dp icon = exact center of 56x56dp compact pill and unchanged when expanded
                     Box(
                         modifier =

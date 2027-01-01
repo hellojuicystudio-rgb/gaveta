@@ -48,6 +48,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -73,12 +75,18 @@ import com.hellojuicystudio.gaveta.ui.components.DOCK_EXPAND_DURATION_MS
 import com.hellojuicystudio.gaveta.ui.components.DockEaseOutEasing
 import com.hellojuicystudio.gaveta.ui.components.EmphasizedEasing
 import com.hellojuicystudio.gaveta.ui.components.GavetaDockContainer
+import com.hellojuicystudio.gaveta.ui.components.LocalMenuBackdropState
+import com.hellojuicystudio.gaveta.ui.components.LocalMenuBlurEnabled
 import com.hellojuicystudio.gaveta.ui.components.NoteEditorSheet
 import com.hellojuicystudio.gaveta.ui.components.NotificationsSheet
 import com.hellojuicystudio.gaveta.ui.components.OriginDetailsSheet
+import com.hellojuicystudio.gaveta.ui.components.OverlayBlurHost
 import com.hellojuicystudio.gaveta.ui.components.REDUCED_MOTION_FADE_MS
+import com.hellojuicystudio.gaveta.ui.components.RegisterOverlayBlur
 import com.hellojuicystudio.gaveta.ui.components.SCREEN_TRANSITION_MS
+import com.hellojuicystudio.gaveta.ui.components.backdropBlurSource
 import com.hellojuicystudio.gaveta.ui.components.rememberAnimationsEnabled
+import com.hellojuicystudio.gaveta.ui.components.rememberBackdropBlurState
 import com.hellojuicystudio.gaveta.ui.screens.BrowserScreen
 import com.hellojuicystudio.gaveta.ui.screens.ChartsScreen
 import com.hellojuicystudio.gaveta.ui.screens.HomeScreen
@@ -156,8 +164,6 @@ fun GavetaApp(viewModel: GavetaViewModel) {
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
-            val windowBg = if (effectiveDark) 0xFF1C1C1E.toInt() else 0xFFF4F6F9.toInt()
-            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(windowBg))
             val controller = WindowCompat.getInsetsController(window, view)
             controller.isAppearanceLightStatusBars = !effectiveDark
             controller.isAppearanceLightNavigationBars = false
@@ -166,21 +172,211 @@ fun GavetaApp(viewModel: GavetaViewModel) {
 
     GavetaTheme(themeMode = state.themeMode) {
         val extended = LocalGavetaColors.current
+        val isBlurEnabled = state.blurState.isEnabled && state.blurState.isSupported
+        val dockBlurState = rememberBackdropBlurState()
+        val windowBgColor = MaterialTheme.colorScheme.background.toArgb()
 
-        // Vertical Column ensures main content, scrim, and bottom Dock/Sheet never overlap.
-        // As the Dock shrinks or the Sheet expands, the weight(1f) content area rises/lowers seamlessly.
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(extended.dockContainer),
+        if (!view.isInEditMode) {
+            SideEffect {
+                val window = (view.context as? Activity)?.window ?: return@SideEffect
+                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(windowBgColor))
+            }
+        }
+
+        // OverlayBlurHost blurs/dims root screen only behind modal sheets and dialogs;
+        // dropdown menus never register here and blur strictly their own menu area.
+        CompositionLocalProvider(
+            LocalMenuBackdropState provides dockBlurState,
+            LocalMenuBlurEnabled provides isBlurEnabled,
         ) {
-            Box(
+        OverlayBlurHost(
+            blurEnabled = isBlurEnabled,
+            modifier = Modifier.fillMaxSize(),
+            overlays = {
+                if (state.isNotificationsSheetOpen) {
+                    NotificationsSheet(
+                        notifications = state.notifications,
+                        unreadCount = state.unreadNotificationCount,
+                        onDismissSheet = viewModel::closeNotificationsSheet,
+                        onMarkAllRead = viewModel::markAllNotificationsRead,
+                        onDismissNotification = viewModel::dismissNotification,
+                        onActionClick = { notification ->
+                            viewModel.handleNotificationAction(
+                                notification = notification,
+                                onReconnectSaf = { safTreeLauncher.launch(null) },
+                            )
+                        },
+                    )
+                }
+
+                state.originDetailsSource?.let { source ->
+                    val matchingVolume = state.overview?.volumes?.find { it.sourceId == source.sourceId }
+                    val matchingSummary = state.overview?.summaries?.find { it.sourceId == source.sourceId }
+                    OriginDetailsSheet(
+                        source = source,
+                        volume = matchingVolume,
+                        summary = matchingSummary,
+                        onDismiss = viewModel::closeOriginDetails,
+                        onImportFiles = {
+                            viewModel.closeOriginDetails()
+                            importDocsLauncher.launch(arrayOf("*/*"))
+                        },
+                    )
+                }
+
+                if (state.showNewFolderDialog) {
+                    RegisterOverlayBlur(active = true)
+                    NameInputDialog(
+                        title = stringResource(R.string.action_create_folder),
+                        initialValue = "",
+                        label = "Nome da pasta",
+                        confirmLabel = "Criar",
+                        onConfirm = viewModel::createFolder,
+                        onDismiss = viewModel::dismissNewFolderDialog,
+                    )
+                }
+
+                state.renameTarget?.let { target ->
+                    RegisterOverlayBlur(active = true)
+                    NameInputDialog(
+                        title = stringResource(R.string.action_rename),
+                        initialValue = target.name,
+                        label = "Novo nome",
+                        confirmLabel = "Salvar",
+                        onConfirm = viewModel::confirmRename,
+                        onDismiss = viewModel::dismissRename,
+                    )
+                }
+
+                if (state.deleteConfirmTargets.isNotEmpty()) {
+                    RegisterOverlayBlur(active = true)
+                    AlertDialog(
+                        onDismissRequest = viewModel::dismissDelete,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        title = { Text(stringResource(R.string.delete_confirm_title)) },
+                        text = {
+                            Text(
+                                "${stringResource(R.string.delete_confirm_message)}\n\n" +
+                                    "Itens: ${state.deleteConfirmTargets.size}",
+                            )
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = viewModel::confirmDelete,
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                                modifier = Modifier.testTag("confirm_delete_button"),
+                            ) {
+                                Text(stringResource(R.string.action_delete))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = viewModel::dismissDelete) {
+                                Text(stringResource(R.string.action_cancel))
+                            }
+                        },
+                    )
+                }
+
+                state.transferDialog?.let { transfer ->
+                    RegisterOverlayBlur(active = true)
+                    AlertDialog(
+                        onDismissRequest = viewModel::dismissTransfer,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        title = {
+                            Text(
+                                if (transfer.mode == TransferMode.MOVE) {
+                                    stringResource(R.string.move_confirm_title)
+                                } else {
+                                    "Escolher destino para cópia"
+                                },
+                            )
+                        },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (transfer.mode == TransferMode.MOVE) {
+                                    Text(
+                                        text = stringResource(R.string.move_confirm_message),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                                state.sources.forEach { source ->
+                                    Surface(
+                                        onClick = { viewModel.confirmTransfer(source) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.solar_folder_outline),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(10.dp))
+                                            Text(source.label, style = MaterialTheme.typography.titleMedium)
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {},
+                        dismissButton = {
+                            TextButton(onClick = viewModel::dismissTransfer) {
+                                Text(stringResource(R.string.action_cancel))
+                            }
+                        },
+                    )
+                }
+
+                state.textPreview?.let { preview ->
+                    RegisterOverlayBlur(active = true)
+                    AlertDialog(
+                        onDismissRequest = viewModel::dismissTextPreview,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        title = { Text(preview.title) },
+                        text = {
+                            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                                Text(
+                                    text = preview.content.ifEmpty { "(Arquivo vazio)" },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = viewModel::dismissTextPreview) {
+                                Text(stringResource(R.string.action_close))
+                            }
+                        },
+                    )
+                }
+            },
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+            // Vertical Column ensures main content, scrim, and bottom Dock/Sheet never overlap.
+            // As the Dock shrinks or the Sheet expands, the weight(1f) content area rises/lowers seamlessly.
+            Column(
                 modifier =
                     Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+                        .fillMaxSize()
+                        .background(extended.dockContainer),
             ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .backdropBlurSource(dockBlurState, isBlurEnabled),
+                ) {
                 val transitionOffsetPx = with(LocalDensity.current) { 8.dp.roundToPx() }
                 AnimatedContent(
                     targetState = state.currentTab,
@@ -219,6 +415,7 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                                 isRefreshing = state.isRefreshing,
                                 refreshSucceededEvent = state.refreshSucceededEvent,
                                 onRefresh = viewModel::pullToRefresh,
+                                blurEnabled = isBlurEnabled,
                             )
                         GavetaTab.FILES ->
                             AnimatedContent(
@@ -237,10 +434,17 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                                 if (showingNotes) {
                                     NotesScreen(
                                         notes = state.notes,
+                                        collections = state.noteCollections,
                                         isLoading = state.isLoadingNotes,
                                         selectedFileIds = state.selectedFileIds,
                                         sortOption = state.notesSortOption,
+                                        unreadNotificationCount = state.unreadNotificationCount,
                                         onChangeSort = viewModel::setNotesSortOption,
+                                        onOpenNotifications = viewModel::openNotificationsSheet,
+                                        onOpenCollectionFolder = viewModel::openFolderFromNotes,
+                                        onOpenFilesRoot = viewModel::returnToFilesRoot,
+                                        onRenameFolder = viewModel::requestRename,
+                                        onDeleteFolder = { viewModel.requestDelete(listOf(it)) },
                                         onBack = viewModel::closeNotesScreen,
                                         onOpenNote = viewModel::openExistingNote,
                                         onNewNote = viewModel::openNewNoteDialog,
@@ -248,6 +452,7 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                                         onSelectAll = viewModel::selectAllVisible,
                                         onClearSelection = viewModel::clearSelection,
                                         onDeleteSelected = viewModel::requestDelete,
+                                        blurEnabled = isBlurEnabled,
                                     )
                                 } else {
                                     BrowserScreen(
@@ -286,6 +491,7 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                                         onDelete = viewModel::requestDelete,
                                         selectedItemsProvider = viewModel::selectedItems,
                                         previewLoader = viewModel.previewLoader,
+                                        blurEnabled = isBlurEnabled,
                                     )
                                 }
                             }
@@ -298,6 +504,7 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                                 isRefreshing = state.isRefreshing,
                                 refreshSucceededEvent = state.refreshSucceededEvent,
                                 onRefresh = viewModel::pullToRefresh,
+                                blurEnabled = isBlurEnabled,
                             )
                         GavetaTab.SETTINGS ->
                             SettingsScreen(
@@ -309,6 +516,7 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                                 onToggleBlur = viewModel::setBlurEnabled,
                                 onTogglePrereleases = viewModel::setIncludePrereleases,
                                 onCheckUpdates = viewModel::checkUpdates,
+                                blurEnabled = isBlurEnabled,
                             )
                     }
                 }
@@ -425,53 +633,16 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                     viewModel.requestCloseDockSheet()
                     safTreeLauncher.launch(null)
                 },
-                blurEnabled = state.blurState.isEnabled && state.blurState.isSupported,
+                blurEnabled = isBlurEnabled,
+                blurState = dockBlurState,
             )
         }
 
-        if (state.isNotificationsSheetOpen) {
-            NotificationsSheet(
-                notifications = state.notifications,
-                unreadCount = state.unreadNotificationCount,
-                onDismissSheet = viewModel::closeNotificationsSheet,
-                onMarkAllRead = viewModel::markAllNotificationsRead,
-                onDismissNotification = viewModel::dismissNotification,
-                onActionClick = { notification ->
-                    viewModel.handleNotificationAction(
-                        notification = notification,
-                        onReconnectSaf = { safTreeLauncher.launch(null) },
-                    )
-                },
-            )
-        }
-
-        state.originDetailsSource?.let { source ->
-            val matchingVolume = state.overview?.volumes?.find { it.sourceId == source.sourceId }
-            val matchingSummary = state.overview?.summaries?.find { it.sourceId == source.sourceId }
-            OriginDetailsSheet(
-                source = source,
-                volume = matchingVolume,
-                summary = matchingSummary,
-                onDismiss = viewModel::closeOriginDetails,
-                onImportFiles = {
-                    viewModel.closeOriginDetails()
-                    importDocsLauncher.launch(arrayOf("*/*"))
-                },
-            )
-        }
-
-        if (state.showNewFolderDialog) {
-            NameInputDialog(
-                title = stringResource(R.string.action_create_folder),
-                initialValue = "",
-                label = "Nome da pasta",
-                confirmLabel = "Criar",
-                onConfirm = viewModel::createFolder,
-                onDismiss = viewModel::dismissNewFolderDialog,
-            )
-        }
-
-        if (state.showNewNoteDialog) {
+        AnimatedVisibility(
+            visible = state.showNewNoteDialog,
+            enter = fadeIn(tween(if (animationsEnabled) 220 else REDUCED_MOTION_FADE_MS)),
+            exit = fadeOut(tween(if (animationsEnabled) 180 else REDUCED_MOTION_FADE_MS)),
+        ) {
             val existingFileNames =
                 remember(state.items, state.notes, state.isNotesScreenOpen) {
                     if (state.isNotesScreenOpen) {
@@ -488,125 +659,15 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                 editingNote = state.editingNote,
                 initialDraft = state.noteDraft,
                 existingFileNames = existingFileNames,
-                blurEnabled = state.blurState.isEnabled && state.blurState.isSupported,
+                blurEnabled = isBlurEnabled,
                 onSaveDraft = viewModel::saveNoteDraft,
                 onClearDraft = viewModel::clearNoteDraft,
                 onSaveNote = viewModel::createTextNote,
                 onDismiss = viewModel::dismissNewNoteDialog,
             )
         }
-
-        state.renameTarget?.let { target ->
-            NameInputDialog(
-                title = stringResource(R.string.action_rename),
-                initialValue = target.name,
-                label = "Novo nome",
-                confirmLabel = "Salvar",
-                onConfirm = viewModel::confirmRename,
-                onDismiss = viewModel::dismissRename,
-            )
         }
-
-        if (state.deleteConfirmTargets.isNotEmpty()) {
-            AlertDialog(
-                onDismissRequest = viewModel::dismissDelete,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                title = { Text(stringResource(R.string.delete_confirm_title)) },
-                text = {
-                    Text(
-                        "${stringResource(R.string.delete_confirm_message)}\n\n" +
-                            "Itens: ${state.deleteConfirmTargets.size}",
-                    )
-                },
-                confirmButton = {
-                    Button(
-                        onClick = viewModel::confirmDelete,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier.testTag("confirm_delete_button"),
-                    ) {
-                        Text(stringResource(R.string.action_delete))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = viewModel::dismissDelete) {
-                        Text(stringResource(R.string.action_cancel))
-                    }
-                },
-            )
         }
-
-        state.transferDialog?.let { transfer ->
-            AlertDialog(
-                onDismissRequest = viewModel::dismissTransfer,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                title = {
-                    Text(
-                        if (transfer.mode == TransferMode.MOVE) {
-                            stringResource(R.string.move_confirm_title)
-                        } else {
-                            "Escolher destino para cópia"
-                        },
-                    )
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (transfer.mode == TransferMode.MOVE) {
-                            Text(
-                                text = stringResource(R.string.move_confirm_message),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        state.sources.forEach { source ->
-                            Surface(
-                                onClick = { viewModel.confirmTransfer(source) },
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.solar_folder_outline),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(source.label, style = MaterialTheme.typography.titleMedium)
-                                }
-                            }
-                        }
-                    }
-                },
-                confirmButton = {},
-                dismissButton = {
-                    TextButton(onClick = viewModel::dismissTransfer) {
-                        Text(stringResource(R.string.action_cancel))
-                    }
-                },
-            )
-        }
-
-        state.textPreview?.let { preview ->
-            AlertDialog(
-                onDismissRequest = viewModel::dismissTextPreview,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                title = { Text(preview.title) },
-                text = {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        Text(
-                            text = preview.content.ifEmpty { "(Arquivo vazio)" },
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = viewModel::dismissTextPreview) {
-                        Text(stringResource(R.string.action_close))
-                    }
-                },
-            )
         }
     }
 }
@@ -624,6 +685,8 @@ private fun NameInputDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         title = { Text(title) },
         text = {
             OutlinedTextField(

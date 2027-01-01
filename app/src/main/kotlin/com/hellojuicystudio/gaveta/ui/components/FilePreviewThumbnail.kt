@@ -157,7 +157,7 @@ fun FilePreviewThumbnail(
                                 Modifier
                                     .fillMaxSize()
                                     .clip(PreviewShape)
-                                    .background(Color.White)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                                     .border(
                                         width = 1.dp,
                                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),

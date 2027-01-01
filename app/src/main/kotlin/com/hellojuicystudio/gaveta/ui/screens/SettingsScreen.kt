@@ -10,13 +10,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -57,8 +59,13 @@ import com.hellojuicystudio.gaveta.ui.ReleaseUiState
 import com.hellojuicystudio.gaveta.ui.components.Clover4Shape
 import com.hellojuicystudio.gaveta.ui.components.Cookie8Shape
 import com.hellojuicystudio.gaveta.ui.components.Flower6Shape
+import com.hellojuicystudio.gaveta.ui.components.GavetaStandardCollapsibleHeader
+import com.hellojuicystudio.gaveta.ui.components.GavetaStandardExpandedHeaderHeight
 import com.hellojuicystudio.gaveta.ui.components.OrganicIconBadge
-import com.hellojuicystudio.gaveta.ui.components.TopScrollFadeEdge
+import com.hellojuicystudio.gaveta.ui.components.backdropBlurSource
+import com.hellojuicystudio.gaveta.ui.components.rememberAnimationsEnabled
+import com.hellojuicystudio.gaveta.ui.components.rememberBackdropBlurState
+import com.hellojuicystudio.gaveta.ui.components.rememberHeaderCollapseFraction
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDoc
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDocContainerDark
 import com.hellojuicystudio.gaveta.ui.theme.GavetaCategoryDocContainerLight
@@ -90,11 +97,17 @@ fun SettingsScreen(
     onToggleBlur: (Boolean) -> Unit,
     onTogglePrereleases: (Boolean) -> Unit,
     onCheckUpdates: () -> Unit,
+    blurEnabled: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val extended = LocalGavetaColors.current
     val isDark = extended.isDark
+    val animationsEnabled = rememberAnimationsEnabled()
     val listState = rememberLazyListState()
+    val headerBlurState = rememberBackdropBlurState()
+    val collapseFraction = rememberHeaderCollapseFraction(listState)
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val headerClearance = statusBarTop + GavetaStandardExpandedHeaderHeight + 16.dp
 
     // Distinct M3 tonal family per section (Blue primary, Teal, Violet)
     val appearancePrimary = MaterialTheme.colorScheme.primary
@@ -130,45 +143,28 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter,
             ) {
-                Column(
+                Box(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .widthIn(max = 640.dp)
-                            .statusBarsPadding(),
+                            .backdropBlurSource(headerBlurState, blurEnabled),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
-                    // Header: headlineMedium title + bodyMedium subtitle in onSurfaceVariant
-                    Column(
+                    LazyColumn(
+                        state = listState,
                         modifier =
                             Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                .widthIn(max = 640.dp)
+                                .fillMaxSize(),
+                        contentPadding =
+                            PaddingValues(
+                                start = 20.dp,
+                                end = 20.dp,
+                                top = headerClearance,
+                                bottom = 28.dp,
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        Text(
-                            text = stringResource(R.string.settings_title),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                    ) {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
                         // 1. Aparência — Primary Blue tonal family
                         item(key = "settings_appearance") {
                             SettingsSectionCard(
@@ -487,13 +483,19 @@ fun SettingsScreen(
                                 )
                             }
                         }
-                        }
-                        TopScrollFadeEdge(
-                            canvasColor = extended.headerCanvas,
-                            modifier = Modifier.align(Alignment.TopCenter),
-                        )
                     }
                 }
+
+                GavetaStandardCollapsibleHeader(
+                    title = stringResource(R.string.settings_title),
+                    subtitle = stringResource(R.string.settings_subtitle),
+                    collapseFraction = collapseFraction,
+                    animationsEnabled = animationsEnabled,
+                    blurState = headerBlurState,
+                    blurEnabled = blurEnabled,
+                    fallbackCanvasColor = extended.headerCanvas,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
             }
         }
     }

@@ -147,9 +147,15 @@ data class GavetaUiState(
     val noteDraft: NoteDraft? = null,
     val isNotesScreenOpen: Boolean = false,
     val notes: List<NoteSummary> = emptyList(),
+    val noteCollections: List<NoteCollectionFolder> = emptyList(),
     val isLoadingNotes: Boolean = false,
     val notesSortOption: NotesSortOption = NotesSortOption.RECENT,
     val editingNote: NoteSummary? = null,
+)
+
+data class NoteCollectionFolder(
+    val folder: FileItem,
+    val childCount: Int,
 )
 
 class GavetaViewModel(
@@ -447,13 +453,19 @@ class GavetaViewModel(
             _uiState.update { it.copy(isLoadingNotes = true) }
             when (val res = storageRepository.listAllByCategory(FileCategory.DOCUMENTS)) {
                 is GavetaResult.Success -> {
-                    val txtItems =
+                    val noteItems =
                         res.data.filter { indexed ->
-                            indexed.item.name.endsWith(".txt", ignoreCase = true) ||
-                                indexed.item.mimeType == "text/plain"
+                            val lowerName = indexed.item.name.lowercase()
+                            val mime = indexed.item.mimeType?.lowercase().orEmpty()
+                            lowerName.endsWith(".txt") ||
+                                lowerName.endsWith(".md") ||
+                                lowerName.endsWith(".html") ||
+                                mime == "text/plain" ||
+                                mime == "text/markdown" ||
+                                mime == "text/html"
                         }
                     val summaries =
-                        txtItems.map { indexed ->
+                        noteItems.map { indexed ->
                             val raw =
                                 when (val preview = storageRepository.readTextPreview(indexed.item, 8192)) {
                                     is GavetaResult.Success -> preview.data
@@ -461,9 +473,26 @@ class GavetaViewModel(
                                 }
                             buildNoteSummary(indexed, raw)
                         }
+                    val collectionFolders = mutableListOf<NoteCollectionFolder>()
+                    val sources = _uiState.value.sources
+                    for (source in sources) {
+                        val rootRes = storageRepository.listChildren(source.sourceId, null)
+                        if (rootRes is GavetaResult.Success) {
+                            val dirs = rootRes.data.filter { it.type == FileItemType.DIRECTORY }
+                            for (dir in dirs) {
+                                val count =
+                                    when (val childRes = storageRepository.listChildren(source.sourceId, dir.fileId)) {
+                                        is GavetaResult.Success -> childRes.data.size
+                                        is GavetaResult.Failure -> 0
+                                    }
+                                collectionFolders.add(NoteCollectionFolder(folder = dir, childCount = count))
+                            }
+                        }
+                    }
                     _uiState.update {
                         it.copy(
                             notes = summaries,
+                            noteCollections = collectionFolders,
                             isLoadingNotes = false,
                         )
                     }
@@ -473,6 +502,33 @@ class GavetaViewModel(
                 }
             }
         }
+    }
+
+    fun openFolderFromNotes(folder: FileItem) {
+        val state = _uiState.value
+        val source = state.sources.find { it.sourceId == folder.sourceId } ?: return
+        searchJob?.cancel()
+        _uiState.update {
+            it.copy(
+                currentTab = GavetaTab.FILES,
+                isNotesScreenOpen = false,
+                activeCategory = null,
+                activeSuggestion = null,
+                activeSource = source,
+                breadcrumbs =
+                    listOf(
+                        BreadcrumbEntry(null, source.label),
+                        BreadcrumbEntry(folder.fileId.value, folder.name),
+                    ),
+                selectedFileIds = emptySet(),
+                browserError = null,
+                searchQuery = "",
+                searchResults = emptyList(),
+                isSearching = false,
+                searchError = null,
+            )
+        }
+        loadDirectory(source.sourceId, folder.fileId)
     }
 
     fun consumeSnackbar() {
@@ -1342,7 +1398,7 @@ class GavetaViewModel(
         recordLastOpened(item)
         val mime = item.mimeType.orEmpty()
         val ext = item.name.substringAfterLast('.', "").lowercase()
-        val isText = mime.startsWith("text/") || mime == "application/json" || ext in setOf("txt", "md", "json", "log", "csv", "xml")
+        val isText = mime.startsWith("text/") || mime == "application/json" || ext in setOf("txt", "md", "html", "htm", "json", "log", "csv", "xml")
         if (!isText) {
             _uiState.update { it.copy(snackbarMessage = "Pré-visualização disponível apenas para arquivos de texto.") }
             return

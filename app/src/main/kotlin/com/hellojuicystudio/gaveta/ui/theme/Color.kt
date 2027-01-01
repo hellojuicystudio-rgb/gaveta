@@ -30,6 +30,17 @@ val GavetaTealOnPrimaryLight = Color(0xFFFFFFFF)
 val GavetaTealContainerLight = Color(0xFFB7F7EE)
 val GavetaOnTealContainerLight = Color(0xFF00211D)
 
+// Secondary (neutral tonal slate-blue derived from logo blue #2E6BFF — no cyan)
+val GavetaSecondaryPrimaryDark = Color(0xFFA6BEE8)
+val GavetaSecondaryOnPrimaryDark = Color(0xFF0F264A)
+val GavetaSecondaryContainerDark = Color(0xFF28354D)
+val GavetaOnSecondaryContainerDark = Color(0xFFD6E2F9)
+
+val GavetaSecondaryPrimaryLight = Color(0xFF3E5B8E)
+val GavetaSecondaryOnPrimaryLight = Color(0xFFFFFFFF)
+val GavetaSecondaryContainerLight = Color(0xFFDCE4F4)
+val GavetaOnSecondaryContainerLight = Color(0xFF142138)
+
 // Tertiary: Vivid Violet (hue ~290°) — cleanup suggestions & tertiary roles
 val GavetaVioletPrimaryDark = Color(0xFFC7A2FF)
 val GavetaVioletOnPrimaryDark = Color(0xFF34006E)
@@ -62,9 +73,9 @@ val GavetaDarkTextSecondary = Color(0xFFAEAEB4)
 val GavetaDarkMutedIcon = Color(0xFFC7C7CC)
 
 // Light mode neutral surfaces
-val GavetaLightBg = Color(0xFFFFFFFF)
-val GavetaLightSheet = Color(0xFFF4F6F9)
-val GavetaLightSurface = Color(0xFFFFFFFF)
+val GavetaLightBg = Color(0xFFF2F4F8)
+val GavetaLightSheet = Color(0xFFEEF1F6)
+val GavetaLightSurface = Color(0xFFF5F7FA)
 val GavetaLightSurfaceContainerLow = Color(0xFFF5F7FC)
 val GavetaLightSurfaceContainer = Color(0xFFEFF3FA)
 val GavetaLightSurfaceContainerHigh = Color(0xFFE7EDF7)

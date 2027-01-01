@@ -43,8 +43,8 @@ fun Modifier.expressiveDepthGradient(
         if (animationsEnabled && pulseGlow) {
             val transition = rememberInfiniteTransition(label = "expressive_glow_pulse")
             val animated by transition.animateFloat(
-                initialValue = 0.20f,
-                targetValue = 0.26f,
+                initialValue = 0.12f,
+                targetValue = 0.16f,
                 animationSpec =
                     infiniteRepeatable(
                         animation = tween(durationMillis = 3600, easing = LinearEasing),
@@ -54,13 +54,13 @@ fun Modifier.expressiveDepthGradient(
             )
             animated
         } else {
-            0.21f
+            0.12f
         }
 
     val targetGlowAlpha =
         when {
-            !animationsEnabled -> 0.21f
-            isPressed -> 0.29f
+            !animationsEnabled -> 0.12f
+            isPressed -> 0.19f
             else -> pulseAlpha
         }
 
@@ -72,20 +72,13 @@ fun Modifier.expressiveDepthGradient(
 
     val darkerStep =
         if (isDark) {
-            lerp(containerColor, onPrimaryColor, 0.42f)
+            lerp(containerColor, onPrimaryColor, 0.22f)
         } else {
-            lerp(containerColor, primaryColor, 0.14f)
+            lerp(containerColor, primaryColor, 0.10f)
         }
 
-    val lighterStep =
-        if (isDark) {
-            lerp(containerColor, primaryColor, 0.24f)
-        } else {
-            lerp(containerColor, Color.White, 0.48f)
-        }
-
-    val baseMid = lerp(containerColor, darkerStep, 0.35f)
-    val bottomFadeAlpha = if (isDark) 0.22f else 0.42f
+    val midUpper = lerp(containerColor, darkerStep, 0.28f)
+    val midLower = lerp(containerColor, darkerStep, 0.68f)
 
     return this.drawWithCache {
         val baseVertical =
@@ -93,37 +86,29 @@ fun Modifier.expressiveDepthGradient(
                 colorStops =
                     arrayOf(
                         0.0f to containerColor,
-                        0.55f to baseMid,
+                        0.40f to midUpper,
+                        0.75f to midLower,
                         1.0f to darkerStep,
                     ),
             )
 
-        val radialRadius = maxOf(size.width, size.height) * 0.96f
+        val radialRadius = (maxOf(size.width, size.height) * 0.82f).coerceAtLeast(1f)
         val radialGlow =
             Brush.radialGradient(
                 colorStops =
                     arrayOf(
                         0.0f to primaryColor.copy(alpha = glowAlpha),
-                        0.52f to primaryColor.copy(alpha = glowAlpha * 0.36f),
+                        0.38f to primaryColor.copy(alpha = glowAlpha * 0.45f),
+                        0.72f to primaryColor.copy(alpha = glowAlpha * 0.12f),
                         1.0f to Color.Transparent,
                     ),
-                center = Offset(size.width * 0.5f, size.height * 0.28f),
-                radius = radialRadius.coerceAtLeast(1f),
-            )
-
-        val bottomFade =
-            Brush.verticalGradient(
-                colorStops =
-                    arrayOf(
-                        0.58f to Color.Transparent,
-                        1.0f to lighterStep.copy(alpha = bottomFadeAlpha),
-                    ),
+                center = Offset(size.width * 0.5f, size.height * 0.30f),
+                radius = radialRadius,
             )
 
         onDrawBehind {
             drawRect(brush = baseVertical)
             drawRect(brush = radialGlow)
-            drawRect(brush = bottomFade)
         }
     }
 }

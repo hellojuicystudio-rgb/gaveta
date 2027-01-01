@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hellojuicystudio.gaveta.ui.components
 
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -38,29 +41,166 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 
 private const val MENU_OPEN_DURATION_MS = 200
 private const val MENU_CLOSE_DURATION_MS = 150
+private const val MENU_BLUR_OVERLAY_ALPHA = 0.85f
+private val MENU_BLUR_RADIUS = 20.dp
 
 private val MenuEmphasizedDecelerateEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
 private val MenuEmphasizedAccelerateEasing = CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f)
-private val ExpressiveMenuShape = RoundedCornerShape(20.dp)
+internal val ExpressiveMenuShape = RoundedCornerShape(20.dp)
 private val ExpressiveMenuItemShape = RoundedCornerShape(16.dp)
 
 /**
+ * Shared Material 3 Expressive menu container used by both [ExpressiveDropdownMenu] and
+ * [NoteTypeSelectorPill].
+ *
+ * - Never blurs or dims the root screen behind the popup.
+ * - When blur is enabled and supported (API 31+) and a [BackdropBlurState] snapshot is available,
+ *   clips strictly to the 20.dp menu bounds, applies [RenderEffect.createBlurEffect] to the
+ *   translated backdrop snapshot behind the menu, and overlays active `surfaceContainerHigh` at
+ *   85% opacity — leaving menu text and icons crisp.
+ * - Otherwise uses solid active `surfaceContainerHigh` with M3 tonal elevation, zero border, and
+ *   zero colored shadow.
+ */
+@Composable
+internal fun ExpressiveMenuSurface(
+    modifier: Modifier = Modifier,
+    minWidth: androidx.compose.ui.unit.Dp = 200.dp,
+    maxWidth: androidx.compose.ui.unit.Dp = 280.dp,
+    progressProvider: () -> Float = { 1f },
+    transformOrigin: TransformOrigin = TransformOrigin(1f, 0f),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val animationsEnabled = rememberAnimationsEnabled()
+    val blurState = LocalMenuBackdropState.current
+    val blurEnabled = LocalMenuBlurEnabled.current
+    val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val useBackdropBlur = blurEnabled && supportsBlur && blurState != null
+
+    var backdropBitmap by remember(blurState, useBackdropBlur) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(blurState, useBackdropBlur) {
+        if (!useBackdropBlur || blurState == null) {
+            backdropBitmap = null
+            return@LaunchedEffect
+        }
+        val layer = blurState.graphicsLayer
+        backdropBitmap =
+            if (layer.size.width > 0 && layer.size.height > 0) {
+                runCatching { layer.toImageBitmap() }.getOrNull()
+            } else {
+                null
+            }
+    }
+
+    val density = LocalDensity.current
+    val blurRadiusPx = remember(density) { with(density) { MENU_BLUR_RADIUS.toPx() } }
+    val composeRenderEffect =
+        remember(supportsBlur, blurRadiusPx) {
+            if (supportsBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                RenderEffect
+                    .createBlurEffect(blurRadiusPx, blurRadiusPx, Shader.TileMode.CLAMP)
+                    .asComposeRenderEffect()
+            } else {
+                null
+            }
+        }
+
+    var menuScreenOffset by remember { mutableStateOf(Offset.Zero) }
+    val activeBitmap = if (useBackdropBlur) backdropBitmap else null
+    val hasLiveBlur = activeBitmap != null && composeRenderEffect != null
+    val menuSurfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val fallbackCanvasColor = MaterialTheme.colorScheme.surfaceContainer
+
+    // Unscaled outer Box captures exact final screen coordinates regardless of open/close scale
+    Box(
+        modifier =
+            modifier
+                .onGloballyPositioned { coordinates ->
+                    menuScreenOffset = coordinates.positionOnScreen()
+                }
+                .widthIn(min = minWidth, max = maxWidth),
+    ) {
+        Surface(
+            shape = ExpressiveMenuShape,
+            color = if (hasLiveBlur) Color.Transparent else menuSurfaceColor,
+            tonalElevation = if (hasLiveBlur) 0.dp else 3.dp,
+            shadowElevation = 0.dp,
+            border = null,
+            modifier =
+                Modifier
+                    .graphicsLayer {
+                        val p = progressProvider().coerceIn(0f, 1f)
+                        alpha = p
+                        val scale = if (animationsEnabled) 0.8f + (0.2f * p) else 1f
+                        scaleX = scale
+                        scaleY = scale
+                        this.transformOrigin = transformOrigin
+                    },
+        ) {
+            Box {
+                if (hasLiveBlur && blurState != null) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .matchParentSize()
+                                .clip(ExpressiveMenuShape)
+                                .graphicsLayer {
+                                    clip = true
+                                    shape = ExpressiveMenuShape
+                                    renderEffect = composeRenderEffect
+                                }
+                                .drawWithContent {
+                                    drawRect(color = fallbackCanvasColor)
+                                    val dx = blurState.sourceScreenOffset.x - menuScreenOffset.x
+                                    val dy = blurState.sourceScreenOffset.y - menuScreenOffset.y
+                                    translate(left = dx, top = dy) {
+                                        drawImage(activeBitmap)
+                                    }
+                                },
+                    )
+                    Box(
+                        modifier =
+                            Modifier
+                                .matchParentSize()
+                                .clip(ExpressiveMenuShape)
+                                .background(menuSurfaceColor.copy(alpha = MENU_BLUR_OVERLAY_ALPHA)),
+                    )
+                }
+                Column(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    content = content,
+                )
+            }
+        }
+    }
+}
+
+/**
  * Material 3 Expressive dropdown menu container:
- * - Charcoal/neutral `surfaceContainerHigh` container (never pure white in dark mode),
- *   20.dp rounded corners, no border, M3 tonal elevation, zero colored shadow, zero blur/glass.
- * - Width constrained between 200.dp and 280.dp with 8.dp vertical padding top and bottom.
+ * - Never blurs or dims the screen behind the menu.
+ * - Uses active `surfaceContainerHigh` (85% opacity over a menu-only blurred backdrop when
+ *   supported and enabled, or solid with M3 tonal elevation otherwise).
+ * - 20.dp rounded corners, no border, zero colored shadow.
  * - Expands from the anchor button with scale 0.8 -> 1.0 and fade 0 -> 1 in 200ms
  *   (emphasized decelerate), reversing in 150ms (emphasized accelerate) on close.
  * - Reduced motion opens and closes with fade only.
@@ -86,7 +226,7 @@ fun ExpressiveDropdownMenu(
                 targetValue = 1f,
                 animationSpec =
                     tween(
-                        durationMillis = MENU_OPEN_DURATION_MS,
+                        durationMillis = if (animationsEnabled) MENU_OPEN_DURATION_MS else REDUCED_MOTION_FADE_MS,
                         easing = MenuEmphasizedDecelerateEasing,
                     ),
             )
@@ -95,7 +235,7 @@ fun ExpressiveDropdownMenu(
                 targetValue = 0f,
                 animationSpec =
                     tween(
-                        durationMillis = MENU_CLOSE_DURATION_MS,
+                        durationMillis = if (animationsEnabled) MENU_CLOSE_DURATION_MS else REDUCED_MOTION_FADE_MS,
                         easing = MenuEmphasizedAccelerateEasing,
                     ),
             )
@@ -109,6 +249,12 @@ fun ExpressiveDropdownMenu(
         expanded = isMounted || expanded,
         onDismissRequest = onDismissRequest,
         offset = offset,
+        properties =
+            PopupProperties(
+                focusable = true,
+                dismissOnBackPress = true,
+                dismissOnClickOutside = true,
+            ),
         shape = ExpressiveMenuShape,
         containerColor = Color.Transparent,
         tonalElevation = 0.dp,
@@ -116,29 +262,11 @@ fun ExpressiveDropdownMenu(
         border = null,
         modifier = modifier,
     ) {
-        Surface(
-            shape = ExpressiveMenuShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 3.dp,
-            shadowElevation = 0.dp,
-            border = null,
-            modifier =
-                Modifier
-                    .graphicsLayer {
-                        val p = progress.value.coerceIn(0f, 1f)
-                        alpha = p
-                        val scale = if (animationsEnabled) 0.8f + (0.2f * p) else 1f
-                        scaleX = scale
-                        scaleY = scale
-                        this.transformOrigin = transformOrigin
-                    }
-                    .widthIn(min = 200.dp, max = 280.dp),
-        ) {
-            Column(
-                modifier = Modifier.padding(vertical = 8.dp),
-                content = content,
-            )
-        }
+        ExpressiveMenuSurface(
+            progressProvider = { progress.value },
+            transformOrigin = transformOrigin,
+            content = content,
+        )
     }
 }
 

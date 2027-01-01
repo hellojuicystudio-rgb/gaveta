@@ -157,10 +157,10 @@
     <string name="settings_license_label">Licença</string>
     <string name="settings_license_value">GPL-3.0-only</string>
     <string name="settings_font_label">Fonte</string>
-    <string name="settings_font_value">Roboto Flex (SIL OFL 1.1)</string>
+    <string name="settings_font_value">Inter (SIL OFL 1.1)</string>
     <string name="settings_icons_label">Ícones</string>
     <string name="settings_icons_value">Solar Icons por 480 Design (CC BY 4.0)</string>
     <string name="settings_license">Licença: GPL-3.0-only</string>
-    <string name="settings_credits">Fonte tipográfica: Roboto Flex (SIL OFL 1.1). Ícones: Solar Icons por 480 Design (CC BY 4.0).</string>
+    <string name="settings_credits">Fonte tipográfica: Inter (SIL OFL 1.1). Ícones: Solar Icons por 480 Design (CC BY 4.0).</string>
     <string name="settings_scope_note">Sem permissões amplas de armazenamento, sem IA e sem scanner antimalware.</string>
 </resources>

@@ -62,6 +62,11 @@ interface FilePreviewLoader {
         targetSizePx: Int,
     ): FilePreviewResult
 
+    suspend fun loadDocumentText(
+        item: FileItem,
+        maxChars: Int = 8192,
+    ): String? = null
+
     fun resolveShareUri(item: FileItem): ShareableFile?
 }
 
@@ -177,6 +182,35 @@ class DefaultFilePreviewLoader(
             bitmapMemoryCache.put(key, generated)
             writeToDiskCache(diskFile, generated, preserveAlpha = kind == FilePreviewKind.APK)
             FilePreviewResult.Thumbnail(generated)
+        }
+    }
+
+    override suspend fun loadDocumentText(
+        item: FileItem,
+        maxChars: Int,
+    ): String? {
+        if (item.type != FileItemType.FILE) return null
+        val safeMax = maxChars.coerceIn(256, 32 * 1024)
+        val cacheId = "doc_${cacheKey(item, FilePreviewKind.TEXT, safeMax)}"
+        textMemoryCache.get(cacheId)?.let { return it }
+        return withContext(ioDispatcher) {
+            currentCoroutineContext().ensureActive()
+            val text =
+                try {
+                    openItemInputStream(item)?.bufferedReader(Charsets.UTF_8)?.use { reader ->
+                        val buffer = CharArray(safeMax)
+                        val read = reader.read(buffer)
+                        if (read <= 0) "" else String(buffer, 0, read)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    null
+                }
+            if (!text.isNullOrEmpty()) {
+                textMemoryCache.put(cacheId, text)
+            }
+            text
         }
     }
 

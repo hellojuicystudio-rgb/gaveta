@@ -56,7 +56,9 @@ fun buildNoteSummary(
 
     val firstLine = normalizedLines.firstOrNull().orEmpty()
     val hasExplicitTitle = firstLine.isNotBlank() && !isChecklistPrefix(firstLine)
-    val fallbackName = indexed.item.name.removeSuffix(".txt").removeSuffix(".TXT")
+    val fallbackName =
+        indexed.item.name
+            .replace(Regex("\\.(txt|md|html)$", RegexOption.IGNORE_CASE), "")
 
     val editorTitle = if (hasExplicitTitle) firstLine else ""
     val editorBody =
