@@ -57,7 +57,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +80,8 @@ import com.hellojuicystudio.gaveta.core.model.FileItemType
 import com.hellojuicystudio.gaveta.data.AllFilesAccess
 import com.hellojuicystudio.gaveta.data.FileCategory
 import com.hellojuicystudio.gaveta.data.ShareableFile
+import com.hellojuicystudio.gaveta.ui.components.AllFilesAccessBanner
+import com.hellojuicystudio.gaveta.ui.components.AllFilesAccessSheet
 import com.hellojuicystudio.gaveta.ui.components.DOCK_EXPAND_DURATION_MS
 import com.hellojuicystudio.gaveta.ui.components.DockEaseOutEasing
 import com.hellojuicystudio.gaveta.ui.components.EmphasizedEasing
@@ -131,7 +132,11 @@ fun GavetaApp(viewModel: GavetaViewModel) {
     // Acesso a todas as pastas (sem root): fluxo principal do Gaveta.
     // Android 11+ concede nas configurações; ao voltar, ON_RESUME revalida.
     var hasAllFilesAccess by remember { mutableStateOf(AllFilesAccess.hasAccess(context)) }
-    var allFilesPromptDismissed by rememberSaveable { mutableStateOf(false) }
+    // Sheet de autorização: estado só da sessão (remember, NÃO rememberSaveable —
+    // antes o "dispensado" sobrevivia à morte do processo e o pedido nunca voltava,
+    // sem ponto de reentrada). "Agora não" esconde até fechar o app; o banner
+    // permanente reabre o sheet a qualquer momento.
+    var allFilesSheetVisible by remember { mutableStateOf(!AllFilesAccess.hasAccess(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer =
@@ -140,6 +145,9 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                     val granted = AllFilesAccess.hasAccess(context)
                     if (granted && !hasAllFilesAccess) {
                         viewModel.refreshAll()
+                    }
+                    if (granted) {
+                        allFilesSheetVisible = false
                     }
                     hasAllFilesAccess = granted
                 }
@@ -150,7 +158,10 @@ fun GavetaApp(viewModel: GavetaViewModel) {
     val legacyPermissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             hasAllFilesAccess = AllFilesAccess.hasAccess(context)
-            if (hasAllFilesAccess) viewModel.refreshAll()
+            if (hasAllFilesAccess) {
+                allFilesSheetVisible = false
+                viewModel.refreshAll()
+            }
         }
     val requestAllFilesAccess: () -> Unit = {
         if (AllFilesAccess.usesSettingsScreen) {
@@ -245,37 +256,20 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                 blurEnabled = isBlurEnabled,
                 modifier = Modifier.fillMaxSize(),
                 overlays = {
-                    if (!hasAllFilesAccess && !allFilesPromptDismissed) {
-                        RegisterOverlayBlur(active = true)
-                        AlertDialog(
-                            onDismissRequest = { allFilesPromptDismissed = true },
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            titleContentColor = MaterialTheme.colorScheme.onSurface,
-                            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            title = { Text("Acesso a todos os arquivos") },
-                            text = {
-                                Text(
-                                    "Para enxergar todas as pastas do aparelho sem você precisar " +
-                                        "escolher uma por uma, o Gaveta precisa da permissão " +
-                                        "\"Acesso a todos os arquivos\". Sem root: é a permissão " +
-                                        "oficial do Android para gerenciadores de arquivos, e você " +
-                                        "pode revogar quando quiser nas configurações.\n\n" +
-                                        "Se preferir, continue só com pastas escolhidas (SAF).",
-                                )
+                    if (!hasAllFilesAccess && allFilesSheetVisible) {
+                        AllFilesAccessSheet(
+                            onPermit = {
+                                // Fecha antes de sair: ao voltar sem conceder, o sheet
+                                // não reabre em loop; fica o banner de reentrada.
+                                allFilesSheetVisible = false
+                                requestAllFilesAccess()
                             },
-                            confirmButton = {
-                                Button(
-                                    onClick = requestAllFilesAccess,
-                                    modifier = Modifier.testTag("grant_all_files_button"),
-                                ) {
-                                    Text("Permitir acesso total")
-                                }
+                            onLater = { allFilesSheetVisible = false },
+                            onSafOnly = {
+                                allFilesSheetVisible = false
+                                safTreeLauncher.launch(null)
                             },
-                            dismissButton = {
-                                TextButton(onClick = { allFilesPromptDismissed = true }) {
-                                    Text("Usar só pastas (SAF)")
-                                }
-                            },
+                            onDismiss = { allFilesSheetVisible = false },
                         )
                     }
 
@@ -607,6 +601,20 @@ fun GavetaApp(viewModel: GavetaViewModel) {
                                                     }
                                                 },
                                             ).testTag("dock_scrim"),
+                                )
+                            }
+
+                            if (!hasAllFilesAccess && !allFilesSheetVisible) {
+                                AllFilesAccessBanner(
+                                    onClick = { allFilesSheetVisible = true },
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .padding(
+                                                start = 16.dp,
+                                                end = 16.dp,
+                                                bottom = with(density) { dockHeightPx.toDp() } + 12.dp,
+                                            ),
                                 )
                             }
 
