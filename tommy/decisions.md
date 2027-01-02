@@ -126,3 +126,29 @@ gerenciador de arquivos.
   guarda de caminho canônico (sem escapar da raiz), raiz do volume nunca é
   apagável, exclusões seguem exigindo confirmação explícita e nada é
   logado com caminho/nome de arquivo.
+
+## Sheet de autorização dentro do app (2027-01-01, noite)
+
+O titular não achou a permissão nas configurações do Xiaomi/HyperOS (ela é
+"acesso especial", não aparece na lista comum de permissões do app) e pediu:
+"Coloca isso dentro do app, um sheet pedindo pra autorizar o acesso".
+
+- **Diagnóstico do fluxo anterior:** o diálogo explicativo guardava o
+  "dispensado" em `rememberSaveable`, que sobrevive à morte do processo —
+  dispensar uma vez (ou tocar em "Usar só pastas") fazia o pedido sumir sem
+  nenhum ponto de reentrada. Corrigido: estado do sheet é só da sessão
+  (`remember`); ao reabrir o app sem acesso, o sheet volta.
+- **Sheet (ModalBottomSheet M3):** aparece ao abrir sem acesso total, sem
+  bloquear o uso. Botões "Permitir acesso total" (abre a tela do sistema via
+  `AllFilesAccess`), "Usar só pastas (SAF)" (abre o seletor SAF) e "Agora
+  não" (fecha e não reaparece na sessão). Conteúdo curto: o que libera, sem
+  root, revogável, e o caminho manual Xiaomi/HyperOS (Permissões → Acesso
+  especial a apps → Acesso a todos os arquivos → Gaveta).
+- **Sem loop:** tocar em permitir fecha o sheet antes de sair; ao voltar
+  (`ON_RESUME`), se concedeu, fontes atualizam e nada reabre; se não
+  concedeu, fica só o banner.
+- **Reentrada permanente:** banner discreto acima da dock enquanto o acesso
+  estiver desligado ("Acesso a todas as pastas: desligado — tocar para
+  autorizar"), que reabre o sheet. Alvos ≥48dp, `Role.Button` +
+  `contentDescription` no banner, sem animação extra além da do sheet do M3
+  (respeita a redução de movimento do sistema).

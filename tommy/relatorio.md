@@ -68,3 +68,14 @@
 - Preview, compartilhamento, busca/categorias e operações de arquivo passam
   a funcionar também sobre o armazenamento inteiro.
 - Trade-off da Play Store registrado em `tommy/decisions.md`.
+
+## Rodada 2027-01-01 (noite 2) — sheet de autorização
+
+- Feedback: permissão não encontrada nas configurações (Xiaomi/HyperOS);
+  pedido de um sheet dentro do app pedindo a autorização.
+- Causa do sumiço do pedido anterior: "dispensado" em `rememberSaveable`
+  sobrevivia à morte do processo e não havia reentrada.
+- Implementado: `AllFilesAccessSheet` (ModalBottomSheet) ao abrir sem
+  acesso, com permitir/SAF/agora não e caminho manual HyperOS; banner
+  permanente de reentrada acima da dock; sem loop ao voltar das
+  configurações sem conceder.
